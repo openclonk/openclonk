@@ -24,8 +24,8 @@ public func ControlUse(object clonk, int x, int y)
 	if (last_use_frame != nil)
 		if (FrameCounter() - last_use_frame < cooldown)
 		{
-			PlayerMessage(clonk->GetController(), "$NoUseCooldown$");
-			Sound("UI::Error", true, nil, clonk->GetController());
+			PlayerMessage(clonk->GetControllerID(), "$NoUseCooldown$");
+			Sound("UI::Error", true, nil, clonk->GetControllerID());
 			return true;
 		}
 	// Action go!

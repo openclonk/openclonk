@@ -10,15 +10,16 @@ func Initialize()
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	var i;
 	// Script player owns power crystals
-	if (GetPlayer(plr).Type == C4PT_Script)
+	if (player_ref.Type == C4PT_Script)
 	{
 		g_crystal_player = plr;
-		for (i = 0; i<GetPlayerCount(C4PT_User); ++i) SetHostility(plr, GetPlayerByIndex(i, C4PT_User), true, true, true);
-		while (GetPlayer(plr)->GetCrew(0)) GetPlayer(plr)->GetCrew(0)->RemoveObject();
+		for (i = 0; i<GetPlayerCount(C4PT_User); ++i) SetHostility(plr, GetPlayerIDByIndex(i, C4PT_User), true, true, true);
+		while (player_ref->GetCrew(0)) player_ref->GetCrew(0)->RemoveObject();
 		InitPowerCrystals(plr);
 		return true;
 	}
@@ -32,7 +33,7 @@ func InitializePlayer(int plr)
 	}
 	// Position and materials
 	var crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player_ref->GetCrew(i); ++i)
 	{
 		crew->SetPosition(2100 + Random(40), 233-10);
 		crew->CreateContents(Shovel);

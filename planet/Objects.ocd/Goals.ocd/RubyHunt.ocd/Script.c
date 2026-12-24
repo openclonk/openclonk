@@ -51,11 +51,11 @@ public func IsFulfilled()
 	if (has_winner) return true;
 	for (var ruby in FindObjects(Find_InRect(goal_rect.x, goal_rect.y, goal_rect.wdt, goal_rect.hgt), Find_ID(Ruby)))
 	{
-		if (ruby->Contained()) winner = ruby->Contained()->GetOwner();
-		if (winner == NO_OWNER) winner = ruby->GetController();
+		if (ruby->Contained()) winner = ruby->Contained()->GetOwnerID();
+		if (winner == NO_OWNER) winner = ruby->GetControllerID();
 		if (winner == NO_OWNER) continue;
 		if (!winners) winners = [winner]; else winners[GetLength(winners)] = winner;
-		var team = ((GetPlayer(winner) && GetPlayer(winner)->GetTeam()) ?? 0);
+		var team = ((GetPlayer(winner) && GetPlayer(winner)->GetTeamID()) ?? 0);
 		if (team) if (!winner_teams) winner_teams = [team]; else winner_teams[GetLength(winner_teams)] = team;
 	}
 	if (!winners) return false;
@@ -63,7 +63,7 @@ public func IsFulfilled()
 	var iplr = GetPlayerCount();
 	while (iplr--)
 	{
-		var plr = GetPlayerByIndex(iplr);
+		var plr = GetPlayerIDByIndex(iplr);
 		// Free view when game is over
 		for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 			SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeWidth(),flag);
@@ -72,7 +72,7 @@ public func IsFulfilled()
 		// Eliminate non-winning players
 		if (is_cooperative) continue; // in coop mode, everyone wins
 		if (GetIndexOf(winners, plr) >= 0) continue;
-		if (winner_teams) if (GetIndexOf(winner_teams, GetPlayer(plr)->GetTeam()) >= 0) continue;
+		if (winner_teams) if (GetIndexOf(winner_teams, GetPlayer(plr)->GetTeamID()) >= 0) continue;
 		GetPlayer(plr)->Eliminate();
 	}
 	return true;

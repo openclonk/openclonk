@@ -39,14 +39,14 @@ private func KillsToRelaunch()
 
 /*-- Player section --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	_inherited(plr, ...);
+	_inherited(player, ...);
 }
 
 protected func OnClonkDeath(object clonk, int killer)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	_inherited(clonk, killer, ...);
 	// the kill logs rule cares about logging the respawn
 	// ..
@@ -58,8 +58,8 @@ protected func OnClonkDeath(object clonk, int killer)
 	{
 		// Only if killer and victim are on different teams.
 		var victim = GetPlayer(plr);
-		var killer_team = killer_player->GetTeam();
-		if (!(killer_team && victim && killer_team == victim->GetTeam()))
+		var killer_team = killer_player->GetTeamID();
+		if (!(killer_team && victim && killer_team == victim->GetTeamID()))
 			if (KillsToRelaunch() && !(GetKillCount(killer) % KillsToRelaunch()) && GetKillCount(killer))
 			{
 				GetRelaunchRule()->DoPlayerRelaunchCount(killer, 1);
@@ -72,9 +72,9 @@ protected func OnClonkDeath(object clonk, int killer)
 	Schedule(this, Format("DoScoreboardShow(-1, %d)", plr + 1), 35 * ShowBoardTime);
 	return;
 }
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 

@@ -37,14 +37,14 @@ global func SetGodMode(int plr, string mode)
 
 global func SetGodModeOff()
 {
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		TakeGodMode(plr);
 	return;
 }
 
 global func SetGodModeHost()
 {
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 	{
 		if (IsFirstPlayer(plr))
 			GiveGodMode(plr);
@@ -56,7 +56,7 @@ global func SetGodModeHost()
 
 global func SetGodModeAll()
 {
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		GiveGodMode(plr);
 	return;
 }

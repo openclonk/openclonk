@@ -7,7 +7,7 @@ global func GetRandomAttackTarget(object attacker)
 	if (target)
 		return target;
 	// Attack structures owned by the enemy of the attacker.
-	var controller = attacker->GetController();
+	var controller = attacker->GetControllerID();
 	for (var target in attacker->FindObjects(Find_Category(C4D_Structure), Find_Hostile(controller), attacker->Sort_Distance()))
 		if (target && PathFree(attacker->GetX(), attacker->GetY(), target->GetX(), target->GetY()))
 			return target;
@@ -22,7 +22,7 @@ global func GetRandomSiegeTarget(object attacker)
 	if (target)
 		return target;
 	// Attack structures owned by the enemy of the attacker.
-	var controller = attacker->GetController();
+	var controller = attacker->GetControllerID();
 	for (var target in attacker->FindObjects(Find_Category(C4D_Structure), Find_Hostile(controller), attacker->Sort_Distance()))
 		if (target && PathFree(attacker->GetX(), attacker->GetY(), target->GetX(), target->GetY()))
 			return target;

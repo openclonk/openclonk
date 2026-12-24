@@ -86,7 +86,7 @@ global func FxIntIntroStart(object target, proplist effect)
 
 global func IntroRandomCrew()
 {
-	var player = GetPlayer(GetPlayerByIndex(Random(GetPlayerCount())));
+	var player = GetPlayer(GetPlayerIDByIndex(Random(GetPlayerCount())));
 	return player && player->GetCrew(0);
 }
 
@@ -148,7 +148,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 	{
 		effect.Sister->ObjectCommand("Throw", effect.Rock, 500, 100);
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			GetPlayer(GetPlayerByIndex(i))->SetViewTarget(effect.Sister);
+			GetPlayerByIndex(i)->SetViewTarget(effect.Sister);
 	}
 	
 	if (effect.Time == 556)
@@ -188,14 +188,14 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 	if (effect.Time == 920)
 	{
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			GetPlayer(GetPlayerByIndex(i))->GetCursor()->CloseMenu();
+			GetPlayerByIndex(i)->GetCursor()->CloseMenu();
 	}
 
 	if (effect.Time == 950)
 	{
 		for (var crew in effect.Players)
 		{
-			var control_player = GetPlayer(crew->GetOwner());
+			var control_player = crew->GetOwner();
 			if (control_player)
 			{
 				control_player->SetViewTarget(crew);
@@ -207,7 +207,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 		}
 
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			GetPlayer(GetPlayerByIndex(i))->GetCursor()->CloseMenu();
+			GetPlayerByIndex(i)->GetCursor()->CloseMenu();
 	}
 
 	if (effect.Time >= 1000)

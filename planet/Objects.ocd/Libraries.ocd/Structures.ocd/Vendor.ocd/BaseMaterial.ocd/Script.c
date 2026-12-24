@@ -93,7 +93,7 @@ protected func Initialize()
 {
 	// Gather base materials based on Scenario.txt player entries.
 	// TODO: Check teams and get the fitting player section
-	var player = GetOwner() % 4 + 1;
+	var player = GetOwnerID() % 4 + 1;
 	var section = Format("Player%d", player); 
 	
 	// Initialize arrays for material and production.
@@ -358,14 +358,14 @@ public func DoBaseProd(id material, int change)
 protected func BroadcastBaseProductionChange(id material, int change)
 {
 	var i = 0, base;
-	while (base = FindBase(GetOwner(), i++))
+	while (base = FindBase(GetOwnerID(), i++))
 		base->~OnBaseProductionChange(material, change);
 }
 
 protected func BroadcastBaseMaterialChange(id material, int change)
 {
 	var i = 0, base;
-	while (base = FindBase(GetOwner(), i++))
+	while (base = FindBase(GetOwnerID(), i++))
 		base->~OnBaseMaterialChange(material, change);
 }
 

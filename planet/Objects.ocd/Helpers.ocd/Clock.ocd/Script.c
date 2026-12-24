@@ -52,14 +52,14 @@ public func Construction()
 public func SetTime(int to_time)
 {
 	if (!to_time || to_time <= 0)
-		return CustomMessage("", this, GetOwner(), 0, 90);
+		return CustomMessage("", this, GetOwnerID(), 0, 90);
 	var minutes = to_time / 60;
 	var seconds = to_time % 60;		
 	var color = 0x00ff00;
 	if (to_time < 10)
 	{
 		color = 0xff0000;
-		var play_for = GetOwner();
+		var play_for = GetOwnerID();
 		if (play_for == NO_OWNER)
 			play_for = nil; 	
 		Sound("UI::Click", true, 80, play_for);

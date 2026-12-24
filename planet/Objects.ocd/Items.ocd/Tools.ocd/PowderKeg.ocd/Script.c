@@ -153,7 +153,7 @@ public func Damage(int change, int cause, int by_player)
 
 public func OnProjectileHit(object projectile)
 {
-	Incinerate(100, projectile->GetController());
+	Incinerate(100, projectile->GetControllerID());
 }
 
 func Hit()

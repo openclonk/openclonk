@@ -81,7 +81,7 @@ global func FxShowEnergyBarStart(target, effect, temp)
 	if (current == nil || max == nil)
 		return -1;
 	
-	effect.bar = target->CreateProgressBar(GUI_ShadedSimpleProgressBar, max, current, 0, target->GetOwner(), attachpoint, nil, { width = 28, height = 6, color = RGB(200, 1, 1) });
+	effect.bar = target->CreateProgressBar(GUI_ShadedSimpleProgressBar, max, current, 0, target->GetOwnerID(), attachpoint, nil, { width = 28, height = 6, color = RGB(200, 1, 1) });
 	effect.bar->SetPlane(750);
 	// update once
 	effect.Interval = 1;

@@ -147,7 +147,7 @@ public func GetAirplaneMenuEntries(object clonk)
 			text =
 				{ Prototype = control_prototype.text,
 				  Style = GUI_TextVCenter,
-				  Text = Format("$SwitchMainAction$\n%s", (GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetControlAssignment(CON_Use, true, true)), GetActionTypeName(main_action))
+				  Text = Format("$SwitchMainAction$\n%s", (clonk->GetOwner() && clonk->GetOwner()->GetControlAssignment(CON_Use, true, true)), GetActionTypeName(main_action))
 				},
 			icon =
 				{ Prototype = control_prototype.icon,
@@ -256,7 +256,7 @@ public func ToggleMainAction(object clonk)
 
 	if (clonk)
 	{
-		Sound("UI::Click2", false, nil, clonk->GetOwner());
+		Sound("UI::Click2", false, nil, clonk->GetOwnerID());
 		ShowMainActionTo(clonk);
 	}
 }
@@ -422,7 +422,7 @@ public func UseCannon(object clonk, int x, int y)
 
 	if (!GetBulletAmount())
 	{
-		CustomMessage("$NoShots$", this, clonk->GetOwner());
+		CustomMessage("$NoShots$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 		return true;
 	}
@@ -460,7 +460,7 @@ public func FxFireBulletsStart(object target, proplist effect, int temp)
 	if (temp)
 		return FX_OK;
 	effect.reticle = CreateObject(GUI_Reticle);
-	effect.reticle->SetOwner(this->GetController());
+	effect.reticle->SetOwner(this->GetControllerID());
 	effect.reticle->SetAction("Show", this);
 	var ammo = FindObject(Find_Container(this), Find_Func("IsBullet"));
 	if (!ammo)
@@ -516,7 +516,7 @@ public func UseRocket(object clonk, int x, int y)
 
 	if (!GetRocketAmount())
 	{
-		CustomMessage("$NoRockets$", this, clonk->GetOwner());
+		CustomMessage("$NoRockets$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 	}
 
@@ -582,7 +582,7 @@ public func UseBomb(object clonk, int x, int y)
 
 	if (!GetBombAmount())
 	{
-		CustomMessage("$NoBombs$", this, clonk->GetOwner());
+		CustomMessage("$NoBombs$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 	}
 
@@ -641,7 +641,7 @@ public func UseSpray(object clonk, int x, int y)
 
 	if (!GetBarrelAmount())
 	{
-		CustomMessage("$NoBarrels$", this, clonk->GetOwner());
+		CustomMessage("$NoBarrels$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 	}
 
@@ -697,7 +697,7 @@ public func UseBalloon(object clonk, int x, int y)
 {
 	if (!GetBalloonAmount())
 	{
-		CustomMessage("$NoBalloons$", this, clonk->GetOwner());
+		CustomMessage("$NoBalloons$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 	}
 
@@ -730,7 +730,7 @@ private func Parachute(object balloon, int x, int y, object clonk)
 	if (!balloon->Enter(clonk))
 	{
 		// Maybe the clonk should just drop an object?
-		return CustomMessage("$NoSpaceInInventory$", this, clonk->GetOwner());
+		return CustomMessage("$NoSpaceInInventory$", this, clonk->GetOwnerID());
 	}
 	clonk->Exit();
 	balloon->ControlUseStart(clonk);
@@ -746,7 +746,7 @@ public func UseDrop(object clonk, int x, int y)
 
 	if (!GetLength(GetNonClonkContents()))
 	{
-		CustomMessage("$NoObjects$", this, clonk->GetOwner());
+		CustomMessage("$NoObjects$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 	}
 
@@ -781,7 +781,7 @@ private func DropObject(object to_drop, int x, int y, object clonk)
 	to_drop->SetYDir(GetYDir());
 
 	if (clonk)
-		to_drop->SetController(clonk->GetOwner());
+		to_drop->SetController(clonk->GetOwnerID());
 }
 
 
@@ -794,7 +794,7 @@ public func UseAfterburner(object clonk, int x, int y)
 
 	if (!GetOilBarrel())
 	{
-		CustomMessage("$NoOil$", this, clonk->GetOwner());
+		CustomMessage("$NoOil$", this, clonk->GetOwnerID());
 		Sound("Objects::Weapons::Blunderbuss::Click?");
 		return true;
 	}
@@ -1141,7 +1141,7 @@ public func RollPlane(int rolldir, bool instant)
 public func PlaneMount(object clonk)
 {
 	pilot = clonk;
-	SetOwner(clonk->GetController());
+	SetOwner(clonk->GetControllerID());
 	clonk->PlayAnimation("Stand", 15, nil, Anim_Const(1000));
 	clonkmesh = AttachMesh(clonk, "pilot", "skeleton_body", Trans_Mul(Trans_Rotate(180, 1, 0, 0), Trans_Translate(-3000, 1000, 0)), AM_DrawBefore);
 	return true;
@@ -1240,7 +1240,7 @@ public func Hit(int xdir, int ydir)
 	{
 		var speed = Distance(0, 0, xdir, ydir) / 10;
 		if (speed > 4 * remaining_hp)
-			DoDamage(speed / 6, FX_Call_DmgScript, GetController());
+			DoDamage(speed / 6, FX_Call_DmgScript, GetControllerID());
 	}
 }
 
@@ -1255,7 +1255,7 @@ public func IsShipyardProduct() { return true; }
 
 public func ShowMainActionTo(object clonk)
 {
-	CustomMessage(Format("$SelectedAction$", GetActionTypeName(main_action), GetActionTypeInfo(main_action)), this, clonk->GetOwner());
+	CustomMessage(Format("$SelectedAction$", GetActionTypeName(main_action), GetActionTypeInfo(main_action)), this, clonk->GetOwnerID());
 }
 
 public func Definition(proplist def)

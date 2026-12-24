@@ -255,7 +255,7 @@ private func SplitRock()
 	// Explosive rocks do some damage
 	if (is_explosive)
 	{
-		var erock = CreateObjectAbove(Rock, 0, 4, GetController());
+		var erock = CreateObjectAbove(Rock, 0, 4, GetControllerID());
 		if (erock)
 			erock->Explode(Max(15 * con / 100, 3));
 	}

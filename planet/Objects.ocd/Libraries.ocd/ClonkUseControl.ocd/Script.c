@@ -231,7 +231,7 @@ func ReIssueCommand(proplist data)
 
 private func SetAimControlEnabled(bool enabled)
 {
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	if (player) player->SetControlEnabled(CON_Aim, enabled);
 }
 
@@ -251,7 +251,7 @@ func StartUseControl(int ctrl, int x, int y, object obj)
 	if (obj.ForceFreeHands && !GetEffect("IntControlFreeHands", this))
 		AddEffect("IntControlFreeHands", this, 130, 0, this);
 	
-	obj->SetController(GetController());
+	obj->SetController(GetControllerID());
 	this.control.current_object = obj;
 	this.control.using_type = DetermineUsageType(obj);
 	this.control.alt = ctrl != CON_Use;

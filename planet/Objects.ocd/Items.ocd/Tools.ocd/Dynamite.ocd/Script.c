@@ -80,7 +80,7 @@ public func Reset()
 
 public func OnFuseFinished(object fuse)
 {
-	SetController(fuse->GetController());
+	SetController(fuse->GetControllerID());
 	DoExplode();
 }
 

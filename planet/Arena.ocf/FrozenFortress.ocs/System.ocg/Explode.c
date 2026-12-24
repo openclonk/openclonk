@@ -11,7 +11,7 @@ global func BlueExplode(int level)
 
 	// Explosion parameters.
 	var x = GetX(), y = GetY();
-	var cause_plr = GetController();
+	var cause_plr = GetControllerID();
 	var container = Contained();
 	var exploding_id = GetID();
 	var layer = GetObjectLayer();

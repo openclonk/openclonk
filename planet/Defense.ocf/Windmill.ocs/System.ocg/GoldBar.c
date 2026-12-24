@@ -12,7 +12,7 @@ public func SetValue(int new_value)
 public func RejectEntrance(object container)
 {
 	if (!container->~IsClonk()) return false;
-	var plr = container->GetOwner();
+	var plr = container->GetOwnerID();
 	var player = GetPlayer(plr);
 	if (!player || player.Type != C4PT_User) return false;
 

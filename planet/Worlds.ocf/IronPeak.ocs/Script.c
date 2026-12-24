@@ -47,13 +47,14 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
-{ 
+protected func InitializePlayer(proplist player_ref)
+{
+	var plr = player_ref.ID;
 	var amount = 4 - SCENPAR_Difficulty;
 	
 	// Give crew their items.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player_ref->GetCrew(index))
 	{
 		// First clonk can construct, others can mine.
 		if (index == 0)
@@ -74,8 +75,8 @@ protected func InitializePlayer(int plr)
 	}
 	
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 	
 	// Give the player basic knowledge.
 	GivePlayerBasicKnowledge(plr);
@@ -86,8 +87,8 @@ protected func InitializePlayer(int plr)
 	GivePlayerToolsBaseMaterial(plr);
 		
 	// Ensure mimimum player wealth.
-	var add_wealth = Max(0, 20 + 20 * amount - GetWealth(plr));
-	DoWealth(plr, add_wealth);
+	var add_wealth = Max(0, 20 + 20 * amount - player_ref->GetWealth());
+	player_ref->DoWealth(add_wealth);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)

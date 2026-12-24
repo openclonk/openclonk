@@ -160,8 +160,8 @@ global func Find_Hostile(int plr)
 {
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
-		if (Hostile(plr, GetPlayerByIndex(i)))
-			p[GetLength(p)] = Find_Owner(GetPlayerByIndex(i));
+		if (Hostile(plr, GetPlayerIDByIndex(i)))
+			p[GetLength(p)] = Find_Owner(GetPlayerIDByIndex(i));
 	return p;
 }
 
@@ -180,8 +180,8 @@ global func Find_Allied(int plr)
 {
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
-		if (!Hostile(plr, GetPlayerByIndex(i)))
-			p[GetLength(p)] = Find_Owner(GetPlayerByIndex(i));
+		if (!Hostile(plr, GetPlayerIDByIndex(i)))
+			p[GetLength(p)] = Find_Owner(GetPlayerIDByIndex(i));
 	return p;
 }
 
@@ -191,10 +191,10 @@ global func Find_Team(int team)
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		var player = GetPlayer(plr);
 		// Unowned objects belong to team zero.
-		if (((player && player->GetTeam()) ?? 0) == team)
+		if (((player && player->GetTeamID()) ?? 0) == team)
 			p[GetLength(p)] = Find_Owner(plr);
 	}
 	return p;

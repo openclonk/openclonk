@@ -122,13 +122,15 @@ func DoPoint(int player, int count)
 	Scoreboard->SetPlayerData(player, "koth", player_points[player]);
 }
 
-protected func InitializePlayer(int plr, int x, int y, object base, int team)
+protected func InitializePlayer(proplist player, int x, int y, object base, proplist team_ref)
 {
+	var plr = player.ID;
+	var team = (team_ref && team_ref.ID) ?? 0;
 	Scoreboard->NewPlayerEntry(plr);
 	player_suicides[plr]=0;
 	
 	Goal_Melee->MakeHostileToAll(plr, team);
-	return inherited(plr, x, y, base, team, ...);
+	return inherited(player, x, y, base, team_ref, ...);
 }
 
 public func IsFulfilled()
@@ -141,26 +143,26 @@ func OnClonkDeath(object clonk, int killer)
 	_inherited(clonk, killer, ...);
 	if (clonk->GetAlive()) return;
 		
-	var victim = GetPlayer(clonk->GetOwner());
+	var victim = clonk->GetOwner();
 	if (victim && victim->GetName())
-		++player_deaths[clonk->GetOwner()];
+		++player_deaths[clonk->GetOwnerID()];
 	 
 	if (victim && victim->GetName())
-	if (killer == clonk->GetOwner() || killer == NO_OWNER)
+	if (killer == clonk->GetOwnerID() || killer == NO_OWNER)
 	{
 		// shame on the king who kills himself
 		if (location->GetKing() == clonk)
 		{
-			DoPoint(clonk->GetOwner(),-1);
+			DoPoint(clonk->GetOwnerID(),-1);
 			return;
 		}
 		else
 		{
 			// non-king suicide
-			player_suicides[clonk->GetOwner()]++;
-			if (player_suicides[clonk->GetOwner()] % 2 == 0)
+			player_suicides[clonk->GetOwnerID()]++;
+			if (player_suicides[clonk->GetOwnerID()] % 2 == 0)
 			{
-				DoPoint(clonk->GetOwner(),-1);
+				DoPoint(clonk->GetOwnerID(),-1);
 			}
 		}
 		
@@ -168,7 +170,7 @@ func OnClonkDeath(object clonk, int killer)
 	
 	if (location->GetKing() != nil) 
 	{
-		if (location->GetKing()->GetOwner() == killer)
+		if (location->GetKing()->GetOwnerID() == killer)
 			DoPoint(killer);
 		else if (location->GetKing() == clonk)
 		{
@@ -189,7 +191,7 @@ public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_
 {
 	if (!Hostile(killed_by, plr)) return;
 	if (!location->GetKing()) return;
-	if (location->GetKing()->GetOwner() != killed_by) return;
+	if (location->GetKing()->GetOwnerID() != killed_by) return;
 	var player = GetPlayer(killed_by);
 	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
 	var msg = Format("$IsNowKing$", GetTaggedPlayerName(killed_by));
@@ -200,15 +202,15 @@ private func CheckForWinner()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (player_points[plr] >= GetPointLimit())
 		{
 			for (var j = 0; j < GetPlayerCount(); j++)
 			{
-				var check_plr = GetPlayerByIndex(j);
+				var check_plr = GetPlayerIDByIndex(j);
 				if (check_plr == plr)
 					continue;
-				if (GetPlayer(check_plr)->GetTeam() != 0 && GetPlayer(check_plr)->GetTeam() == GetPlayer(plr)->GetTeam())
+				if (GetPlayer(check_plr)->GetTeamID() != 0 && GetPlayer(check_plr)->GetTeamID() == GetPlayer(plr)->GetTeamID())
 					continue;
 				GetPlayer(check_plr)->Eliminate();
 			}
@@ -256,8 +258,8 @@ private func GetTeamList()
 	var teams=[];
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var p = GetPlayerByIndex(i);
-		var t = GetPlayer(p)->GetTeam();
+		var p = GetPlayerIDByIndex(i);
+		var t = GetPlayer(p)->GetTeamID();
 		
 		var found = false;
 		for (var x = 0;x<GetLength(teams);++x)
@@ -281,8 +283,8 @@ private func GetTeamPoints()
 		var names = "";
 		for (var d = 0;d<GetPlayerCount();++d)
 		{
-			var p = GetPlayerByIndex(d);
-			if (GetPlayer(p)->GetTeam() != t) continue;
+			var p = GetPlayerIDByIndex(d);
+			if (GetPlayer(p)->GetTeamID() != t) continue;
 			
 			p += player_points[p];
 

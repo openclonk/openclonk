@@ -15,11 +15,11 @@ protected func Initialize()
 	ScheduleCall(nil, "RefreshHoseFeed", 12, 0x7fffffff);
 }
 
-protected func InitializePlayer(int player)
+protected func InitializePlayer(proplist player)
 {
-	GetPlayer(player)->SetFoW(false);
-	SetPlayerZoomByViewRange(player, LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct);
-	var crew = GetPlayer(player)->GetCrew(0);
+	player->SetFoW(false);
+	player->SetZoomByViewRange(LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(210, 108);
 	crew->MakeInvincible();
 }

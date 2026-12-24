@@ -156,7 +156,7 @@ public func PlayerReachedFinishCP(int plr, object cp, bool is_first_clear)
 		return;
 	var plrid = GetPlayerID(plr);
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	plr_list[plrid]++;
 	if (team)
 		team_list[team]++;
@@ -223,12 +223,12 @@ private func ResetAllClearedCP()
 private func EliminatePlayers(int winner)
 {
 	var winner_player = GetPlayer(winner);
-	var winteam = (winner_player && winner_player->GetTeam()) ?? 0;
+	var winteam = (winner_player && winner_player->GetTeamID()) ?? 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		var player = GetPlayer(plr);
-		var team = (player && player->GetTeam()) ?? 0;
+		var team = (player && player->GetTeamID()) ?? 0;
 		if (plr == winner) // The winner self.
 			continue;
 		if (team && team == winteam) // In the same team as the winner.
@@ -246,7 +246,7 @@ public func IsFulfilled()
 public func GetDescription(int plr)
 {
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var msg;
 	if (finished)
 	{
@@ -274,7 +274,7 @@ public func GetDescription(int plr)
 public func Activate(int plr)
 {
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var msg;
 	if (finished)
 	{
@@ -303,7 +303,7 @@ public func Activate(int plr)
 public func GetShortDescription(int plr)
 {
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var parkour_length = GetParkourLength();
 	if (parkour_length == 0)
 		return "";
@@ -354,8 +354,8 @@ private func GetTeamPosition(int team)
 	{
 		for (var i = 0; i < GetPlayerCount(); i++)
 		{
-			var plr = GetPlayerByIndex(i);
-			if (GetPlayer(plr)->GetTeam() == team)
+			var plr = GetPlayerIDByIndex(i);
+			if (GetPlayer(plr)->GetTeamID() == team)
 			{
 				var path_length = ObjectDistance(cp_list[cleared], cp_list[cleared + 1]);
 				var test_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], GetPlayer(plr)->GetCursor()), 0);
@@ -391,7 +391,7 @@ public func GetLeaderClearedCheckpoints()
 private func IsWinner(int plr)
 {
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var finish = cp_list[cp_count];
 	if (!finish)
 		return false;
@@ -410,16 +410,18 @@ private func IsWinner(int plr)
 
 /*-- Player section --*/
 
-protected func InitializePlayer(int plr, int x, int y, object base, int team)
+protected func InitializePlayer(proplist player_ref, int x, int y, object base, proplist team_ref)
 {
+	var plr = player_ref.ID;
+	var team = (team_ref && team_ref.ID) ?? 0;
 	// If the parkour is already finished, then immediately eliminate player.
 	if (finished)
-		return GetPlayer(plr)->Eliminate();
+		return player_ref->Eliminate();
 	// Remove all hostilities.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		SetHostility(plr, GetPlayerByIndex(i), false, true);
-		SetHostility(GetPlayerByIndex(i), plr, false, true);
+		SetHostility(plr, GetPlayerIDByIndex(i), false, true);
+		SetHostility(GetPlayerIDByIndex(i), plr, false, true);
 	}
 	// Init Respawn CP to start CP.
 	var plrid = GetPlayerID(plr);
@@ -440,7 +442,7 @@ protected func InitializePlayer(int plr, int x, int y, object base, int team)
 
 protected func OnClonkDeath(object clonk, int killed_by)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	// Only respawn if required and if the player still exists.
 	var player = GetPlayer(plr);
 	if (no_respawn_handling || !player || !player->GetName() || player->GetCrewCount())
@@ -496,8 +498,9 @@ private func FindRespawnPos(int plr)
 	return [cp->GetX(), cp->GetY()];
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
+	var plr = player.ID;
 	respawn_list[plr] = nil;
 	if (!finished)
 		AddEvalData(plr);
@@ -564,7 +567,7 @@ private func UpdateScoreboard(int plr)
 // Effect for direction indication for the clonk.
 protected func FxIntDirNextCPStart(object target, effect fx)
 {
-	var arrow = CreateObjectAbove(GUI_GoalArrow, 0, 0, target->GetOwner());
+	var arrow = CreateObjectAbove(GUI_GoalArrow, 0, 0, target->GetOwnerID());
 	arrow->SetAction("Show", target);
 	fx.arrow = arrow;
 	return FX_OK;
@@ -572,9 +575,9 @@ protected func FxIntDirNextCPStart(object target, effect fx)
 
 protected func FxIntDirNextCPTimer(object target, effect fx)
 {
-	var plr = target->GetOwner();
+	var plr = target->GetOwnerID();
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var arrow = fx.arrow;
 	// Find nearest CP.
 	var nextcp;
@@ -635,13 +638,13 @@ private func DoBestTime(int plr)
 	var effect = GetEffect("IntBestTime", this);
 	var time = effect.besttime;
 	var player = GetPlayer(plr);
-	var winteam = (player && player->GetTeam()) ?? 0;
+	var winteam = (player && player->GetTeamID()) ?? 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var check_plr = GetPlayerByIndex(i);
+		var check_plr = GetPlayerIDByIndex(i);
 		if (winteam == 0 && check_plr != plr)
 			continue;
-		if (winteam != GetPlayer(check_plr)->GetTeam())
+		if (winteam != GetPlayer(check_plr)->GetTeamID())
 			continue;
 		// Store best time for all players in the winning team.
 		var rectime = GetPlayer(check_plr)->GetExtraData(time_store);
@@ -699,7 +702,7 @@ public func ResetPersonalBest(int plr)
 private func SetEvalData(int winner)
 {
 	var winner_player = GetPlayer(winner);
-	var winteam = (winner_player && winner_player->GetTeam()) ?? 0;
+	var winteam = (winner_player && winner_player->GetTeamID()) ?? 0;
 	var effect = GetEffect("IntBestTime", this);
 	var time = effect.besttime;
 	var msg;
@@ -711,7 +714,7 @@ private func SetEvalData(int winner)
 	AddEvaluationData(msg, 0);
 	// Individual data.
 	for (var i = 0; i < GetPlayerCount(); i++)
-		AddEvalData(GetPlayerByIndex(i));
+		AddEvalData(GetPlayerIDByIndex(i));
 	// Obviously get rid of settlement score.
 	HideSettlementScoreInEvaluation(true);
 	return;

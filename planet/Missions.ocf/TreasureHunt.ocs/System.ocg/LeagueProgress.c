@@ -6,7 +6,7 @@ global func SetLeagueProgressScore(int new_progress, int new_score)
 	new_progress = BoundBy(new_progress, 0, 25);
 	for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		var plrid = GetPlayerID(plr);
 		if (!plrid) return;
 		// Get old progress from previous round

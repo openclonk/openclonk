@@ -113,7 +113,7 @@ func FxIntIsBeingStruckStart(pTarget, effect, iTemp, iDamage, angle, object from
 	effect.from = from;
 	effect.from_player = NO_OWNER;
 	if (from)
-		effect.from_player = from->GetOwner();
+		effect.from_player = from->GetOwnerID();
 }
 
 func FxIntIsBeingStruckTimer(pTarget, effect, iEffectTime)

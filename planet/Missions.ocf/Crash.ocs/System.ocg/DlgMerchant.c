@@ -39,7 +39,7 @@ func Dlg_Merchant_Lake(object clonk)
 func Dlg_Merchant_10(object clonk)
 {
 	if (g_has_bought_plans) return StopDialogue(); // in case multiple players initiate the dialogue at the same time
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var wealth = GetWealth(plr);
 	if (wealth >= 150)
 	{
@@ -57,7 +57,7 @@ func Dlg_Merchant_11(object clonk)
 {
 	// prevent race conditions
 	if (g_has_bought_plans) return StopDialogue();
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var wealth = GetWealth(plr);
 	if (wealth < 150)
 	{
@@ -66,8 +66,8 @@ func Dlg_Merchant_11(object clonk)
 	}
 	// do transaction.
 	MessageBox("$MerchantGivePlans$", clonk);
-	DoWealth(clonk->GetOwner(), -150);
-	for (var i = 0; i < GetPlayerCount(); i++) GameCall("GiveExtraPlans", GetPlayerByIndex(i));
+	DoWealth(clonk->GetOwnerID(), -150);
+	for (var i = 0; i < GetPlayerCount(); i++) GameCall("GiveExtraPlans", GetPlayerIDByIndex(i));
 	g_has_bought_plans = true;
 	SetDialogueProgress(2);
 	return true;

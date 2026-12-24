@@ -66,7 +66,7 @@ public func ActivateEntrance(object entering_obj)
 		if (door_key->Contained() != entering_obj)
 		{
 			entering_obj->~PlaySoundDecline();
-			PlayerMessage(entering_obj->GetOwner(), "$MsgDoorLocked$");
+			PlayerMessage(entering_obj->GetOwnerID(), "$MsgDoorLocked$");
 			return false;
 		}
 		// Use key

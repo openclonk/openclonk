@@ -28,8 +28,9 @@ func Initialize()
 
 static g_was_player_init;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// First player init base
 	if (!g_was_player_init)
 	{
@@ -37,7 +38,7 @@ func InitializePlayer(int plr)
 		g_was_player_init = true;
 	}
 	// Position.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	var pos = RelaunchPosition();
 	clonk->SetPosition(pos[0], pos[1]);
 	return true;

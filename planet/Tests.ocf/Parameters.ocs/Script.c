@@ -12,9 +12,9 @@ func Initialize()
 	return true;
 }
 
-func InitializePlayer(plr)
+func InitializePlayer(proplist player)
 {
-	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
+	player->GetCrew(0)->CreateContents(Shovel);
 }
 
 func GotNugget()

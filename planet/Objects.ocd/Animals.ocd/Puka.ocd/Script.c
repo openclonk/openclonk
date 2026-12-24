@@ -348,7 +348,7 @@ private func UpdateEnemy()
 	
 	var x = GetX();
 	var y = GetY();
-	for (var obj in FindObjects(Find_Distance(100), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwner()), Sort_Distance()))
+	for (var obj in FindObjects(Find_Distance(100), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwnerID()), Sort_Distance()))
 	{
 		if (!PathFree(x, y, obj->GetX(), obj->GetY())) continue;
 		enemy = obj;
@@ -377,12 +377,12 @@ private func DoElectroCircle()
 	};
 	
 	// Punish all close enemies (not allied animals, though).
-	for (var obj in FindObjects(Find_Distance(30), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwner()), Find_Exclude(this)))
+	for (var obj in FindObjects(Find_Distance(30), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwnerID()), Find_Exclude(this)))
 	{
 		var delta_x = 3 * (WorldDeltaX(GetX(), obj->GetX()));
 		var delta_y = 3 * (WorldDeltaY(GetY(), obj->GetY()));
 		
-		obj->DoEnergy(-15, false, FX_Call_EngGetPunched, GetOwner());
+		obj->DoEnergy(-15, false, FX_Call_EngGetPunched, GetOwnerID());
 		
 		CreateParticle("ElectroSpark", 0, 0, 
 			PV_Random(delta_x - 10, delta_x + 10), PV_Random(delta_y - 10, delta_y + 10),
@@ -645,7 +645,7 @@ private func EndShockWater()
 	if (GetDir() == DIR_Right) x *= -1;
 	var y = 15;
 	
-	for (var obj in FindObjects(Find_Distance(120), Find_OCF(OCF_Alive), Find_AnimalHostile(this->GetOwner())))
+	for (var obj in FindObjects(Find_Distance(120), Find_OCF(OCF_Alive), Find_AnimalHostile(this->GetOwnerID())))
 	{
 		if (!obj->GBackLiquid()) continue;
 		var angle = WorldAngle(GetX(), GetY(), obj->GetX(), obj->GetY());

@@ -102,8 +102,9 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 	return false;
 }
 
-global func InitializePlayerControl(int plr, string controlset_name, bool keyboard, bool mouse, bool gamepad)
+global func InitializePlayerControl(proplist player, string controlset_name, bool keyboard, bool mouse, bool gamepad)
 {
+	var plr = player.ID;
 	// VC = VirtualCursor
 	if (!CON_VC_Players)
 		CON_VC_Players = CreateArray();

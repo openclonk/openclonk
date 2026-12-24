@@ -191,12 +191,13 @@ private func InitAnimals(int amount)
 
 /*-- Player Control --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Make the player enemy to all other players.
-	Goal_Melee->MakeHostileToAll(plr, GetPlayer(plr)->GetTeam());
+	Goal_Melee->MakeHostileToAll(plr, player_ref->GetTeamID());
 	// Set large zoom ranges for the player.
-	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
 	// Give the player knowledge for items in the inventor's lab.
 	SetPlrKnowledge(plr, WindBag);
 	SetPlrKnowledge(plr, WallKit);

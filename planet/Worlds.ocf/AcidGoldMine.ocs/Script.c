@@ -37,15 +37,16 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 
 	// Position crew and give them materials.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player_ref->GetCrew(index))
 	{
 		var pos = FindTopSpot();
 		crew->SetPosition(pos.x, pos.y - 10);

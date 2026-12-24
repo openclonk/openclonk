@@ -50,11 +50,12 @@ protected func Initialize()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Set zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 	
 	// Give the player its knowledge and base materials.
 	GivePlayerBasicKnowledge(plr);
@@ -72,7 +73,7 @@ protected func InitializePlayer(int plr)
 	
 	// Give crew some equipment.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index++))
+	while (crew = player_ref->GetCrew(index++))
 	{
 		if (index == 1)
 			crew->CreateContents(Hammer);
@@ -89,7 +90,7 @@ protected func InitializePlayer(int plr)
 		StartSequence("Intro", 0, SCENPAR_Difficulty);
 		intro_init = true;
 		// Give only the first joined player some wealth.
-		SetWealth(plr, 75 - 25 * SCENPAR_Difficulty);
+		player_ref->SetWealth(75 - 25 * SCENPAR_Difficulty);
 	}
 	return;
 }

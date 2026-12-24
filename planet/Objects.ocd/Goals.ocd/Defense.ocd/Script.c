@@ -61,10 +61,11 @@ public func Construction()
 
 /*-- Player Control --*/
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// The enemy script player is initialized in the function below.
-	var player = GetPlayer(plr);
+	var player = player_ref;
 	if (!player || player.Type == C4PT_Script)
 		return;
 	// Init the normal players
@@ -80,14 +81,15 @@ public func InitializePlayer(int plr)
 	return;
 }
 
-public func InitializeScriptPlayer(int plr)
+public func InitializeScriptPlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Forward to defense goal object.
 	if (this == Goal_Defense)
 	{
 		var goal = FindObject(Find_ID(Goal_Defense));
 		if (goal)
-			goal->InitializeScriptPlayer(plr);
+			goal->InitializeScriptPlayer(player_ref);
 		return;
 	}
 	// Add an effect to control the waves and set enemy player.
@@ -115,10 +117,11 @@ public func RelaunchPlayer(int plr)
 	return;
 }
 
-public func RemovePlayer(int plr)
+public func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Check completion if a player is removed, the player could have been the last active one.
-	if (GetPlayer(plr).Type == C4PT_User)
+	if (player_ref.Type == C4PT_User)
 		if (RemoveArrayValue(plrs_active, GetPlayerID(plr)))
 			if (GetLength(plrs_active) == 0)
 				return EndRound();
@@ -136,7 +139,7 @@ public func EndRound()
 	while (fx = GetEffect("FxTrackWave", this, index++))
 		fx->Remove();
 	// Eliminate attacker.
-	for (var plr in GetPlayers(C4PT_Script))
+	for (var plr in GetPlayerIDs(C4PT_Script))
 		GetPlayer(plr)->Eliminate();
 	is_fulfilled = true;
 	return;
@@ -148,7 +151,7 @@ public func UpdateOberserverContainer()
 	var view_cursor;
 	if (GetLength(plrs_active) > 0)
 	{
-		var active_player = GetPlayer(GetPlayerByID(plrs_active[0]));
+		var active_player = GetPlayerByID(plrs_active[0]);
 		view_cursor = active_player && active_player->GetCursor();
 	}
 	if (view_cursor)
@@ -157,7 +160,7 @@ public func UpdateOberserverContainer()
 		// Set view for existing observers.
 		for (var observer in FindObjects(Find_OCF(OCF_CrewMember), Find_Container(observer_container)))
 		{
-			var player = GetPlayer(observer->GetOwner());
+			var player = observer->GetOwner();
 			if (player) player->SetViewTarget(view_cursor);
 		}
 	}
@@ -184,7 +187,7 @@ public func IsFulfilled() { return is_fulfilled; }
 public func NotifyFailedSurvival()
 {
 	// Relaunch all players so that the goal is correctly fulfilled.
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		RelaunchPlayer(plr);	
 	return;
 }
@@ -205,7 +208,7 @@ public func SetScore(int value)
 	// Update scoreboard title.
 	Scoreboard->SetTitle(Format("$MsgScoreboard$", GetScore()));
 	// Update the best score for all players.
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		SetBestScore(plr, GetScore());
 	return;
 }
@@ -232,7 +235,7 @@ private func GetScoreString() { return Format("Defense_%s_BestScore", GetScenTit
 private func UpdateBestWave(int new_best_wave)
 {
 	// Update the best wave for all players.
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		SetBestWave(plr, new_best_wave);
 	return;
 }
@@ -501,7 +504,7 @@ public func DoSharedWealth(int amount)
 // Add wealth to all players.
 public func DoWealthForAll(int amount)
 {
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		DoWealth(plr, amount);
 	return;
 }

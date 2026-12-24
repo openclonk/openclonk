@@ -94,7 +94,7 @@ public func HitObject(object obj)
 	// Hitting the same clonk twice with a fire arrow usually means it will burn indefinitely.
 	// Check before incinerating if the hit was blocked by the clonk, its shield or an effect.
 	if (obj.ContactIncinerate && !obj->~QueryCatchBlow(this))
-		obj->Incinerate(BoundBy(100 - 7 * (obj.ContactIncinerate - 1) + Random(7), 0, 100), GetController());
+		obj->Incinerate(BoundBy(100 - 7 * (obj.ContactIncinerate - 1) + Random(7), 0, 100), GetControllerID());
 	// Object may be destroyed, if so don't do anything else.
 	if (!obj)
 		return;	

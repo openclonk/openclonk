@@ -111,16 +111,16 @@ func Destruction()
 // used as a static function
 func CreateFor(object cursor, id style_def, array settings)
 {
-	var obj = CreateObject(GUI_ObjectInteractionMenu, AbsX(0), AbsY(0), cursor->GetOwner());
+	var obj = CreateObject(GUI_ObjectInteractionMenu, AbsX(0), AbsY(0), cursor->GetOwnerID());
 	obj.Visibility = VIS_Owner;
 	
 	if (InteractionMenu_Attributes == nil)
 		InteractionMenu_Attributes = [];
 	
 	// Transfer some attributes from the player configuration.
-	if (GetLength(InteractionMenu_Attributes) > cursor->GetOwner())
+	if (GetLength(InteractionMenu_Attributes) > cursor->GetOwnerID())
 	{
-		var config = InteractionMenu_Attributes[cursor->GetOwner()];
+		var config = InteractionMenu_Attributes[cursor->GetOwnerID()];
 		obj.minimized = GetProperty("minimized", config) ?? false; 
 	}
 	else
@@ -194,7 +194,7 @@ func FxIntCheckObjectsTimer(target, effect fx)
 		// Do not show objects with an extra slot though - even if they are containers. They count as items here and can be accessed via the surroundings tab.
 		Find_Not(Find_And(Find_Property("Collectible"), Find_Func("HasExtraSlot"))),
 		// Show only objects that the player can see.
-		Find_Func("CheckVisibility", GetOwner()),
+		Find_Func("CheckVisibility", GetOwnerID()),
 		// Normally sorted by z-order. But some objects may have a lower priority.
 		Sort_Reverse(Sort_Func("GetInteractionPriority", target))
 		);
@@ -423,14 +423,14 @@ private func DoInteractionMenuClosedCallback(object obj)
 public func OnToggleMinimizeClicked()
 {
 	var config = nil;
-	if (GetLength(InteractionMenu_Attributes) <= GetOwner())
+	if (GetLength(InteractionMenu_Attributes) <= GetOwnerID())
 	{
 		config = {minimized = false};
-		InteractionMenu_Attributes[GetOwner()] = config;
+		InteractionMenu_Attributes[GetOwnerID()] = config;
 	}
 	else
 	{
-		config = InteractionMenu_Attributes[GetOwner()];
+		config = InteractionMenu_Attributes[GetOwnerID()];
 	}
 	config.minimized = !(GetProperty("minimized", config) ?? false);
 	
@@ -740,11 +740,11 @@ private func OnContentsSelection(symbol, extra_data)
 	// Allow transfer only into containers.
 	if (!other_target->~IsContainer())
 	{
-		cursor->~PlaySoundDoubt(true, nil, cursor->GetOwner());
+		cursor->~PlaySoundDoubt(true, nil, cursor->GetOwnerID());
 		return;
 	}
 
-	var transfer_only_one = ((GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlState(CON_ModifierMenu1)) ?? 0) == 0; // Transfer ONE object of the stack?
+	var transfer_only_one = ((GetOwner() && GetOwner()->GetControlState(CON_ModifierMenu1)) ?? 0) == 0; // Transfer ONE object of the stack?
 	var to_transfer = nil;
 
 	if (transfer_only_one)
@@ -1233,7 +1233,7 @@ func CreateDummy()
 {
 	var dummy = CreateContents(Dummy);
 	dummy.Visibility = VIS_Owner;
-	dummy->SetOwner(GetOwner());
+	dummy->SetOwner(GetOwnerID());
 	return dummy;
 }
 
@@ -1287,17 +1287,17 @@ global func UpdateInteractionMenus(callbacks)
 
 func PlaySoundTransfer()
 {
-	Sound("Hits::SoftTouch*", true, nil, GetOwner());
+	Sound("Hits::SoftTouch*", true, nil, GetOwnerID());
 }
 
 func PlaySoundTransferIncomplete()
 {
-	Sound("Hits::Materials::Wood::DullWoodHit*", true, nil, GetOwner());
+	Sound("Hits::Materials::Wood::DullWoodHit*", true, nil, GetOwnerID());
 }
 
 func PlaySoundError()
 {
-	Sound("Objects::Balloon::Pop", true, nil, GetOwner());
+	Sound("Objects::Balloon::Pop", true, nil, GetOwnerID());
 }
 
 // Overloadable functions for customization

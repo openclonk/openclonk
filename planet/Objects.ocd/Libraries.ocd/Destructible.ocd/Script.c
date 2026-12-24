@@ -78,7 +78,7 @@ public func Damage(int change, int cause, int by_player)
 		// Toss around some fragments with particles attached.
 		for (var i = 0; i < 6; i++)
 		{
-			var fragment = CreateObject(DestructibleFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwner());
+			var fragment = CreateObject(DestructibleFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwnerID());
 			var speed = RandomX(40, 60);
 			var angle = Random(360);
 			var dx = Cos(angle, speed);

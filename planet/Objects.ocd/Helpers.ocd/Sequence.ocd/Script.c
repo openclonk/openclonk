@@ -30,7 +30,7 @@ public func Start(string name, int progress, ...)
 	// Join all players: disable player controls and call join player of this scene.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		JoinPlayer(plr);
 	}
 	started = true;
@@ -43,8 +43,9 @@ public func Start(string name, int progress, ...)
 	return true;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	if (seq_name)
 	{
 		// Scripted sequence
@@ -63,13 +64,14 @@ protected func InitializePlayers()
 	if (!seq_name)
 	{
 		// Editor-made sequence
-		if (trigger && trigger.Trigger == "game_start") OnTrigger(nil, GetPlayerByIndex(0, C4PT_User));
+		if (trigger && trigger.Trigger == "game_start") OnTrigger(nil, GetPlayerIDByIndex(0, C4PT_User));
 	}
 	return true;
 }
 
-public func RemovePlayer(int plr)
+public func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	if (seq_name)
 	{
 		// Scripted sequence
@@ -156,7 +158,7 @@ public func Stop(bool no_remove)
 		// Reenable crew and reset cursor.
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			ReactivatePlayerControls(plr);
 			// Per-player sequence callback.
 			RemovePlayer(plr);
@@ -220,7 +222,7 @@ public func SetViewTarget(object view_target)
 	{
 		for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			GetPlayer(plr)->SetViewTarget(GetPlayer(plr)->GetCursor());
 		}
 	}
@@ -234,7 +236,7 @@ private func UpdateViewTarget(object view_target)
 		return;
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		GetPlayer(plr)->SetViewTarget(view_target);
 	}
 	return;
@@ -284,7 +286,7 @@ public func LoadScenarioSection(name, ...)
 	AddSectSaveObj(this);
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
 	{
-		var player = GetPlayer(GetPlayerByIndex(iplr, C4PT_User));
+		var player = GetPlayerByIndex(iplr, C4PT_User);
 		var indexed_player = GetPlayer(iplr);
 		for (var icrew = 0; indexed_player && icrew < indexed_player->GetCrewCount(); ++icrew)
 		{
@@ -305,7 +307,7 @@ public func LoadScenarioSection(name, ...)
 	// Recover HUD
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
 	{
-		var plr = GetPlayerByIndex(iplr, C4PT_User);
+		var plr = GetPlayerIDByIndex(iplr, C4PT_User);
 		var controllerDef = Library_HUDController->GetGUIControllerID();
 		var HUDcontroller = FindObject(Find_ID(controllerDef), Find_Owner(plr));
 		if (!HUDcontroller) HUDcontroller = CreateObjectAbove(controllerDef, 10, 10, plr);
@@ -631,7 +633,7 @@ private func EnterRegionTimer()
 	for (var clonk in FindObjects(this.search_mask))
 	{
 		if (!clonk) continue; // deleted by previous execution
-		OnTrigger(clonk, clonk->GetOwner());
+		OnTrigger(clonk, clonk->GetOwnerID());
 		if (active != true) break; // deactivated by trigger
 	}
 }
@@ -678,11 +680,11 @@ public func OnClonkDeath(object clonk, int killer)
 	// Specific trigger check
 	if (t == "player_clonk_death")
 	{
-		if (clonk->GetOwner() == NO_OWNER) return false;
+		if (clonk->GetOwnerID() == NO_OWNER) return false;
 	}
 	else if (t == "neutral_clonk_death")
 	{
-		if (clonk->GetOwner() != NO_OWNER) return false;
+		if (clonk->GetOwnerID() != NO_OWNER) return false;
 	}
 	else if (t == "specific_clonk_death")
 	{

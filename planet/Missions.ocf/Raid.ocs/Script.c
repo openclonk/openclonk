@@ -74,15 +74,16 @@ func Tree_Chopdown(...)
 	return Call(this.ChopDown_A564F3, ...);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	var crew;
 	// Ensure flag has owner
-	if (g_flagpole && g_flagpole->GetOwner()<0) g_flagpole->SetOwner(plr);
+	if (g_flagpole && g_flagpole->GetOwnerID()<0) g_flagpole->SetOwner(plr);
 	// Late join stuff
 	if (g_pyrit_spoken) SetPlrKnowledge(plr, Airplane);
 	// Join intro listening or regular scenario
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetViewLocked(true);
 	JoinPlayer(plr);
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
@@ -99,7 +100,7 @@ func JoinPlayer(int plr, object crew, bool no_placement)
 	for (var tool in tools)
 		if (!crew->ContentsCount(tool)) crew->CreateContents(tool);
 	SetPlayerZoomByViewRange(NO_OWNER, 400, 300, PLRZOOM_Set | PLRZOOM_LimitMax);
-	var control_player = GetPlayer(crew->GetOwner());
+	var control_player = crew->GetOwner();
 	if (control_player) control_player->SetCursor(crew);
 	return true;
 }
@@ -110,7 +111,7 @@ func JoinPlayer(int plr, object crew, bool no_placement)
 
 func StartAttackSequence(object chopping_clonk)
 {
-	if (!chopping_clonk) chopping_clonk = (GetPlayer(GetPlayerByIndex()) && GetPlayer(GetPlayerByIndex())->GetCursor());
+	if (!chopping_clonk) chopping_clonk = (GetPlayerByIndex() && GetPlayerByIndex()->GetCursor());
 	return StartSequence("Attack", 0, chopping_clonk);
 }
 

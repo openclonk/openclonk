@@ -32,7 +32,7 @@ func AssembleInventoryButton(int max_slots, int slot_number, proplist slot_info)
 	// The gui already exists, only update it with a new submenu
 	var pos = CalculateButtonPosition(slot_number, max_slots);
 
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	return
 	{
 		Target = this,
@@ -163,7 +163,7 @@ private func FxUpdateInventoryTimer()
 private func UpdateInventory()
 {
 	// only display if we have a clonk and it's not disabled
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var clonk = player && player->GetCursor();
 	if (!clonk || !clonk->GetCrewEnabled())
 	{
@@ -177,9 +177,9 @@ private func UpdateInventory()
 	}
 
 	// Make sure inventory is visible
-	if (inventory_gui_menu.Player != GetOwner())
+	if (inventory_gui_menu.Player != GetOwnerID())
 	{
-		inventory_gui_menu.Player = GetOwner();
+		inventory_gui_menu.Player = GetOwnerID();
 		GuiUpdate(inventory_gui_menu, inventory_gui_id);
 	}
 
@@ -228,7 +228,7 @@ private func UpdateInventory()
 					    extra_symbol_stack_count = item->ContentsCount(contents->GetID());
 					}
 				}
-				extra_slot_player = GetOwner();
+				extra_slot_player = GetOwnerID();
 				extra_slot_background_symbol = Icon_Menu_Circle;
 				// And attach tracker..
 				var i = 0, e = nil;
@@ -388,7 +388,7 @@ private func FxExtraSlotUpdaterTimer(object target, proplist effect)
 {
 	if (!this) return FX_Execute_Kill;
 	if (!target) return FX_Execute_Kill;
-	if (target->Contained() != (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetCursor())) return FX_Execute_Kill;
+	if (target->Contained() != (GetOwner() && GetOwner()->GetCursor())) return FX_Execute_Kill;
 	return FX_OK;
 }
 

@@ -17,13 +17,14 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Set zoom and move player to the middle of the scenario.
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
-	GetPlayer(plr)->SetFoW(false);
-	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 190);
-	GetPlayer(plr)->GetCrew(0)->MakeInvincible();
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
+	player_ref->SetFoW(false);
+	player_ref->GetCrew(0)->SetPosition(120, 190);
+	player_ref->GetCrew(0)->MakeInvincible();
 	
 	// Add test control effect.
 	var effect = AddEffect("IntTestControl", nil, 100, 2);
@@ -47,7 +48,7 @@ global func LaunchTest(int nr)
 		effect = AddEffect("IntTestControl", nil, 100, 2);
 		effect.testnr = nr;
 		effect.launched = false;
-		effect.plr = GetPlayerByIndex(0, C4PT_User);
+		effect.plr = GetPlayerIDByIndex(0, C4PT_User);
 		return;
 	}
 	// Finish the currently running test.

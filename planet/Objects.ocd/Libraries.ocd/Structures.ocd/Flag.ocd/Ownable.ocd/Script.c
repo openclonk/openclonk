@@ -35,7 +35,7 @@ public func OnOwnerChanged(int new_owner, int old_owner)
 // Restrict interactions to allies of the structure's owner.
 public func IsInteractable(object clonk)
 {
-	if (Hostile(GetOwner(), clonk->GetOwner())) 
+	if (Hostile(GetOwnerID(), clonk->GetOwnerID()))
 		return false;
 	return _inherited(clonk, ...);
 }
@@ -43,8 +43,8 @@ public func IsInteractable(object clonk)
 // And show a message in an interaction menu.
 public func RejectInteractionMenu(object clonk)
 {
-	if (Hostile(GetOwner(), clonk->GetOwner())) 
-		return Format("$MsgHostile$", GetName(), GetTaggedPlayerName(GetOwner()));
+	if (Hostile(GetOwnerID(), clonk->GetOwnerID()))
+		return Format("$MsgHostile$", GetName(), GetTaggedPlayerName(GetOwnerID()));
 	return _inherited(clonk, ...);
 }
 
@@ -71,7 +71,7 @@ protected func FxIntMovementCheckTimer(object target, proplist effect)
 	{
 		// Determine if owner has changed.
 		var new_owner = GetOwnerOfPosition(0, 0);
-		if (GetOwner() != new_owner)
+		if (GetOwnerID() != new_owner)
 			SetOwner(new_owner);
 		// Update new x and y.
 		effect.x = target->GetX();

@@ -158,7 +158,7 @@ public func FxIntVendorTimer(object target, proplist effect, int time)
 {
 	// Search all objects for objects that want to be sold automatically.
 	for (var item in FindObjects(Find_Container(this), Find_Func("AutoSell")))
-		Sell(item->GetOwner(), item, this);
+		Sell(item->GetOwnerID(), item, this);
 }
 
 
@@ -211,8 +211,8 @@ public func GetBuyMenuEntries(object clonk)
 	var lowest_greyed_out_price = nil;
 
 	// Distinguish owners here. at the moment they are the same, but this may change.
-	var wealth_player = GetOwner();
-	var for_player = GetOwner();
+	var wealth_player = GetOwnerID();
+	var for_player = GetOwnerID();
 
 	var wealth = GetWealth(wealth_player); 
 	var menu_entries = [];
@@ -264,8 +264,8 @@ public func OnBuyMenuSelection(id def, extra_data, object clonk)
 	if (!def)
 		return;
 	// Distinguish owners.
-	var wealth_player = GetOwner();
-	var for_player = clonk->GetController();
+	var wealth_player = GetOwnerID();
+	var for_player = clonk->GetControllerID();
 	// TODO: uncomment the next line for buy all on Shift + MouseClick. Needs testing so after release.
 	var buy_all_available = false; //GetPlayerControlState(for_player, CON_ModifierMenu1) != 0;
 	// Buy.

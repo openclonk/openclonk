@@ -62,9 +62,9 @@ private func PlaceOnGround(id def, int x, int approx_y)
 	return CreateObjectAbove(def, x, y, NO_OWNER);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(280, 285);

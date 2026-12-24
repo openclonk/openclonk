@@ -145,11 +145,12 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// No FOW here.
 	//SetFoW(false, plr);
-	SetWealth(plr, 50);
+	player->SetWealth(50);
 	JoinPlayer(plr);
 	// Give all knowledge.
 	var index = 0, def;

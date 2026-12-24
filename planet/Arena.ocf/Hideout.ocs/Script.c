@@ -96,9 +96,9 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_Direct);
+	player->SetZoomByViewRange(600, nil, PLRZOOM_Direct);
 	return;
 }
 
@@ -122,7 +122,7 @@ public func OnClonkLeftRelaunch(object clonk)
 		Attach = ATTACH_Front
 	};
 	
-	if (((GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetTeam()) ?? 0) == 1)
+	if (((clonk->GetOwner() && clonk->GetOwner()->GetTeamID()) ?? 0) == 1)
 	{
 		sparks.R = 255;
 		sparks.B = 0;
@@ -270,10 +270,10 @@ global func FxNotTooLongTimer(object target, effect)
 func OnClonkDeath(object clonk, int killed_by)
 {
 	// create a magic healing gem on Clonk death
-	if (Hostile(clonk->GetOwner(), killed_by))
+	if (Hostile(clonk->GetOwnerID(), killed_by))
 	{
 		var gem = clonk->CreateObjectAbove(LifeGem, 0, 0, killed_by);
-		if (((GetPlayer(killed_by) && GetPlayer(killed_by)->GetTeam()) ?? 0) == 1)
+		if (((GetPlayer(killed_by) && GetPlayer(killed_by)->GetTeamID()) ?? 0) == 1)
 			gem->SetGraphics("E");
 	}
 	return _inherited(clonk, killed_by);

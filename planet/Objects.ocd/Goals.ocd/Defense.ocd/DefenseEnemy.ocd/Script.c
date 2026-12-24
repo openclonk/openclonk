@@ -245,7 +245,7 @@ private func ForceToInventoryArray(/*any*/ list)
 // Create an arrow which show the direction the enemy is coming from.
 private func CreateArrowForPlayers(int x, int y)
 {
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 	{
 		var player = GetPlayer(plr);
 		var cursor = player && player->GetCursor();

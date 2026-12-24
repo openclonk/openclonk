@@ -123,7 +123,7 @@ func Intro_10()
 	MessageBoxAll("$Intro10$", GetHero(), true); // aaaah
 	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		plr = GetPlayerByIndex(i, C4PT_User);
+		plr = GetPlayerIDByIndex(i, C4PT_User);
 		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
 		{
 			crew->Exit();
@@ -145,7 +145,7 @@ func Intro_11()
 	GameCall("PostIntroInitialize");
 	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		plr = GetPlayerByIndex(i, C4PT_User);
+		plr = GetPlayerIDByIndex(i, C4PT_User);
 		GameCall("InitializePlayer", plr);
 		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
 		{
@@ -163,7 +163,7 @@ func Intro_20()
 	MessageBoxAll("$Intro20$", GetHero(), true); // ouch
 	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		plr = GetPlayerByIndex(i, C4PT_User);
+		plr = GetPlayerIDByIndex(i, C4PT_User);
 		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
 		{
 			crew->SetCommand("MoveTo", nil, g_tuesday_pos[0]-15 + Random(20), g_tuesday_pos[1]);

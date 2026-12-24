@@ -27,7 +27,7 @@ func Initialize()
 
 protected func OnClonkDeath(object clonk, int killer)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	_inherited(clonk, killer, ...);
 	// Show scoreboard for a while
 	DoScoreboardShow(1, plr + 1);
@@ -41,15 +41,15 @@ public func IsFulfilled()
 	// Check whether someone has reached the limit.
 	var winner = nil;
 	for (var i = 0; i < GetPlayerCount(); i++) 
-		if (GetKillCount(GetPlayerByIndex(i)) >= maxkills)
-			winner = GetPlayerByIndex(i);
+		if (GetKillCount(GetPlayerIDByIndex(i)) >= maxkills)
+			winner = GetPlayerIDByIndex(i);
 	if (winner == nil)
 		// Otherwise just check if there are no enemies
 		return Goal_Melee->IsFulfilled();
 	// Eliminate all players, that are not in a team with one of the winners
 	for (var i = 0; i < GetPlayerCount(); i++)	
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (winner == plr)
 			continue;
 		if (!CheckTeamHostile(winner, plr))
@@ -105,7 +105,7 @@ private func GetRelativeScore(int player)
 	var bestplayer = -1, bestscore = -1;
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (plr != player && ((GetKillCount(plr) > bestscore) || (bestplayer == -1))) {
 			bestplayer = plr;
 			bestscore = GetKillCount(plr);
@@ -124,8 +124,8 @@ private func GetRelativeScore(int player)
 
 private func GetPlayerTeamScore(int player)
 {
-	if (GetPlayer(player)->GetTeam() < 1) return GetKillCount(player);
-	return GetTeamScore(GetPlayer(player)->GetTeam());
+	if (GetPlayer(player)->GetTeamID() < 1) return GetKillCount(player);
+	return GetTeamScore(GetPlayer(player)->GetTeamID());
 }
 
 private func GetTeamScore(int team) 
@@ -134,8 +134,8 @@ private func GetTeamScore(int team)
 	var score;
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i);
-		var team2 = GetPlayer(plr)->GetTeam();
+		var plr = GetPlayerIDByIndex(i);
+		var team2 = GetPlayer(plr)->GetTeamID();
 		if (team == team2)
 			score += GetKillCount(plr);
 	}

@@ -105,7 +105,7 @@ public func Execute(effect fx, int time)
 		// Wake up nearby allies.
 		if (fx.ally_alert_range)
 		{
-			for (var ally in fx.Target->FindObjects(Find_Distance(fx.ally_alert_range), Find_Exclude(fx.Target), Find_OCF(OCF_CrewMember), Find_Owner(fx.Target->GetOwner())))
+			for (var ally in fx.Target->FindObjects(Find_Distance(fx.ally_alert_range), Find_Exclude(fx.Target), Find_OCF(OCF_CrewMember), Find_Owner(fx.Target->GetOwnerID())))
 			{
 				var ally_fx = this->GetAI(ally);
 				if (ally_fx && !ally_fx.target)

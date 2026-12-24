@@ -55,7 +55,7 @@ public func StartFusing(object controller)
 	}
 	
 	// Set a controller for this wire for killtracing, which can be passed to the fusing object.
-	SetController(controller->GetController());	
+	SetController(controller->GetControllerID());
 		
 	var fuse_dir;	
 	var fuse_call;

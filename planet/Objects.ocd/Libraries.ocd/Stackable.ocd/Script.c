@@ -170,7 +170,7 @@ public func TakeObject()
 	else
 	{
 		DoStackCount(-1);
-		var take = CreateObject(GetID(), 0, 0, GetOwner());
+		var take = CreateObject(GetID(), 0, 0, GetOwnerID());
 		take->SetStackCount(1);
 		return take;
 	}

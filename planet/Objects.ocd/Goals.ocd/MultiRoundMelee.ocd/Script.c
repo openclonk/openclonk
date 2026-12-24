@@ -69,8 +69,10 @@ protected func Initialize()
 	return inherited(...);
 }
 
-protected func InitializePlayer(int plr, int x, int y, object base, int team)
+protected func InitializePlayer(proplist player_ref, int x, int y, object base, proplist team_ref)
 {
+	var plr = player_ref.ID;
+	var team = (team_ref && team_ref.ID) ?? 0;
 	// Add the player and their team to the scoreboard.
 	Scoreboard->NewPlayerEntry(plr);
 	Scoreboard->SetPlayerData(plr, "wins", "");
@@ -80,9 +82,9 @@ protected func InitializePlayer(int plr, int x, int y, object base, int team)
 
 	// Players joining at runtime will participate in the following round.
 	// Should only happen if it's not game start, else Clonks would start stuck in a RelaunchContainer.
-	if (FrameCounter() > 1) PutInRelaunchContainer(GetPlayer(plr)->GetCrew(0));
+	if (FrameCounter() > 1) PutInRelaunchContainer(player_ref->GetCrew(0));
 
-	return inherited(plr, x, y, base, team, ...);
+	return inherited(player_ref, x, y, base, team_ref, ...);
 }
 
 protected func InitializePlayers()
@@ -90,7 +92,7 @@ protected func InitializePlayers()
 	AssignHandicaps();
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		InitPlayerRound(plr);
 	}
 }
@@ -128,7 +130,7 @@ private func ResetRound()
 		{
 			// Players not waiting for a relaunch get a new Clonk to prevent
 			// status effects from carrying over to the next round.
-			var new_clonk = CreateObject(clonk->GetID(), 0, 0, clonk->GetOwner());
+			var new_clonk = CreateObject(clonk->GetID(), 0, 0, clonk->GetOwnerID());
 			new_clonk->GrabObjectInfo(clonk);
 			clonk = new_clonk;
 		}
@@ -147,11 +149,11 @@ private func ResetRound()
 	for (var clonk in clonks)
 	{
 		clonk->SetObjectStatus(C4OS_NORMAL);
-		var control_player = GetPlayer(clonk->GetOwner());
+		var control_player = clonk->GetOwner();
 		if (control_player) control_player->SetCursor(clonk);
 		// Select the first item. This fixes item ordering.
 		clonk->SetHandItemPos(0, 0);
-		InitPlayerRound(clonk->GetOwner());
+		InitPlayerRound(clonk->GetOwnerID());
 	}
 
 	// Fix goal icon in the HUD.
@@ -179,10 +181,10 @@ local CheckVictory = new Effect
 			Log(msg);
 			goal->ResetRound();
 		}
-		else if (!FindObject(find_living, Find_Hostile(clonk->GetOwner())))
+		else if (!FindObject(find_living, Find_Hostile(clonk->GetOwnerID())))
 		{
 			// We have a winner!
-			var team = ((GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetTeam()) ?? 0);
+			var team = ((clonk->GetOwner() && clonk->GetOwner()->GetTeamID()) ?? 0);
 			PushBack(goal.winners, team);
 			// Announce the winning team.
 			msg = Format("$WinningTeam$", GetTeamPlayerNames(team));
@@ -218,8 +220,8 @@ local CheckVictory = new Effect
 		var str = "";
 		for (var i = 0; i < GetPlayerCount(); i++)
 		{
-			var plr = GetPlayerByIndex(i);
-			if (GetPlayer(plr)->GetTeam() == team)
+			var plr = GetPlayerIDByIndex(i);
+			if (GetPlayer(plr)->GetTeamID() == team)
 			{
 				var comma = "";
 				if (str != "") comma = ", ";
@@ -263,7 +265,7 @@ protected func OnCountdownFinished() // called by the round start countdown
 	for (var clonk in FindObjects(Find_OCF(OCF_CrewMember)))
 	{
 		clonk->SetCrewEnabled(true);
-		var control_player = GetPlayer(clonk->GetOwner());
+		var control_player = clonk->GetOwner();
 		if (control_player) control_player->SetCursor(clonk);
 	}
 	Scenario->~StartRound();
@@ -271,7 +273,7 @@ protected func OnCountdownFinished() // called by the round start countdown
 
 private func PutInRelaunchContainer(object clonk)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var relaunch = CreateObject(RelaunchContainer, LandscapeWidth() / 2, LandscapeHeight() / 2, plr);
 	// We just use the relaunch object as a dumb container.
 	clonk->Enter(relaunch);
@@ -281,7 +283,7 @@ private func PutInRelaunchContainer(object clonk)
 
 protected func OnClonkDeath(object clonk)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	// Mark death on scoreboard.
 	Scoreboard->SetPlayerData(plr, "death", "{{Scoreboard_Death}}");
 	// Skip eliminated players, NO_OWNER, etc.
@@ -303,7 +305,7 @@ private func GetTeamPlayers()
 	var result = CreateArray(GetTeamCount() + 1);
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i), team = GetPlayer(plr)->GetTeam();
+		var plr = GetPlayerIDByIndex(i), team = GetPlayer(plr)->GetTeamID();
 		SetLength(result, Max(team + 1, GetLength(result)));
 		result[team] = result[team] ?? [];
 		PushBack(result[team], plr);
@@ -359,8 +361,8 @@ private func EliminateLosers()
 	// Eliminate everybody who isn't on the winning team.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
-		if (GetPlayer(plr)->GetTeam() != winning_team)
+		var plr = GetPlayerIDByIndex(i);
+		if (GetPlayer(plr)->GetTeamID() != winning_team)
 			GetPlayer(plr)->Eliminate();
 	}
 	// The included melee goal will end the scenario.
@@ -387,8 +389,8 @@ private func UpdateScoreboardWins(int team)
 	// We have to update each player as well to make the sorting work.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
-		if (GetPlayer(plr)->GetTeam() == team)
+		var plr = GetPlayerIDByIndex(i);
+		if (GetPlayer(plr)->GetTeamID() == team)
 		{
 			Scoreboard->SetPlayerData(plr, "wins", "", wins);
 		}

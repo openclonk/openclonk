@@ -164,10 +164,11 @@ private func InitAI()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(220, 558);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -175,9 +176,9 @@ protected func InitializePlayer(int plr)
 	effect.to_y = 558;
 
 	// Standard player zoom for tutorials.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(300, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_LimitMax);
 	
 	// Claim ownership of structures.
 	for (var structure in FindObjects(Find_Or(Find_Category(C4D_Structure), Find_Func("IsFlagpole"))))
@@ -189,7 +190,7 @@ protected func InitializePlayer(int plr)
 	SetBaseMaterial(plr, Metal, 20);
 	
 	// Set wealth to buy items.
-	SetWealth(plr, 400);
+	player_ref->SetWealth(400);
 	
 	// Add an effect to the clonk to track the goal.
 	var track_goal = AddEffect("TrackGoal", nil, 100, 2);
@@ -232,7 +233,7 @@ public func ShowLastGuideMessage()
 
 public func OnIntroSequenceFinished()
 {
-	var interact = (GetPlayer(guide->GetOwner()) && GetPlayer(guide->GetOwner())->GetControlAssignment(CON_Interact, true, true));
+	var interact = (guide->GetOwner() && guide->GetOwner()->GetControlAssignment(CON_Interact, true, true));
 	guide->AddGuideMessage(Format("$MsgTutorialTakeElevator$", interact));
 	guide->ShowGuide();
 	guide->ShowGuideMessage();
@@ -422,7 +423,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

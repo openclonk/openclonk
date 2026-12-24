@@ -29,14 +29,15 @@ protected func Initialize()
 
 /*-- Player Control --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
-	var player = GetPlayer(plr);
+	var plr = player_ref.ID;
+	var player = player_ref;
 	if (!player || player.Type == C4PT_Script)
 		return;
 	
 	// Move players to defenders team.
-	if (player->GetTeam() != 1)
+	if (player->GetTeamID() != 1)
 		player->SetTeam(1);
 	
 	// Move crew to the initial position.
@@ -44,8 +45,8 @@ protected func InitializePlayer(int plr)
 	crew->SetPosition(120 + Random(16), 440);
 	
 	// Set zoom ranges.
-	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, 450, nil, PLRZOOM_Direct);
+	player_ref->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(450, nil, PLRZOOM_Direct);
 	
 	// Base material and knowledge.
 	GivePlayerBaseMaterial(plr);
@@ -56,7 +57,7 @@ protected func InitializePlayer(int plr)
 	// Give base and set wealth.
 	if (!init_defenders)
 	{
-		SetWealth(plr, 200);
+		player_ref->SetWealth(200);
 		for (var obj in FindObjects(Find_Func("IsFlagpole")))
 			obj->SetOwner(plr);
 		init_defenders = true;
@@ -72,7 +73,7 @@ public func OnWaveStarted(int wave_nr)
 	// Fade out enemy ammunition.
 	var enemy_plr = Goal_Defense->GetEnemyPlayer();
 	for (var obj in FindObjects(Find_Func("IsArrow"), Find_NoContainer()))
-		if (obj->GetController() == enemy_plr)
+		if (obj->GetControllerID() == enemy_plr)
 			obj->AddEffect("IntFadeOut", obj, 100, 1, nil, Rule_ObjectFade);
 	return;
 }
@@ -155,7 +156,7 @@ public func GetAttackWave(int nr)
 // The attackers should go for flagpoles, then crewmembers, and then hostile structures.
 public func GiveRandomAttackTarget(object attacker)
 {
-	var controller = attacker->GetController();
+	var controller = attacker->GetControllerID();
 	var target = FindObject(Find_ID(Flagpole), Find_Hostile(controller), Sort_Random());
 	if (target)
 		return target;
@@ -171,7 +172,7 @@ public func GiveRandomAttackTarget(object attacker)
 // Returns what boom attacks should go for while on their respective paths.
 public func GiveAttackTargetOnWaypointPath(object boomattack)
 {
-	var controller = boomattack->GetController();
+	var controller = boomattack->GetControllerID();
 	var target = boomattack->FindObject(Find_ID(Flagpole), Find_Hostile(controller), Find_Distance(100), boomattack->Find_PathFree(), Sort_Distance());
 	if (target)
 		return target;

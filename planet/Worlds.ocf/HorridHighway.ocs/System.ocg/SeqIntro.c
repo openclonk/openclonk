@@ -37,7 +37,7 @@ public func Intro_1()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox(Format("$MsgWelcomeHorridHighway$", GetPlayer(plr)->GetCrew(0)->GetName()), GetPlayer(plr)->GetCrew(0), this.npc, plr, true);
 	}
 	return ScheduleNext(3 * 36);
@@ -54,7 +54,7 @@ public func Intro_3()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgHighwayBroken$", GetPlayer(plr)->GetCrew(0), this.npc, plr, true);
 	}
 	return ScheduleNext(5 * 36);
@@ -65,7 +65,7 @@ public func Intro_4()
 	this.locomotive->ContainedLeft(this.npc);
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew, index = 0;
 		while (crew = GetPlayer(plr)->GetCrew(index++))
 			crew->Exit();
@@ -77,7 +77,7 @@ public func Intro_5()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgFixHighway$", GetPlayer(plr)->GetCrew(0), this.npc, plr, true);
 	}
 	return ScheduleNext(6 * 36);
@@ -87,7 +87,7 @@ public func Intro_6()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgRunLocomotives$", GetPlayer(plr)->GetCrew(0), this.npc, plr, true);
 	}
 	return Stop();

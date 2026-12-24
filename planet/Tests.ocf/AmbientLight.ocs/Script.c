@@ -40,9 +40,9 @@ func Initialize()
 	AddEffect("AmbientCycle", nil, 1, 70);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(280, 196);
 	crew->SetLightRange(80, 40);
 	crew->SetLightColor(RGB(255, 220, 160));

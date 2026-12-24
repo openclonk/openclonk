@@ -81,7 +81,7 @@ private func FxIntHighlightInteractionStart(object target, proplist fx, temp, pr
 	fx.interaction = interaction;
 	fx.interaction_help = target.control.interaction_hud_controller->GetInteractionHelp(interaction, target);
 	
-	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), fx.obj->GetX()), WorldDeltaY(GetY(), fx.obj->GetY()), GetOwner());
+	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), fx.obj->GetX()), WorldDeltaY(GetY(), fx.obj->GetY()), GetOwnerID());
 	fx.dummy.ActMap = 
 	{
 		Attach = 
@@ -102,7 +102,7 @@ private func FxIntHighlightInteractionStart(object target, proplist fx, temp, pr
 	{
 		fx.dummy.Plane = 1000;
 	}
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var multiple_interactions_hint = "";
 	if (fx.interaction.has_multiple_interactions)
 		multiple_interactions_hint = Format("|<c 999999>[%s] $More$..</c>", (player && player->GetControlAssignment(CON_Up, true, false)));
@@ -151,7 +151,7 @@ private func FxIntHighlightInteractionCreateSelectorParticle(object target, effe
 		Alpha = 200
 	};
 
-	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, ((GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetColor()) ?? 0)), 1);
+	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, ((GetOwner() && GetOwner()->GetColor()) ?? 0)), 1);
 }
 
 private func FxIntHighlightInteractionTimer(object target, proplist fx, int time)
@@ -176,7 +176,7 @@ private func FxIntHighlightInteractionStop(object target, proplist fx, int reaso
 private func FxIntHighlightInteractionOnExecute(object target, proplist fx)
 {
 	if (!fx.obj || !fx.dummy) return;
-	var message = fx.dummy->CreateObject(FloatingMessage, 0, 0, GetOwner());
+	var message = fx.dummy->CreateObject(FloatingMessage, 0, 0, GetOwnerID());
 	message.Visibility = VIS_Owner;
 	message->SetMessage(Format("%s||", fx.interaction_help.help_text));
 	message->SetYDir(-10);

@@ -23,7 +23,7 @@ private func Construction()
 {
 	SetPosition(0, 0);
 	// Ensure existing clonks are registered into HUD
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	for (var i = 0, crew; player && (crew = player->GetCrew(i)); ++i)
 		if (crew->~IsHUDAdapter())
 			crew->SetHUDController(this);
@@ -62,13 +62,14 @@ private func Construction()
 */
 
 
-public func RemovePlayer(int plr, int team)
+public func RemovePlayer(proplist player, proplist team_ref)
 {
+	var plr = player.ID;
 	// at this point, we can assume that all crewmembers have been
 	// removed already. Whats left to do is to remove this object,
 	// the lower hud and the upper right hud
 	// (which are handled by Destruction()
-	if (plr == GetOwner()) RemoveObject();
+	if (plr == GetOwnerID()) RemoveObject();
 }
 
 /* When loading a savegame, make sure the GUI still works */
@@ -86,7 +87,7 @@ public func Reset()
 		this->~Destruction();
 		Construction();
 		
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		var cursor = player && player->GetCursor();
 		if (cursor) this->~OnCrewSelection(cursor);
 	}
@@ -96,7 +97,7 @@ public func Reset()
 		RemoveAll(Find_ID(GetGUIControllerID()));
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			var controller = CreateObject(GetGUIControllerID(), 0, 0, plr);
 			var cursor = GetPlayer(plr)->GetCursor();
 			if (cursor)

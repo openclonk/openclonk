@@ -329,7 +329,7 @@ private func ExecuteRanged(effect fx)
 		// No ally on path? Also search for allied animals, just in case.
 		var ally;
 		if (!fx.ignore_allies || FindObject(Find_ID(Rule_NoFriendlyFire)))
-			ally = fx.Target->FindObject(Find_OnLine(0, 0, tx-x, ty-y), Find_Exclude(fx.Target), Find_OCF(OCF_Alive), Find_Owner(fx.Target->GetOwner()));
+			ally = fx.Target->FindObject(Find_OnLine(0, 0, tx-x, ty-y), Find_Exclude(fx.Target), Find_OCF(OCF_Alive), Find_Owner(fx.Target->GetOwnerID()));
 		if (ally)
 		{
 			if (this->ExecuteJump(fx)) return true;

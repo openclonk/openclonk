@@ -15,7 +15,7 @@ public func Activate(int by_plr)
 
 func OnClonkDeath(object clonk, int killed_by)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	// Only log for existing players and clonks.
 	if (plr == NO_OWNER || !(GetPlayer(plr) && GetPlayer(plr)->GetName()) || !clonk)
 		return;

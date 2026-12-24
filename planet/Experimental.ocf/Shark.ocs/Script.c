@@ -11,11 +11,12 @@ func Initialize()
 	Butterfly->Place(1);
 }
 
-private func InitializePlayer(iPlr)
+private func InitializePlayer(proplist player)
 {
-	GetPlayer(iPlr)->SetFoW(0);
+	var iPlr = player.ID;
+	player->SetFoW(0);
 	SetWealth(10, iPlr);
-	var crew = GetPlayer(iPlr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(10, 300);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);

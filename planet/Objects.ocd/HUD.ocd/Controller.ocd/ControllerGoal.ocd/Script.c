@@ -116,7 +116,7 @@ public func OnGoalUpdate(object goal)
 	// Get current goal display settings
 	var symbol = GetGoalSymbol(goal);
 	var graphics = GetGoalGraphicsName(goal);
-	var text = goal->~GetShortDescription(GetOwner());
+	var text = goal->~GetShortDescription(GetOwnerID());
 
 	// Determine changes
 	var update_symbol = goal_gui_menu.Symbol != symbol;
@@ -130,7 +130,7 @@ public func OnGoalUpdate(object goal)
 		goal_gui_menu.Symbol = symbol;
 		goal_gui_menu.GraphicsName = graphics;
 
-		goal_gui_menu.Player = GetOwner();
+		goal_gui_menu.Player = GetOwnerID();
 		goal_gui_menu.Style = GUI_Multiple;
 		// Also add an hover and mouse click element.
 		goal_gui_menu.hover = 
@@ -171,7 +171,7 @@ private func OpenGoalWindow()
 	var goal_info_menu =
 	{
 		Target = this,
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Decoration = GUI_MenuDeco,
 		Left = Format("50%%-%dem", menu_width),
 		Right = Format("50%%+%dem", menu_width),
@@ -267,7 +267,7 @@ public func OnGoalGUIHover(object goal)
 	if (!goal)
 		return;
 	// Change text to the current goal.
-	var text = Format("<c ff0000>%s:</c> %s", goal->GetName(), goal->~GetDescription(GetOwner()));
+	var text = Format("<c ff0000>%s:</c> %s", goal->GetName(), goal->~GetDescription(GetOwnerID()));
 	GuiUpdateText(text, goal_info_id, 1, this);
 }
 
@@ -292,10 +292,10 @@ private func OnGoalWindowUpdate(object goal)
 
 private func GetGoalSymbol(object goal)
 {
-	return goal->~GetPictureDefinition(GetOwner()) ?? goal->GetID();
+	return goal->~GetPictureDefinition(GetOwnerID()) ?? goal->GetID();
 }
 
 private func GetGoalGraphicsName(object goal)
 {
-	return goal->~GetPictureName(GetOwner()) ?? goal->GetGraphics(GetOwner());
+	return goal->~GetPictureName(GetOwnerID()) ?? goal->GetGraphics(GetOwnerID());
 }

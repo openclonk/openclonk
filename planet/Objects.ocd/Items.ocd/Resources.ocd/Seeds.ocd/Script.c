@@ -28,7 +28,7 @@ public func ControlUse(object clonk, int x, int y, bool box)
 	{
 		// Plant!
 		clonk->DoKneel();
-		var wheat = CreateObjectAbove(Wheat, 0, ground_y, clonk->GetOwner());
+		var wheat = CreateObjectAbove(Wheat, 0, ground_y, clonk->GetOwnerID());
 		wheat->SetCon(1);
 		wheat->Unripe();
 		RemoveObject();

@@ -82,14 +82,14 @@ public func ExecuteStand(effect fx)
 			if (tx < -20)
 				fx.Target->SetComDir(COMD_Left);
 			else
-				fx.Target->ObjectControlMovement(fx.Target->GetOwner(), CON_Right, 100); // let go
+				fx.Target->ObjectControlMovement(fx.Target->GetOwnerID(), CON_Right, 100); // let go
 		}
 		else
 		{
 			if (tx > -20)
 				fx.Target->SetComDir(COMD_Right);
 			else
-				fx.Target->ObjectControlMovement(fx.Target->GetOwner(), CON_Left, 100); // let go
+				fx.Target->ObjectControlMovement(fx.Target->GetOwnerID(), CON_Left, 100); // let go
 		}
 	}
 	else if (fx.Target->GetAction() == "Climb")
@@ -104,7 +104,7 @@ public func ExecuteStand(effect fx)
 	}
 	else if (fx.Target->GetProcedure() == "HANGLE")
 	{
-		fx.Target->ObjectControlMovement(fx.Target->GetOwner(), CON_Down, 100);
+		fx.Target->ObjectControlMovement(fx.Target->GetOwnerID(), CON_Down, 100);
 	}
 	else if (fx.Target->GetProcedure() == "FLIGHT" || fx.Target->GetAction() == "Roll")
 	{

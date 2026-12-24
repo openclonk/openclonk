@@ -109,7 +109,7 @@ func SetPreview(object clonk, int x, int y)
 	if (!preview)
 	{
 		preview = WallKit_Preview->Create(x + c.x1, y + c.y1, x + c.x2, y + c.y2, clr);
-		preview->SetOwner(clonk->GetOwner());
+		preview->SetOwner(clonk->GetOwnerID());
 		preview.Visibility = VIS_Owner;
 	}
 	else

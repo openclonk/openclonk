@@ -262,7 +262,7 @@ public func OnProjectileHit(object projectile)
 	if (rider)
 	{
 		rider->SetSpeed(GetXDir(), GetYDir());
-		rider->SetKiller(projectile->GetController());
+		rider->SetKiller(projectile->GetControllerID());
 		rider->SetAction("Tumble");
 	}
 	// Drop anything being transported.

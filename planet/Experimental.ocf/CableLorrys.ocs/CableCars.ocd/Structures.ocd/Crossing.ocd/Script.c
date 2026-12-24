@@ -340,16 +340,16 @@ public func OnUpgradeSelected(id symbol, string action, object cursor)
 	
 	if (!hammer)
 	{
-		PlayerMessage(cursor->GetOwner(), "$YouNeedAHammer$");
-		Sound("UI::Click2", {player = cursor->GetOwner()});
+		PlayerMessage(cursor->GetOwnerID(), "$YouNeedAHammer$");
+		Sound("UI::Click2", {player = cursor->GetOwnerID()});
 		return;
 	}
 	
 	var metal = FindObject(Find_Container(cursor), Find_ID(Metal));
 	if (!metal)
 	{
-		PlayerMessage(cursor->GetOwner(), "$YouNeedMetal$");
-		Sound("UI::Click2", {player = cursor->GetOwner()});
+		PlayerMessage(cursor->GetOwnerID(), "$YouNeedMetal$");
+		Sound("UI::Click2", {player = cursor->GetOwnerID()});
 		return;
 	}
 	

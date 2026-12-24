@@ -158,10 +158,10 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
 	// This scenario does not have shadows.
-	GetPlayer(plr)->SetFoW(false);
+	player->SetFoW(false);
 	return;
 }
 

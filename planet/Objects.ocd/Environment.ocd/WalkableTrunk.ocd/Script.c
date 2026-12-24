@@ -7,7 +7,7 @@ local front;
 
 private func Initialize()
 {
-	front = CreateObject(WalkableTrunk_Front, 11, 2, GetOwner());
+	front = CreateObject(WalkableTrunk_Front, 11, 2, GetOwnerID());
 	front->Set(this);
 }
 

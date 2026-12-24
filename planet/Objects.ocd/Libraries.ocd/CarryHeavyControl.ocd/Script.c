@@ -47,7 +47,7 @@ protected func RejectCollect(id objid, object obj)
 		// Don't pick up if already carrying a heavy object or if it is blocked.
 		if (IsCarryingHeavy() || block_carry_heavy)
 		{
-			CustomMessage("$TxtHandsFull$", this, this->GetController(), 0, 0, 0xff0000);
+			CustomMessage("$TxtHandsFull$", this, this->GetControllerID(), 0, 0, 0xff0000);
 			return true;
 		}
 		return false;

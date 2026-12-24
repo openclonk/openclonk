@@ -53,16 +53,17 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Zoom range.
-	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_Set);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	player_ref->SetViewLocked(true);
 	
 	// Position and materials.
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player_ref->GetCrew(i); ++i)
 	{
 		crew->SetPosition(100, LandscapeHeight() / 2 - 10);
 		crew->CreateContents(Shovel);
@@ -87,8 +88,8 @@ protected func InitializePlayer(int plr)
 		structure->SetOwner(plr);
 		
 	// Ensure mimimum player wealth.
-	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - GetWealth(plr));
-	DoWealth(plr, add_wealth);	
+	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player_ref->GetWealth());
+	player_ref->DoWealth(add_wealth);
 		
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)

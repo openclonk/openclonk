@@ -214,7 +214,7 @@ local FxFlight = new Effect
 			return attack_target;
 		if (!this.attack_on_way_point_path)
 			return nil;
-		return Target->FindObject(Find_Category(C4D_Structure | C4D_Living | C4D_Vehicle), Find_Hostile(Target->GetController()), Find_Distance(100), Target->Find_PathFree(), Sort_Distance());	
+		return Target->FindObject(Find_Category(C4D_Structure | C4D_Living | C4D_Vehicle), Find_Hostile(Target->GetControllerID()), Find_Distance(100), Target->Find_PathFree(), Sort_Distance());
 	}
 };
 
@@ -282,7 +282,7 @@ public func OnUnmount(object clonk)
 
 // Don't get hit by projectiles shot from own rider.
 public func IsProjectileTarget(object projectile, object shooter) { return (!shooter) || (shooter->GetActionTarget() != this); }
-public func OnProjectileHit(object shot) { return DoFireworks(shot->GetController()); }
+public func OnProjectileHit(object shot) { return DoFireworks(shot->GetControllerID()); }
 
 public func ContactBottom() { return Hit(); }
 public func ContactTop() { return Hit(); }
@@ -323,7 +323,7 @@ private func DoFireworks(int killed_by)
 public func Destruction()
 {
 	// Notify defense goal for reward and score.
-	GameCallEx("OnRocketDeath", this, GetKiller());
+	GameCallEx("OnRocketDeath", this, GetKillerID());
 	// Notify friendly fire rule.
 	GameCallEx("OnDestructionRuleNoFF", this);
 }

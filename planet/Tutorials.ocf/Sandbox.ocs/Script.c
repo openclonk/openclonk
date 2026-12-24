@@ -23,8 +23,9 @@ public func InitRound()
 
 /*-- Player --*/
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	InitPlayerSettings(plr);
 	GiveAllKnowledge(plr);
 	GiveSettlementTools(plr);

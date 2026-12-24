@@ -105,14 +105,15 @@ public func NotifyHUD()
 	// create hud objects for all players
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		NotifyPlayerHUD(GetPlayerByIndex(i));
+		NotifyPlayerHUD(GetPlayerIDByIndex(i));
 	}
 }
 
-protected func InitializePlayer(int plr, ...)
+protected func InitializePlayer(proplist player, ...)
 {
+	var plr = player.ID;
 	NotifyPlayerHUD(plr);
-	_inherited(plr, ...);
+	_inherited(player, ...);
 }
 
 private func NotifyPlayerHUD(int plr)

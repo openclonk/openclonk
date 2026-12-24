@@ -26,18 +26,19 @@ protected func Initialize()
 	return _inherited(...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	var plrid = GetPlayerID(plr);
 	// make scoreboard entry for player
 	score_killstreak_list[plrid] = 0;
 	Scoreboard->NewPlayerEntry(plr);
-	return _inherited(plr, ...);
+	return _inherited(player_ref, ...);
 }
 
 protected func OnClonkDeath(object clonk, int killer)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var plrid = GetPlayerID(plr);
 	var killerid = GetPlayerID(killer);
 	// reset scoreboard kill streak count entry for killed player.
@@ -49,8 +50,8 @@ protected func OnClonkDeath(object clonk, int killer)
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
 	var victim = GetPlayer(plr);
-	var killer_team = killer_player->GetTeam();
-	if (killer_team && victim && killer_team == victim->GetTeam())
+	var killer_team = killer_player->GetTeamID();
+	if (killer_team && victim && killer_team == victim->GetTeamID())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill streak count entry for killer.
 	score_killstreak_list[killerid]++;
@@ -58,9 +59,9 @@ protected func OnClonkDeath(object clonk, int killer)
 	return _inherited(clonk, killer, ...);
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 /*-- Misc --*/

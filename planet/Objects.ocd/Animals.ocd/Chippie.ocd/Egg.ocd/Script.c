@@ -147,7 +147,7 @@ private func Hatch()
 	var cnt = ObjectCount(Find_Distance(50), Find_ID(Chippie));
 	if (cnt >= 5) return false;
 	
-	var c = CreateObject(Chippie, 0, 0, GetOwner());
+	var c = CreateObject(Chippie, 0, 0, GetOwnerID());
 	c->SetCon(50);
 	c->Sound("Animals::Chippie::EggCrack*", false, 100);
 	

@@ -124,7 +124,7 @@ global func Explode(int level, bool silent, int damage_level)
 	
 	// Explosion parameters.
 	var x = GetX(), y = GetY();
-	var cause_plr = GetController();
+	var cause_plr = GetControllerID();
 	var container = Contained();
 	var exploding_id = GetID();
 	var layer = GetObjectLayer();
@@ -206,7 +206,7 @@ global func BlastObjects(int x, int y, int level, object container, int cause_pl
 	// caused by: if not specified, controller of calling object
 	if (cause_plr == nil)
 		if (this)
-			cause_plr = GetController();
+			cause_plr = GetControllerID();
 	
 	// damage: if not specified this is the same as the explosion radius
 	if (damage_level == nil)
@@ -257,7 +257,7 @@ global func BlastObject(int level, int caused_by)
 {
 	var self = this;
 	if (caused_by == nil)
-		caused_by = GetController();
+		caused_by = GetControllerID();
 
 	DoDamage(level, FX_Call_DmgBlast, caused_by);
 	if (!self) return;
@@ -283,7 +283,7 @@ global func DoShockwave(int x, int y, int level, int cause_plr, object layer, in
 	// caused by: if not specified, controller of calling object
 	if (cause_plr == nil)
 		if (this)
-			cause_plr = GetController();
+			cause_plr = GetControllerID();
 
 	// Hurl objects in explosion radius.
 	var shockwave_objs = FindObjects(Find_Distance(level, l_x, l_y), Find_NoContainer(), Find_Layer(layer),
@@ -413,7 +413,7 @@ global func FxShakeViewportTimer(object target, effect e, int time)
 	// shake for all players
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		var player = GetPlayer(plr);
 		if (!player)
 			continue;
@@ -466,7 +466,7 @@ global func FxShakeViewportStop()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		SetViewOffset(GetPlayerByIndex(i), 0, 0);
+		SetViewOffset(GetPlayerIDByIndex(i), 0, 0);
 	}
 }
 

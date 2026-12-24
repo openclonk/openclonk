@@ -212,9 +212,10 @@ private func CheckDescription()
 	return true;
 }
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player)
 {
-	_inherited(plr, ...);
+	var plr = player.ID;
+	_inherited(player, ...);
 	relaunches[plr] = default_relaunch_count;
 	// Check if relaunch is needed.
 	if (!initial_relaunch || !perform_restart)
@@ -230,7 +231,7 @@ public func OnClonkDeath(object clonk, int killer)
 {
 	if (!clonk || !perform_restart)
 		return;
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var player = GetPlayer(plr);
 	if (!player || (!respawn_script_players && player.Type == C4PT_Script)) return;
 	
@@ -284,7 +285,7 @@ private func TransferInventory(object from, object to)
 
 private func GetRelaunchBase(int plr, object clonk)
 {
-	plr = plr ?? clonk->GetOwner();
+	plr = plr ?? clonk->GetOwnerID();
 	// Neutral flagpoles are preferred respawn points, because they are used as the only respawn points in missions.
 	var base = FindObject(Find_ID(Flagpole), Find_Func("IsNeutral"), Sort_Random());
 	if (clonk)
@@ -309,7 +310,7 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	
 	if (respawn_at_base)
 		position = RespawnAtBase(plr, clonk);
-	position = position ?? GameCall("RelaunchPosition", plr, player->GetTeam());
+	position = position ?? GameCall("RelaunchPosition", plr, player->GetTeamID());
 	position = position ?? this->FindRelaunchPos(plr);
 	
 	var spawn;
@@ -340,7 +341,7 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 			if (!base)
 				return;
 			// Try to buy a crew member at the base.
-			var pay_plr = base->GetOwner();
+			var pay_plr = base->GetOwnerID();
 			// Payment in neutral bases by clonk owner.
 			if (pay_plr == NO_OWNER) 
 				pay_plr = plr;

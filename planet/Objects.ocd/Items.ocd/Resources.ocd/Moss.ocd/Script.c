@@ -36,7 +36,7 @@ public func ControlUse(object clonk, int x, int y, bool box)
 	{
 		// Plant!
 		clonk->DoKneel();
-		CreateObjectAbove(Lichen, x, y, clonk->GetOwner());
+		CreateObjectAbove(Lichen, x, y, clonk->GetOwnerID());
 		RemoveObject();
 	}
 	else

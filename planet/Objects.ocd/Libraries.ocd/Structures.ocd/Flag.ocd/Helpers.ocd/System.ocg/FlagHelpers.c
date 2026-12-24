@@ -36,7 +36,7 @@ global func GetOwnerOfPosition(int x, int y)
 	var flag = GetFlagpoleForPosition(x, y);
 	if (!flag) 
 		return NO_OWNER;
-	return flag->GetOwner();
+	return flag->GetOwnerID();
 }
 
 // Redraws all flag radiuses.

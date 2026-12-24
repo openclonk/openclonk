@@ -6,8 +6,8 @@ global func Punch(object obj, int strength)
 {
 	var w_controller = NO_OWNER;
 	if (this)
-		w_controller = this->GetController();
-	var t_controller = obj->GetController();
+		w_controller = this->GetControllerID();
+	var t_controller = obj->GetControllerID();
 	if (FindObject(Find_ID(Rule_NoFriendlyFire)))
 		if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 			return false;

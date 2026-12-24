@@ -49,11 +49,12 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-public func InitializePlayer(plr)
+public func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player_ref->GetCrew(index))
 	{
 		var x = 60;
 		var y = FindHeight(x);
@@ -88,8 +89,8 @@ public func InitializePlayer(plr)
 	}
 
 	// Set zoom range.
-	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(600, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)

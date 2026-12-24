@@ -3,9 +3,9 @@ func Initialize()
 	var effect = AddEffect("IntOverlayTest", nil, 1, 10);
 }
 
-public func InitializePlayer(int player)
+public func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(player)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(50, 200);
 }
 

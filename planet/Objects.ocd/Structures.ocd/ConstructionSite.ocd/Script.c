@@ -112,7 +112,7 @@ public func OnInteractionControl(id symbol, string action, object clonk)
 	if (action == "abort")
 	{
 		if (!Deconstruct())
-			Sound("UI::Click*", false, nil, clonk->GetOwner());
+			Sound("UI::Click*", false, nil, clonk->GetOwnerID());
 	}
 }
 
@@ -120,7 +120,7 @@ public func OnInteractionControl(id symbol, string action, object clonk)
 // Players can put materials into the construction site via space-key
 private func IsInteractable(object clonk)
 {
-	if (clonk) return !Hostile(GetOwner(), clonk->GetOwner());
+	if (clonk) return !Hostile(GetOwnerID(), clonk->GetOwnerID());
 	return true;
 }
 
@@ -279,8 +279,8 @@ private func UpdateStatus(object item)
 	// Check if we're done?
 	if (full_material)
 	{
-		var controller = GetOwner();
-		if (item) controller = item->GetController();
+		var controller = GetOwnerID();
+		if (item) controller = item->GetControllerID();
 		StartConstructing(controller);
 	}
 }
@@ -363,7 +363,7 @@ private func StartConstructing(int by_player)
 private func CreateConstructionSite()
 {
 	var checks = !definition->~IsBelowSurfaceConstruction() && !no_cancel;
-	var site = CreateConstruction(definition, 0, 0, GetOwner(), 1, checks, checks);
+	var site = CreateConstruction(definition, 0, 0, GetOwnerID(), 1, checks, checks);
 
 	if (!site)
 	{
@@ -372,7 +372,7 @@ private func CreateConstructionSite()
 		// message on one of the contents.
 		if (Contents(0))
 		{
-			CustomMessage("$TxtNoConstructionHere$", Contents(0), GetOwner(), nil, nil, RGB(255, 0, 0));
+			CustomMessage("$TxtNoConstructionHere$", Contents(0), GetOwnerID(), nil, nil, RGB(255, 0, 0));
 		}
 		Deconstruct();
 		return nil;

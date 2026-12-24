@@ -32,7 +32,7 @@ public func Ready(object clonk)
 	// No need to call?
 	if (Inside(WorldDeltaY(GetY(), clonk->GetY()), -10, 10)) return false;
 	// Enemy
-	if (Hostile(elevator->GetOwner(), clonk->GetOwner())) return false;
+	if (Hostile(elevator->GetOwnerID(), clonk->GetOwnerID())) return false;
 	// PathFree
 	if (WorldDeltaY(GetY(), clonk->GetY()) < 0)
 	{
@@ -63,7 +63,7 @@ public func DrawCustomInteractionSelector(object dummy, object clonk, int intera
 			Prototype = Particles_Trajectory(),
 			Size = PV_Sin(PV_Step(5, PV_Random(90)), 2, 3),
 		};
-		particles = Particles_Colored(particles, ((GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetColor()) ?? 0));
+		particles = Particles_Colored(particles, ((clonk->GetOwner() && clonk->GetOwner()->GetColor()) ?? 0));
 		
 		var dir = 1;
 		if (max_y < 0) dir = -1;
@@ -88,7 +88,7 @@ private func Initialize()
 	partner_was_synced = false;
 
 	front = CreateObject(Elevator_Case_Front);
-	back = CreateObjectAbove(Elevator_Case_Back, 0, 13, GetOwner());
+	back = CreateObjectAbove(Elevator_Case_Back, 0, 13, GetOwnerID());
 
 	front->SetAction("Attach", this);
 	back->SetAction("Attach", this);
@@ -635,7 +635,7 @@ public func ControlUseStart(object clonk, int x, int y)
 	if (IsSlave()) 
 		return Control2Master("ControlUseStart", clonk, x, y);
 	MoveTo(GetY() + y, 0, nil, true);
-	Sound("UI::Click", {player = clonk->GetOwner()});
+	Sound("UI::Click", {player = clonk->GetOwnerID()});
 	// Do not trigger a UseStop-callback.
 	return false;
 }
@@ -665,7 +665,7 @@ public func ControlUp(object clonk)
 	// what is that player even doing
 	if (WorldDeltaY(elevator->GetY(), GetY()) <= 20)
 	{
-		Sound("UI::Click", {player = clonk->GetOwner()});
+		Sound("UI::Click", {player = clonk->GetOwnerID()});
 		return true;
 	}
 	

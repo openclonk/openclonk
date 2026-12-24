@@ -135,7 +135,7 @@ func Reposition(int x, int y)
 										  find_rect,
 										  Find_OCF(OCF_Fullcon),
 										  Find_Layer(clonk->GetObjectLayer()),
-										  Find_Allied(clonk->GetOwner()),
+										  Find_Allied(clonk->GetOwnerID()),
 										  Find_NoContainer());
 
 			if (other)

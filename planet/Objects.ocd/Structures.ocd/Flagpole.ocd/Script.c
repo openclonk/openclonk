@@ -52,16 +52,16 @@ public func AllowBuyMenuEntries(){ return ObjectCount(Find_ID(Rule_BuyAtFlagpole
 public func RejectCollect(id def, object obj)
 {
 	if (obj->~IsValuable())
-		if (!obj->~QueryRejectSell(obj->GetController()))
+		if (!obj->~QueryRejectSell(obj->GetControllerID()))
 	 		return _inherited(def, obj, ...);
 	return true;
 }
 
 public func Collection(object obj)
 {
-	if (obj->~IsValuable() && !obj->~QueryRejectSell(obj->GetController()))
+	if (obj->~IsValuable() && !obj->~QueryRejectSell(obj->GetControllerID()))
 	{
-		DoSell(obj, obj->GetController());
+		DoSell(obj, obj->GetControllerID());
 	}
 	return _inherited(obj, ...);
 }

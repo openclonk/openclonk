@@ -67,10 +67,10 @@ func CanBuild(id construction_plan)
 public func ShowConstructionPreview(object clonk, id structure_id)
 {
 	var interval = 0;
-	if (PlayerHasVirtualCursor(clonk->GetOwner()))
+	if (PlayerHasVirtualCursor(clonk->GetOwnerID()))
 		interval = 1;
 	AddEffect("ControlConstructionPreview", clonk, 1, interval, this, nil, structure_id, clonk);
-	var control_player = GetPlayer(clonk->GetOwner());
+	var control_player = clonk->GetOwner();
 	if (control_player) control_player->SetControlEnabled(CON_Aim, true);
 	return true;
 }
@@ -84,9 +84,9 @@ public func FxControlConstructionPreviewStart(object clonk, effect, int temp, id
 	effect.aim_x = 0;
 	effect.aim_y = 0;
 	effect.preview = structure_id->~CreateConstructionPreview(clonk);
-	if (!effect.preview) effect.preview = CreateObjectAbove(ConstructionPreviewer, AbsX(clonk->GetX()), AbsY(clonk->GetY()), clonk->GetOwner());
+	if (!effect.preview) effect.preview = CreateObjectAbove(ConstructionPreviewer, AbsX(clonk->GetX()), AbsY(clonk->GetY()), clonk->GetOwnerID());
 	effect.preview->Set(structure_id, clonk);
-	if (PlayerHasVirtualCursor(clonk->GetOwner()))
+	if (PlayerHasVirtualCursor(clonk->GetOwnerID()))
 		UpdateGamepadConstructionPreview(clonk, effect);
 }
 
@@ -165,7 +165,7 @@ public func FxControlConstructionPreviewStop(object clonk, effect, int reason, b
 {
 	if (temp) return;
 	effect.preview->RemoveObject();
-	var control_player = GetPlayer(clonk->GetOwner());
+	var control_player = clonk->GetOwner();
 	if (control_player) control_player->SetControlEnabled(CON_Aim, false);
 }
 
@@ -184,7 +184,7 @@ public func CreateConstructionSite(object clonk, id structure_id, int x, int y, 
 		return false;
 	if (blocked)
 	{
-		CustomMessage("$TxtNoSiteHere$", this, clonk->GetOwner(), nil, nil, RGB(255, 0, 0)); 
+		CustomMessage("$TxtNoSiteHere$", this, clonk->GetOwnerID(), nil, nil, RGB(255, 0, 0));
 		return false;
 	}
 	// intersection-check with all other construction sites... bah
@@ -195,16 +195,16 @@ public func CreateConstructionSite(object clonk, id structure_id, int x, int y, 
 		     other_site->GetTopEdge()    > GetY()+y + structure_id->GetDefHeight()/2 ||
 		     other_site->GetBottomEdge() < GetY()+y-structure_id->GetDefHeight()/2 ))
 		{
-			CustomMessage(Format("$TxtBlocked$", other_site->GetName()), this, clonk->GetOwner(), nil, nil, RGB(255, 0, 0));
+			CustomMessage(Format("$TxtBlocked$", other_site->GetName()), this, clonk->GetOwnerID(), nil, nil, RGB(255, 0, 0));
 			return false;
 		}
 	}
 	
 	// Set owner for CreateConstruction
-	SetOwner(clonk->GetOwner());
+	SetOwner(clonk->GetOwnerID());
 	// Create construction site
 	var site;
-	site = CreateObjectAbove(ConstructionSite, x, y, Contained()->GetOwner());
+	site = CreateObjectAbove(ConstructionSite, x, y, Contained()->GetOwnerID());
 	/* note: this is necessary to have the site at the exact position x, y. Otherwise, for reasons I don't know, the
 	   ConstructionSite seems to move 2 pixels downwards (on ConstructionSite::Construction() it is still the
 	   original position) which leads to that the CheckConstructionSite function gets different parameters later
@@ -241,7 +241,7 @@ public func OpenConstructionMenu(object clonk)
 		return;	
 		
 	// Create a menu target for visibility.
-	menu_target = CreateObject(Dummy, 0, 0, clonk->GetOwner());
+	menu_target = CreateObject(Dummy, 0, 0, clonk->GetOwnerID());
 	menu_target.Visibility = VIS_Owner;
 	menu_controller = clonk;
 	
@@ -361,7 +361,7 @@ public func CreateStructureInfo()
 
 public func MenuAddStructures(proplist struct, object clonk, int item_size)
 {
-	var plans = GetConstructionPlans(clonk->GetOwner());
+	var plans = GetConstructionPlans(clonk->GetOwnerID());
 	for (var structure in plans)
 	{
 		var str =

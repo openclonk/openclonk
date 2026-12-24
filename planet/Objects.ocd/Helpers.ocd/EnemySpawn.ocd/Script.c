@@ -70,7 +70,7 @@ public func Initialize()
 		// Look for existing enemy player
 		for (var iplr = 0; iplr < GetPlayerCount(C4PT_Script); ++iplr)
 		{
-			var plr = GetPlayerByIndex(iplr, C4PT_Script);
+			var plr = GetPlayerIDByIndex(iplr, C4PT_Script);
 			if (GetPlayer(plr).ExtraID == GetID())
 			{
 				g_enemyspawn_player = plr;
@@ -92,15 +92,16 @@ private func IsEnemySpawnPlayerJoined()
 }
 
 
-public func InitializeScriptPlayer(int plr, int team)
+public func InitializeScriptPlayer(proplist player_ref, proplist team_ref)
 {
+	var plr = player_ref.ID;
 	// Init the enemy script player: Hostile to all players
 	if (g_enemyspawn_player == NO_OWNER)
 	{
 		// Handle hostility if not done through teams
 		for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
 		{
-			SetHostility(GetPlayerByIndex(iplr, C4PT_User), plr, true, true, true); // triple true hostility!
+			SetHostility(GetPlayerIDByIndex(iplr, C4PT_User), plr, true, true, true); // triple true hostility!
 		}
 		g_enemyspawn_player = plr;
 	}
@@ -114,9 +115,10 @@ public func InitializeScriptPlayer(int plr, int team)
 	}
 }
 
-public func InitializePlayer(int plr, int x, int y, object base, int team, extra_id)
+public func InitializePlayer(proplist player, int x, int y, object base, proplist team_ref, extra_id)
 {
-	if (GetPlayer(plr).Type == C4PT_User && IsEnemySpawnPlayerJoined())
+	var plr = player.ID;
+	if (player.Type == C4PT_User && IsEnemySpawnPlayerJoined())
 	{
 		// Make sure new enemy players are hostile
 		SetHostility(g_enemyspawn_player, plr, true, true, true);

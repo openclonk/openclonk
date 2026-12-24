@@ -23,7 +23,7 @@ public func IsFulfilled()
 
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i), obj;
+		var plr = GetPlayerIDByIndex(i), obj;
 		for (var j = 0; obj = GetPlayer(plr)->GetCrew(j); ++j)
 			if (ObjectDistance(obj, cabin) > 80)
 				return false;

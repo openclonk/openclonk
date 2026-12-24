@@ -78,14 +78,15 @@ global func FxIntWaterfallTimer(object obj, proplist eff)
 	ExtractLiquid(1314, 901);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	var crew;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Late joining players just start in the village
 	var index;
-	for (index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (index = 0; crew = player->GetCrew(index); ++index)
 	{
 		if (!crew->Contained()) // if not put into plane by intro
 		{
@@ -99,7 +100,7 @@ func InitializePlayer(int plr)
 	if (g_has_bought_plans) GiveExtraPlans(plr);
 
 	// Give clonks initial tools
-	for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (var index = 0; crew = player->GetCrew(index); ++index)
 	{
 		crew->CreateContents(Shovel);
 		// First Clonk can construct and mine.

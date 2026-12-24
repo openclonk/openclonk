@@ -45,10 +45,11 @@ func DoInit(int plr)
 
 // Player positioning
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Move crew to starting location
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	var x = 80 + Random(10);
 	crew->SetPosition(x, FindHeight(x)-10);
 

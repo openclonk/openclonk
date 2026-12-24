@@ -25,7 +25,7 @@ public func IsHUDAdapter()
 // But only if owner is a human otherwise returns nil.
 private func GetHUDController()
 {
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	// During runtime join, plr isn't a valid player in the joining client yet
 	// when this function is called from OnSynchronized(). This code previously
 	// checked player validity before returning a cached HUD object which would

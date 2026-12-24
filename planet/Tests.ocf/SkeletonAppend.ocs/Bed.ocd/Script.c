@@ -92,10 +92,10 @@ private func CheckChallenge(object pClonk)
     if (!pEnemy->GetAlive())
     {
       OnExit(pEnemy);
-      if (!Hostile(pClonk->GetOwner(), pEnemy->GetOwner()))
+      if (!Hostile(pClonk->GetOwnerID(), pEnemy->GetOwnerID()))
         pClonk->AI_LookForFriend(pEnemy);
     }
-    else if (Hostile(pClonk->GetOwner(), pEnemy->GetOwner()))
+    else if (Hostile(pClonk->GetOwnerID(), pEnemy->GetOwnerID()))
 		{
       OnExit(pEnemy);
 			pEnemy->~DoShow(200);

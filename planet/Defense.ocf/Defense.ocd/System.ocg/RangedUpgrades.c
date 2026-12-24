@@ -27,7 +27,7 @@ public func Entrance(...)
 public func Gidl_UpdateLoadTimes()
 {
 	if (!Contained() || !g_homebases) return false;
-	var base = g_homebases[Contained()->GetOwner()];
+	var base = g_homebases[Contained()->GetOwnerID()];
 	if (base)
 	{
 		var base_set = this.gidl_base_animation_set, new_set;
@@ -46,7 +46,7 @@ public func Guardians_UpdateShootingStrength()
 {
 	if (!Contained() || !g_homebases) return false;
 	if (GetID() == Blunderbuss) return false; // Update not for blunderbusses
-	var base = g_homebases[Contained()->GetOwner()];
+	var base = g_homebases[Contained()->GetOwnerID()];
 	if (base)
 	{
 		this.shooting_strength = orig_shooting_strength + orig_shooting_strength * base.tech_shooting_strength_multiplier / 100;

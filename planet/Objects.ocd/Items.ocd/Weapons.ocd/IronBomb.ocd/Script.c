@@ -78,7 +78,7 @@ public func DoExplode()
 		var shrapnel = CreateObjectAbove(Shrapnel);
 		shrapnel->SetVelocity(Random(359), RandomX(100, 140));
 		shrapnel->SetRDir(-30 + Random(61));
-		shrapnel->Launch(GetController());
+		shrapnel->Launch(GetControllerID());
 		CreateObject(BulletTrail)->Set(shrapnel, 2, 30);
 	}
 	if (GBackLiquid())

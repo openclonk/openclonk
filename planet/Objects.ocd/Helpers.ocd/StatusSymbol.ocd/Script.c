@@ -27,7 +27,7 @@ public func GetStatusSymbolHelper(object to)
 	var obj = FindObject(Find_ID(StatusSymbol), Find_ActionTarget(to));
 	if (obj) 
 		return obj;
-	obj = CreateObject(StatusSymbol, 0, 0, to->GetOwner());
+	obj = CreateObject(StatusSymbol, 0, 0, to->GetOwnerID());
 	obj->Init(to);
 	return obj;
 }

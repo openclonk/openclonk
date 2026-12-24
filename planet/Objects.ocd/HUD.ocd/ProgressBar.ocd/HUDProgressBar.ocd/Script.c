@@ -26,10 +26,10 @@ local manager;
 
 private func GetManagementObject()
 {
-	var other = FindObject(Find_ID(GetID()), Find_Exclude(this), Find_Owner(GetOwner()), Find_Func("IsManagementObject"));
+	var other = FindObject(Find_ID(GetID()), Find_Exclude(this), Find_Owner(GetOwnerID()), Find_Func("IsManagementObject"));
 	if (!other)
 	{
-		other = CreateObject(GetID(), nil, nil, GetOwner());
+		other = CreateObject(GetID(), nil, nil, GetOwnerID());
 		other->MakeManager();
 	}
 	return other;

@@ -101,7 +101,7 @@ private func Initialize()
 
 private func CreateCase()
 {
-	case = CreateObjectAbove(ElevatorCase, GetCaseXOff(), 33, GetOwner());
+	case = CreateObjectAbove(ElevatorCase, GetCaseXOff(), 33, GetOwnerID());
 	if (case) case->Connect(this);
 }
 
@@ -112,7 +112,7 @@ public func GetCase()
 
 private func CreateRope()
 {
-	rope = CreateObjectAbove(ElevatorRope, GetCaseXOff(), -11, GetOwner());
+	rope = CreateObjectAbove(ElevatorRope, GetCaseXOff(), -11, GetOwnerID());
 	if (rope) rope->SetAction("Be", case.back);
 }
 

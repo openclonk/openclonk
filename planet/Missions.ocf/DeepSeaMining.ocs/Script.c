@@ -73,25 +73,26 @@ func DoInit(int first_player)
 	return true;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// intro has its own initialization
 	if (g_is_in_intro) return true;
 	
 	// Harsh zoom range
-	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_Direct);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(500, 350, PLRZOOM_LimitMax);
+	player->SetZoomByViewRange(500, 350, PLRZOOM_Direct);
+	player->SetViewLocked(true);
 
 	// Intro
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	if (!g_intro_done) return true;
 	
-	SetWealth(plr, 25);
+	player->SetWealth(25);
 	
 	// Position and materials
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player->GetCrew(i); ++i)
 	{
 		var pos = FindMainIslandPosition();
 		crew->SetPosition(pos[0], pos[1] - 11);

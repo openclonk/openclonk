@@ -183,7 +183,7 @@ global func InitPlayerSettings(int plr)
 global func IsFirstPlayer(int plr)
 {
 	var lowest_plr = 10**6;
-	for (var check_plr in GetPlayers(C4PT_User))
+	for (var check_plr in GetPlayerIDs(C4PT_User))
 		lowest_plr = Min(lowest_plr, check_plr);
 	return plr == lowest_plr;
 }

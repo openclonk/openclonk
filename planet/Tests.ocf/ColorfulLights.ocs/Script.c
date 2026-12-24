@@ -36,18 +36,19 @@ func DoInit(int first_player)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Players only
-	if (GetPlayer(plr).Type!=C4PT_User) return;
+	if (player.Type!=C4PT_User) return;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player->SetZoomByViewRange(400, 250, flag);
+	player->SetViewLocked(true);
 	// Initial join
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(35 + Random(10) , 1140);
 	crew->SetDir(DIR_Right);
 	crew->CreateContents(Shovel);

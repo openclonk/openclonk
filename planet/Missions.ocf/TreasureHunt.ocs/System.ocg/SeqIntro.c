@@ -96,7 +96,7 @@ func Intro_PlaneHit()
 	CreateParticle("Smoke", PV_Random(-30, 30), PV_Random(-30, 30), PV_Random(-20, 20), PV_Random(-20, 0), PV_Random(100, 200), particles, 20);
 	for (var iplr = 0, plr; iplr<GetPlayerCount(C4PT_User); ++iplr)
 	{
-		plr = GetPlayerByIndex(iplr, C4PT_User);
+		plr = GetPlayerIDByIndex(iplr, C4PT_User);
 		var icrew = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(icrew++))
 		{

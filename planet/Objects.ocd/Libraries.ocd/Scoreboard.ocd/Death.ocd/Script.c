@@ -36,18 +36,19 @@ protected func Initialize()
 	return _inherited(...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	var plrid = GetPlayerID(plr);
 	// Create scoreboard entry for this player, will only do it once
 	score_death_list[plrid] = 0;
 	Scoreboard->NewPlayerEntry(plr);
-	return _inherited(plr, ...);
+	return _inherited(player_ref, ...);
 }
 
 protected func OnClonkDeath(object clonk, int killer)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var plrid = GetPlayerID(plr);
 	// Modify scoreboard death count entry for this player.
 	score_death_list[plrid]++;
@@ -55,9 +56,9 @@ protected func OnClonkDeath(object clonk, int killer)
 	return _inherited(clonk, killer, ...);
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 /*-- Misc --*/

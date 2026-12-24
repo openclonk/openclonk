@@ -51,7 +51,7 @@ local FxAddGravestone = new Effect
 		if (reason == FX_Call_RemoveClear)
 			return;
 		// Create the grave and remove the clonk.
-		this.grave = Target->CreateObjectAbove(Clonk_Grave, 0, 0, Target->GetController());
+		this.grave = Target->CreateObjectAbove(Clonk_Grave, 0, 0, Target->GetControllerID());
 		this.grave->SetInscription(Target);
 		if (this.fade_out > 0)
 			this.grave->FadeOut(this.fade_out, true);

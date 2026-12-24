@@ -58,7 +58,7 @@ protected func DeathEffects(int killed_by)
 		DeathAnnounce();
 		
 		// When killed by a team member, the other Clonk randomly plays a sound.
-		if (!Random(5) && killed_by != NO_OWNER && killed_by != GetOwner() && !Hostile(killed_by, GetOwner()))
+		if (!Random(5) && killed_by != NO_OWNER && killed_by != GetOwnerID() && !Hostile(killed_by, GetOwnerID()))
 		{
 			var other_cursor = (GetPlayer(killed_by) && GetPlayer(killed_by)->GetCursor());
 			if (other_cursor)

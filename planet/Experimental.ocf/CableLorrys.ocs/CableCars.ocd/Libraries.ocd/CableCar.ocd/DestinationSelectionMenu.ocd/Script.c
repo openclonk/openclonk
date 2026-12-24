@@ -14,7 +14,7 @@ public func CreateFor(object cursor, object car, object station)
 	if (!cursor || !car || !station)
 		return;
 
-	var obj = CreateObject(GUI_DestinationSelectionMenu, AbsX(0), AbsY(0), cursor->GetOwner());
+	var obj = CreateObject(GUI_DestinationSelectionMenu, AbsX(0), AbsY(0), cursor->GetOwnerID());
 	obj.Visibility = VIS_Owner;
 
 	obj->Init(cursor, car, station);
@@ -47,7 +47,7 @@ public func Destruction()
 	if (dummy)
 		dummy->RemoveObject();
 	if (cursor)
-		if (GetPlayer(cursor->GetOwner())) GetPlayer(cursor->GetOwner())->SetViewTarget(cursor, true);
+		if (cursor->GetOwner()) cursor->GetOwner()->SetViewTarget(cursor, true);
 }
 
 public func Init(object cursor, object car, object station)
@@ -70,7 +70,7 @@ public func Init(object cursor, object car, object station)
 		Left = "0%",
 		Right = "0%+12em",
 		Priority = 1,
-		Player = cursor->GetOwner(),
+		Player = cursor->GetOwnerID(),
 		caption = 
 		{
 			Text = "$SelectDestination$",
@@ -174,7 +174,7 @@ public func SelectDestination(object target, int plr, int menu_id, int submenu_i
 
 private func CreateDummy(object for_obj)
 {
-	var new_dummy = CreateObject(Dummy, AbsX(for_obj->GetX()), AbsY(for_obj->GetY()), GetOwner());
+	var new_dummy = CreateObject(Dummy, AbsX(for_obj->GetX()), AbsY(for_obj->GetY()), GetOwnerID());
 	new_dummy.Visibility = VIS_Owner;
 	new_dummy->SetLightRange(5, 20);
 	new_dummy.ActMap = 

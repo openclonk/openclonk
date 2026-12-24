@@ -4,22 +4,22 @@
 
 func Ejection()
 {
-	if (!Contents() && g_homebases && g_homebases[GetOwner()])
+	if (!Contents() && g_homebases && g_homebases[GetOwnerID()])
 	{
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (GetAlive() && player && player.Type == C4PT_User)
-			g_homebases[GetOwner()]->OnNoAmmo(this);
+			g_homebases[GetOwnerID()]->OnNoAmmo(this);
 	}
 	return _inherited(...);
 }
 
 func ContentsDestruction()
 {
-	if (ContentsCount() <= 1 && g_homebases && g_homebases[GetOwner()])
+	if (ContentsCount() <= 1 && g_homebases && g_homebases[GetOwnerID()])
 	{
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (GetAlive() && player && player.Type == C4PT_User)
-			g_homebases[GetOwner()]->OnNoAmmo(this);
+			g_homebases[GetOwnerID()]->OnNoAmmo(this);
 	}
 	return _inherited(...);
 }

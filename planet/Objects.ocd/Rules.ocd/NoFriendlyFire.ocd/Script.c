@@ -118,8 +118,8 @@ public func EnableFriendlyFire(object for_obj)
 
 public func NoFF_QueryCatchBlow(object projectile, ...)
 {
-	var w_controller = projectile->GetController();
-	var t_controller = this->GetController();
+	var w_controller = projectile->GetControllerID();
+	var t_controller = this->GetControllerID();
 	if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 		return true;
 	if (this.Backup_QueryCatchBlow)
@@ -130,7 +130,7 @@ public func NoFF_QueryCatchBlow(object projectile, ...)
 public func NoFF_BlastObject(int level, int caused_by, ...)
 {
 	var w_controller = caused_by;
-	var t_controller = this->GetController();
+	var t_controller = this->GetControllerID();
 	if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 		return true;
 	return this->Backup_BlastObject(level, caused_by, ...);
@@ -139,7 +139,7 @@ public func NoFF_BlastObject(int level, int caused_by, ...)
 public func NoFF_DoShockwaveCheck(int x, int y, int caused_by, ...)
 {
 	var w_controller = caused_by;
-	var t_controller = this->GetController();
+	var t_controller = this->GetControllerID();
 	if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 		return false;
 	return this->Backup_DoShockwaveCheck(x, y, caused_by, ...);
@@ -149,10 +149,10 @@ public func NoFF_IsProjectileTarget(object projectile, object shooter, ...)
 {
 	var w_controller = NO_OWNER;
 	if (projectile)
-		w_controller = projectile->GetController();
+		w_controller = projectile->GetControllerID();
 	if (shooter && w_controller == NO_OWNER)
-		w_controller = shooter->GetController();
-	var t_controller = this->GetController();
+		w_controller = shooter->GetControllerID();
+	var t_controller = this->GetControllerID();
 	if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 		return false;
 	return this->Backup_IsProjectileTarget(projectile, shooter, ...);

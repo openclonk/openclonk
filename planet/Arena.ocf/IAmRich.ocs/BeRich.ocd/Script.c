@@ -25,11 +25,11 @@ public func OnlyRichSurvives()
 	// Check for the wealthiest player
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var pwealth = GetWealth(GetPlayerByIndex(i));
+		var pwealth = GetWealth(GetPlayerIDByIndex(i));
 		if (pwealth > mostwealth)
 		{
 			mostwealth = pwealth;
-			teamwithmostwealth = GetPlayer(GetPlayerByIndex(i))->GetTeam();
+			teamwithmostwealth = GetPlayerByIndex(i)->GetTeamID();
 		}
 	}
 	
@@ -38,10 +38,10 @@ public func OnlyRichSurvives()
 	var onlyoneteam = true;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var pwealth = GetWealth(GetPlayerByIndex(i));
+		var pwealth = GetWealth(GetPlayerIDByIndex(i));
 		if (pwealth == mostwealth)
 		{
-			if (GetPlayer(GetPlayerByIndex(i))->GetTeam() != teamwithmostwealth)
+			if (GetPlayerByIndex(i)->GetTeamID() != teamwithmostwealth)
 			{
 				// Stalemate detected
 				stalematecheck_ok = false;
@@ -54,10 +54,10 @@ public func OnlyRichSurvives()
 	// No stalemate, eliminate Players that lost
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var pwealth = GetWealth(GetPlayerByIndex(i));
+		var pwealth = GetWealth(GetPlayerIDByIndex(i));
 		if (pwealth < mostwealth)
 		{
-			GetPlayer(GetPlayerByIndex(i))->Eliminate();
+			GetPlayerByIndex(i)->Eliminate();
 		}
 	}
 	

@@ -313,7 +313,7 @@ public func ActivateEntrance(object clonk)
 	if (cnt == 0)
 	{
 		clonk->Enter(this);
-		SetOwner(clonk->GetController());
+		SetOwner(clonk->GetControllerID());
 		clonkmesh = AttachMesh(clonk,"shot","skeleton_body",Trans_Mul(Trans_Rotate(180, 1, 0, 0), Trans_Translate(-3000, 1000, 0)), AM_DrawBefore);
 		clonk->PlayAnimation("CatapultSit", CLONK_ANIM_SLOT_Movement, Anim_Const(0), Anim_Const(1000));
 		DoArmAnimation(CATAPULT_MaxPower_SelfLaunch);

@@ -177,15 +177,16 @@ public func SetZoomMax(int zoom)
 public func SetZoomSet(int zoom)
 {
 	zoom_set = zoom;
-	for (var plr in GetPlayers(C4PT_User))
+	for (var plr in GetPlayerIDs(C4PT_User))
 		InitializeView(plr);
 }
 
 
 /* Player initialization checks */
 
-public func InitializePlayer(int plr, x, y, base, team, script_id)
+public func InitializePlayer(proplist player, x, y, base, proplist team_ref, script_id)
 {
+	var plr = player.ID;
 	// Find which one to evaluate
 	var possible_startpoints = FindObjects(Find_ID(PlayerStart), Find_Func("IsStartFor", plr));
 	var n = GetLength(possible_startpoints);
@@ -200,7 +201,7 @@ public func InitializePlayer(int plr, x, y, base, team, script_id)
 	{
 		var other_clonks = startpoint->FindObjects(Find_Distance(50), Find_OCF(OCF_CrewMember));
 		var hostile = 0;
-		for (var c in other_clonks) if (Hostile(c->GetOwner(), plr)) ++hostile;
+		for (var c in other_clonks) if (Hostile(c->GetOwnerID(), plr)) ++hostile;
 		startpoint.penalty = GetLength(other_clonks) + hostile*1000;
 	}
 	SortArrayByProperty(possible_startpoints, "penalty");
@@ -243,8 +244,9 @@ public func DoPlayerStart(int plr)
 	return true;
 }
 
-public func RemovePlayer(int plr)
+public func RemovePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Remove number from players_started list
 	if (players_started)
 	{

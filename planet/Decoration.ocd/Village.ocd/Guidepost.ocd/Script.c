@@ -21,7 +21,7 @@ public func GetInteractionMetaInfo(object clonk)
 public func Interact(object clonk)
 {
 	if (!clonk) return false;
-	Dialogue->MessageBox(GetTranslatedString(inscription), clonk, this, clonk->GetController(), true);
+	Dialogue->MessageBox(GetTranslatedString(inscription), clonk, this, clonk->GetControllerID(), true);
 	return true;
 }
 

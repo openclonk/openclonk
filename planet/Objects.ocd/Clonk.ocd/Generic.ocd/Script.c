@@ -205,7 +205,7 @@ protected func OnEnergyChange(int change, int cause, int caused_by)
 {
 	if (change < 0)
 	{
-		var owner = GetOwner();
+		var owner = GetOwnerID();
 		var player = GetPlayer(owner);
 		if (player && player->GetCursor() == this)
 			PlayRumble(owner, Min(300 + 1000 * -change / this.MaxEnergy, 1000), 150);

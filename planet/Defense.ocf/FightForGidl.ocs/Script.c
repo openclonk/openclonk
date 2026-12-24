@@ -37,12 +37,13 @@ func Initialize()
 	InitWaveData();
 }
 
-func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
+func InitializePlayer(proplist player, int iX, int iY, object pBase, proplist iTeam_ref)
 {
-	if (GetPlayer(plr).Type != C4PT_User) return;
-	SetWealth(plr, 50);
-	//DoWealth(plr, 10000);
-	if (!g_statue) { GetPlayer(plr)->Eliminate(); return; } // no post-elimination join
+	var plr = player.ID;
+	if (player.Type != C4PT_User) return;
+	player->SetWealth(50);
+	//player->DoWealth(10000);
+	if (!g_statue) { player->Eliminate(); return; } // no post-elimination join
 	if (!g_relaunchs)
 	{
 		g_relaunchs = [];
@@ -63,12 +64,13 @@ func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
 	return;
 }
 
-func RemovePlayer(int plr)
+func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	if (g_homebases[plr]) g_homebases[plr]->RemoveObject();
 	Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
 	// Split player's wealth among the remaining players
-	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, GetWealth(plr));
+	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, player_ref->GetWealth());
 	return;
 }
 
@@ -283,7 +285,7 @@ func OnClonkDeath(clonk, killed_by)
 {
 	// Player died?
 	if (!clonk) return;
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var player = GetPlayer(plr);
 	if (player && player.Type == C4PT_User)
 	{
@@ -356,7 +358,7 @@ public func DoWealthForAll(int amount)
 {
 	// Add wealth to all players
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
-		DoWealth(GetPlayerByIndex(iplr, C4PT_User), amount);
+		DoWealth(GetPlayerIDByIndex(iplr, C4PT_User), amount);
 	return true;
 }
 
@@ -381,7 +383,7 @@ func Statue_Death()
 	// Fail :(
 	// Elminiate all players
 	var i = GetPlayerCount(C4PT_User);
-	while (i--) GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
+	while (i--) GetPlayerByIndex(i, C4PT_User)->Eliminate();
 	// Statue down :(
 	CastObjects(Nugget, 5, 10);
 	ScheduleCall(nil, Global.GameOver, 50, 1);

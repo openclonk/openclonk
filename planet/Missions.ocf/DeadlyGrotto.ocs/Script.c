@@ -28,12 +28,13 @@ func Initialize()
 
 static g_was_player_init;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 500, 350, flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player_ref->SetZoomByViewRange(500, 350, flag);
+	player_ref->SetViewLocked(true);
 	// First player init base
 	if (!g_was_player_init)
 	{
@@ -42,7 +43,7 @@ func InitializePlayer(int plr)
 	}
 	// Position and materials
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player_ref->GetCrew(i); ++i)
 	{
 		crew->SetPosition(600 + Random(40), 736-10);
 		crew->CreateContents(Shovel);

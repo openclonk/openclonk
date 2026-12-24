@@ -183,7 +183,7 @@ global func GetPlayerTeam(int player_nr)
 	var player = GetPlayer(player_nr);
 	if (player)
 	{
-		return player->GetTeam();
+		return player->GetTeamID();
 	}
 	else
 	{
@@ -441,7 +441,7 @@ global func SetPlayerViewLock(int player_nr, bool is_locked)
 	{
 		for (var index = 0; index < GetPlayerCount(); index++)
 		{
-			SetPlayerViewLock(GetPlayerByIndex(index), is_locked);
+			SetPlayerViewLock(GetPlayerIDByIndex(index), is_locked);
 		}
 		return true;
 	}

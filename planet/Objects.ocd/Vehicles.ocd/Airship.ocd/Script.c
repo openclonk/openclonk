@@ -290,7 +290,7 @@ public func IsInsideGondola(object clonk)
 
 public func GetCrewMembers()
 {
-	return FindObjects(Find_InRect(this.gondola[0], this.gondola[1], this.gondola[2], this.gondola[3]), Find_Owner(GetOwner()), Find_OCF(OCF_Alive));
+	return FindObjects(Find_InRect(this.gondola[0], this.gondola[1], this.gondola[2], this.gondola[3]), Find_Owner(GetOwnerID()), Find_OCF(OCF_Alive));
 }
 
 
@@ -336,7 +336,7 @@ private func AirshipDeath()
 		burntairship->PlayAnimation("TurnRight", 10, Anim_Const(animspot));
 
 	// Set ruin on fire: set controller of the fire to the cause of the death (which is the current controller of the airship).
-	burntairship->Incinerate(100, GetController());
+	burntairship->Incinerate(100, GetControllerID());
 
 	// Make sure engine sound is gone
 	Sound("Structures::FanLoop",nil, nil, nil,-1);

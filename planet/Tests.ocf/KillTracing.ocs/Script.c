@@ -32,10 +32,11 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Initialize script player.
-	var player = GetPlayer(plr);
+	var player = player_ref;
 	if (player.Type == C4PT_Script)
 	{
 		// Store the player numbers.
@@ -60,7 +61,7 @@ protected func InitializePlayer(int plr)
 	}
 	
 	// Set zoom to full map size.
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
 	player->SetFoW(false);
@@ -176,7 +177,7 @@ global func InitTest()
 {
 	// Remove all objects except the player crew members and relaunch container they are in.
 	for (var obj in FindObjects(Find_Not(Find_Or(Find_ID(RelaunchContainer), Find_Category(C4D_Rule)))))
-		if (!((obj->GetOCF() & OCF_CrewMember) && (((GetPlayer(obj->GetOwner()) && GetPlayer(obj->GetOwner()).Type) ?? 0) == C4PT_User || obj->GetOwner() == plr_victim)))
+		if (!((obj->GetOCF() & OCF_CrewMember) && (((obj->GetOwner() && obj->GetOwner().Type) ?? 0) == C4PT_User || obj->GetOwnerID() == plr_victim)))
 			obj->RemoveObject();
 
 	// Remove all landscape changes.
@@ -209,7 +210,7 @@ global func InitTest()
 
 public func OnClonkDeath(object clonk, int killer)
 {
-	if (clonk->GetOwner() != plr_victim || clonk.no_kill_tracing)
+	if (clonk->GetOwnerID() != plr_victim || clonk.no_kill_tracing)
 		return;
 	var effect = GetEffect("IntTestControl");
 	EffectCall(nil, effect, "OnDeath", killer, clonk);

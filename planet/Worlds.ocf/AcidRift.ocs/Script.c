@@ -49,15 +49,16 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
-{ 
+protected func InitializePlayer(proplist player_ref)
+{
+	var plr = player_ref.ID;
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player_ref->GetCrew(index))
 	{
 		crew->SetPosition(g_start_x + RandomX(-12, 12), g_start_y);
 
@@ -89,8 +90,8 @@ protected func InitializePlayer(int plr)
 	SetBaseProduction(plr, Cloth, 5);
 	
 	// Ensure mimimum player wealth.
-	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - GetWealth(plr));
-	DoWealth(plr, add_wealth);
+	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player_ref->GetWealth());
+	player_ref->DoWealth(add_wealth);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)

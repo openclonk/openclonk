@@ -9,11 +9,11 @@ protected func ActivateEntrance(object entering_obj)
 {
 	if (this->~CanBlockEnemies())
 	{
-		var for_plr = entering_obj->GetOwner();
-		if (Hostile(GetOwner(), for_plr))
+		var for_plr = entering_obj->GetOwnerID();
+		if (Hostile(GetOwnerID(), for_plr))
 		{
 			entering_obj->~PlaySoundDecline();
-			PlayerMessage(for_plr, "$TxtNoEntryEnemy$", (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetName()));
+			PlayerMessage(for_plr, "$TxtNoEntryEnemy$", (GetOwner() && GetOwner()->GetName()));
 			return false;
 		}
 	}

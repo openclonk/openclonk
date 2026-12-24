@@ -30,8 +30,9 @@ func DoInit(int first_player)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	var crew;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
@@ -42,7 +43,7 @@ func InitializePlayer(int plr)
 	{
 		// Too late for entry? Just start in the valley
 		var index = 0;
-		for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+		for (var index = 0; crew = player_ref->GetCrew(index); ++index)
 		{
 			var x = 260*8/10 + Random(50);
 			var y = 1350*8/10;

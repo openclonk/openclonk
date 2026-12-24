@@ -30,7 +30,7 @@ public func ShowWealth()
 		GUI_Controller_Wealth_shown = true; // for players joining later
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			var controller = FindObject(Find_ID(GUI_Controller), Find_Owner(plr));
 			if (controller) controller->ShowWealth();
 		}
@@ -50,7 +50,7 @@ public func HideWealth()
 		GUI_Controller_Wealth_shown = false; // for players joining later
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			var controller = FindObject(Find_ID(Library_HUDController->GetGUIControllerID()), Find_Owner(plr));
 			if (controller) controller->HideWealth();
 		}
@@ -70,7 +70,7 @@ public func IsShowingWealth() { return wealth_display; }
 private func Construction()
 {
 	wealth_display = GUI_Controller_Wealth_shown; // initial show/hide setting
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	var wealth = GetWealth(plr);
 
 	var margin = GUI_Controller_Wealth_IconMargin;
@@ -108,7 +108,7 @@ private func Destruction()
 public func OnWealthChanged(int plr)
 {
 	// Only update wealth when it is the right player.
-	if (plr == GetOwner())
+	if (plr == GetOwnerID())
 	{
 		var wealth = GetWealth(plr);
 		wealth_gui_menu.GraphicsName = GetGraphicsName(wealth);

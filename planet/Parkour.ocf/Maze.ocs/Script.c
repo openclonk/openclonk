@@ -7,13 +7,14 @@
 
 local goal_cave;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Harsher zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 240, 160, flag);
-		//SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeHeight(),flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player->SetZoomByViewRange(240, 160, flag);
+		//player->SetZoomByViewRange(LandscapeWidth(),LandscapeHeight(),flag);
+	player->SetViewLocked(true);
 	// Position and materials
 	LaunchPlayer(plr);
 	return true;

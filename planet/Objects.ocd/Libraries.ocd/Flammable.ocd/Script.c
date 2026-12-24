@@ -58,7 +58,7 @@ public func BurnDown(int caused_by)
 {
 	if (this->~OnBurnDown())
 		return;
-	var burned = CreateObject(BurnedObject, 0, 0, GetOwner());
+	var burned = CreateObject(BurnedObject, 0, 0, GetOwnerID());
 	var container = Contained();
 	// Take over movement and rotation.
 	burned->SetXDir(GetXDir(1000), 1000);

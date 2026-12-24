@@ -48,11 +48,12 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
-{ 
+protected func InitializePlayer(proplist player_ref)
+{
+	var plr = player_ref.ID;
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player_ref->GetCrew(index))
 	{
 		var x = 80 + Random(40);
 		crew->SetPosition(x, FindHeight(x) - 20);
@@ -66,8 +67,8 @@ protected func InitializePlayer(int plr)
 	}
 	
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
 	
 	// Give the player basic knowledge.
 	GivePlayerBasicKnowledge(plr);

@@ -209,7 +209,7 @@ public func Reinforce(int direction)
 	}
 	else
 	{
-		var new_wall = CreateObject(ScaffoldWall, 0, 0, GetOwner());
+		var new_wall = CreateObject(ScaffoldWall, 0, 0, GetOwnerID());
 		walls[direction] = new_wall;
 		
 		var callbacks = ["SetTop", "SetBottom", "SetLeft", "SetRight", "SetLeftExtension", "SetRightExtension", "SetTopLeftExtension", "SetTopRightExtension"];

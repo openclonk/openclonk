@@ -44,15 +44,16 @@ func DoInit(int first_player)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Players only
-	if (GetPlayer(plr).Type!=C4PT_User) return;
+	if (player.Type!=C4PT_User) return;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Create start material: Hammer, shovel, axe
-	var clonk1 = GetPlayer(plr)->GetCrew(0);
-	var clonk2 = GetPlayer(plr)->GetCrew(1);
+	var clonk1 = player->GetCrew(0);
+	var clonk2 = player->GetCrew(1);
 	if (clonk1)
 	{
 		clonk1->CreateContents(Shovel);

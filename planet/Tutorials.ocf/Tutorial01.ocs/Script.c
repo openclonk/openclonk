@@ -249,17 +249,18 @@ private func InitAnimals()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(60, 606);
 	var fx = AddEffect("ClonkRestore", clonk, 100, 10);
 	fx.to_x = 60;
 	fx.to_y = 606;
 	
 	// Some wealth for the guide message.
-	SetWealth(plr, 25);
+	player_ref->SetWealth(25);
 	
 	// Player controls disabled at the start.
 	DisablePlrControls(plr);
@@ -269,15 +270,15 @@ protected func InitializePlayer(int plr)
 	track_goal.plr = plr;
 
 	// Standard player zoom for tutorials, player is not allowed to zoom in/out.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMin | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_LimitMin | PLRZOOM_LimitMax);
 	
 	// Determine player movement keys.
-	var left = GetPlayer(plr)->GetControlAssignment(CON_Left, true, true);
-	var right = GetPlayer(plr)->GetControlAssignment(CON_Right, true, true);
-	var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
-	var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
-	var jump = GetPlayer(plr)->GetControlAssignment(CON_Jump, true, true);
+	var left = player_ref->GetControlAssignment(CON_Left, true, true);
+	var right = player_ref->GetControlAssignment(CON_Right, true, true);
+	var up = player_ref->GetControlAssignment(CON_Up, true, true);
+	var down = player_ref->GetControlAssignment(CON_Down, true, true);
+	var jump = player_ref->GetControlAssignment(CON_Jump, true, true);
 	var control_keys = Format("[%s] [%s] [%s] [%s]", up, left, down, right);
 	
 	// Create tutorial guide, add messages, show first.
@@ -369,7 +370,7 @@ global func FxTutorialScaleTimer(object target, proplist effect, int timer)
 	var clonk = FindObject(Find_ID(Clonk), Find_InRect(264, 568, 80, 48));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		while (GetEffect("TutorialIntro*"))
 			RemoveEffect("TutorialIntro*");
 		var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
@@ -387,7 +388,7 @@ global func FxTutorialHangleTimer(object target, proplist effect, int timer)
 	var clonk = FindObject(Find_ID(Clonk), Find_InRect(480, 560, 80, 48));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialHangle$", down));
 		guide->ShowGuideMessage();
@@ -414,7 +415,7 @@ global func FxTutorialSwimmingTimer(object target, proplist effect, int timer)
 	var clonk = FindObject(Find_ID(Clonk), Find_InRect(672, 440, 80, 72));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var left = GetPlayer(plr)->GetControlAssignment(CON_Left, true, true);
 		var right = GetPlayer(plr)->GetControlAssignment(CON_Right, true, true);
 		var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
@@ -444,7 +445,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the player his clonk and the guide.
 	if (index == 0)
 	{
-		var player = GetPlayer(GetPlayerByIndex());
+		var player = GetPlayerByIndex();
 		if (player) TutArrowShowTarget(player->GetCrew(0), 225, 24);
 	}
 	// Show the player HUD.
@@ -517,7 +518,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

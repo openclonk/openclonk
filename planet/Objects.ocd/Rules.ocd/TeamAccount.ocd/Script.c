@@ -29,7 +29,7 @@ global func SetWealth(int plr, int wealth)
 	// Also set wealth of all allies.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var to_plr = GetPlayerByIndex(i);
+		var to_plr = GetPlayerIDByIndex(i);
 		if (to_plr != plr && !Hostile(to_plr, plr))
 			_inherited(to_plr, wealth, ...);
 	}
@@ -37,37 +37,39 @@ global func SetWealth(int plr, int wealth)
 	return _inherited(plr, wealth, ...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Find an ally and add this wealth.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var to_plr = GetPlayerByIndex(i);
+		var to_plr = GetPlayerIDByIndex(i);
 		if (to_plr != plr && !Hostile(to_plr, plr))
 		{
-			DoWealth(to_plr, GetWealth(plr));
+			DoWealth(to_plr, player->GetWealth());
 			break;
 		}
 	}	
 	return;
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
 	// Nothing should happen here.
 	return;
 }
 
-protected func OnTeamSwitch(int player, int new_team, int old_team)
+protected func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist old_team_ref)
 {
+	var player = player_ref.ID;
 	// Remove player from old team, i.e. substract his fair share.
 	var count = 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		if (!Hostile(player, GetPlayerByIndex(i)))
+		if (!Hostile(player, GetPlayerIDByIndex(i)))
 			count++;		
 	}
-	//var share = GetWealth(player) / count;
+	//var share = player_ref->GetWealth() / count;
 
 	// Add player to new team, i.e. add his wealth.
 	// TODO Implement

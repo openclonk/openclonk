@@ -156,7 +156,7 @@ public func DoThrow(object clonk, int angle)
 	var jav_x = div * xdir / 100 + Sin(angle, speed);
 	var jav_y = div * ydir / 100 - Cos(angle, speed);
 	
-	SetController(clonk->GetController());
+	SetController(clonk->GetControllerID());
 	javelin->AddEffect("Flight",javelin, 1, 1, javelin, nil);
 	javelin->AddEffect("HitCheck",javelin, 1, 1, nil, nil, clonk);	
 		

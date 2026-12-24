@@ -305,8 +305,8 @@ func Definition(def)
 	AddEvaluator("Definition", nil, "$TypeOfObject$", "$TypeOfObjectHelp$", "type_of_object", [def, def.EvalObjProp, Global.GetID], { }, new Evaluator.Object { }, "Object");
 	// Player evaluators
 	AddEvaluator("Player", nil, "$TriggeringPlayer$", "$TriggeringPlayerHelp$", "triggering_player", [def, def.EvalContextValue, "triggering_player"]);
-	AddEvaluator("Player", nil, "$OwnerOfObject$", "$OwnerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetOwner], { }, new Evaluator.Object { }, "Object");
-	AddEvaluator("Player", nil, "$ControllerOfObject$", "$ControllerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetController], { }, new Evaluator.Object { }, "Object");
+	AddEvaluator("Player", nil, "$OwnerOfObject$", "$OwnerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetOwnerID], { }, new Evaluator.Object { }, "Object");
+	AddEvaluator("Player", nil, "$ControllerOfObject$", "$ControllerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetControllerID], { }, new Evaluator.Object { }, "Object");
 	AddEvaluator("Player", nil, "$IteratedPlayer$", "$IteratedPlayerHelp$", "iterated_player", [def, def.EvalContextValue, "for_player"]);
 	// Player list evaluators
 	AddEvaluator("PlayerList", nil, "$TriggeringPlayer$", "$TriggeringPlayerHelp$", "triggering_player_list", [def, def.EvalPlrList_Single, def.EvalPlr_Trigger]);
@@ -785,7 +785,7 @@ private func EvalPlrList_All(proplist props, proplist context, fn)
 {
 	var n = GetPlayerCount(C4PT_User);
 	var result = CreateArray(n);
-	for (var i = 0; i<n; ++i) result[i] = GetPlayerByIndex(i);
+	for (var i = 0; i<n; ++i) result[i] = GetPlayerIDByIndex(i);
 	return result;
 }
 
@@ -1588,7 +1588,7 @@ public func InitContext(object action_object, int triggering_player, object trig
 	// Triggering player unknown? Try fallback to the controller of the triggering object
 	if (!GetType(triggering_player) && triggering_object)
 	{
-		triggering_player = triggering_object->GetController();
+		triggering_player = triggering_object->GetControllerID();
 	}
 	// Triggering clonk is the selected clonk of the triggering player
 	if (GetType(triggering_player))

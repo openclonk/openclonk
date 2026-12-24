@@ -31,12 +31,12 @@ public func Initialize()
 	return;
 }
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player)
 {
-	GetPlayer(plr)->GetCrew(0)->CreateContents(GrappleBow, 2);
-	GetPlayer(plr)->GetCrew(0)->CreateContents(Ropeladder);
-	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
-	GetPlayer(plr)->GetCrew(0)->CreateContents(Ropebridge);
+	player->GetCrew(0)->CreateContents(GrappleBow, 2);
+	player->GetCrew(0)->CreateContents(Ropeladder);
+	player->GetCrew(0)->CreateContents(Shovel);
+	player->GetCrew(0)->CreateContents(Ropebridge);
 	return;
 }
 

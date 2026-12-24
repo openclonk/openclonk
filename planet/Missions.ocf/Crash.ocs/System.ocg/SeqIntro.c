@@ -175,7 +175,7 @@ func Intro_17()
 	this.pilot->SetCommand("MoveTo", nil, 120, 860);
 	for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew = GetPlayer(plr)->GetCrew(0);
 		if (crew)
 		{
@@ -248,7 +248,7 @@ func Intro_Stop()
 	// if players got stuck somewhere, unstick them
 	for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew = GetPlayer(plr)->GetCrew(0);
 		if (crew && !Inside(crew->GetX(),125, 170))
 		{

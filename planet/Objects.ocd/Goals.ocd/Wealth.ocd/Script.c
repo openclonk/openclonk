@@ -49,7 +49,7 @@ public func IsFulfilled()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (GetWealth(plr) < GetWealthGoal())
 			return false;
 	}

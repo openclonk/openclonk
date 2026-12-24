@@ -51,13 +51,13 @@ public func SetInputSignal(object operator, object sender, bool value)
 	// Show the object being operated
 	if (operator && lib_mechanism.set_plr_view)
 	{
-		var control_player = GetPlayer(operator->GetController());
+		var control_player = operator->GetController();
 		if (control_player) control_player->SetViewTarget(this);
 		if (lib_mechanism.temp_light)
 		{
 			lib_mechanism.temp_light->RemoveObject();
 		}
-		lib_mechanism.temp_light = Global->CreateLight(this->GetX(), this->GetY() + this->~GetFloorOffset(), 30, Fx_Light.LGT_Temp, operator->GetController(), 30, 50);
+		lib_mechanism.temp_light = Global->CreateLight(this->GetX(), this->GetY() + this->~GetFloorOffset(), 30, Fx_Light.LGT_Temp, operator->GetControllerID(), 30, 50);
 	}
 
 	// Callback: current signal

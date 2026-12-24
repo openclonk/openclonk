@@ -26,18 +26,19 @@ protected func Initialize()
 	return _inherited(...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	var plrid = GetPlayerID(plr);
 	// init scoreboard for player
 	score_kill_list[plrid] = 0;
 	Scoreboard->NewPlayerEntry(plr);
-	return _inherited(plr, ...);
+	return _inherited(player_ref, ...);
 }
 
 protected func OnClonkDeath(object clonk, int killer)
 {
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	var plrid = GetPlayerID(killer);
 	// Only if killer exists and has not committed suicide.
 	if (killer == plr || killer == NO_OWNER)
@@ -45,8 +46,8 @@ protected func OnClonkDeath(object clonk, int killer)
 	// Only if killer and victim are on different teams.
 	var killer_player = GetPlayer(killer);
 	var victim = GetPlayer(plr);
-	var killer_team = killer_player && killer_player->GetTeam();
-	if (killer_team && victim && killer_team == victim->GetTeam())
+	var killer_team = killer_player && killer_player->GetTeamID();
+	if (killer_team && victim && killer_team == victim->GetTeamID())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill count entry for killer.
 	score_kill_list[plrid]++;
@@ -54,9 +55,9 @@ protected func OnClonkDeath(object clonk, int killer)
 	return _inherited(clonk, killer, ...);
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 /*-- Misc --*/

@@ -115,7 +115,7 @@ public func ToggleSettings(object menu) // Open/Close additional settings
 
 public func ToggleBackground(object menu) // Change transparency of background
 {
-	var owner = menu->GetOwner();
+	var owner = menu->GetOwnerID();
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 
@@ -138,7 +138,7 @@ public func ToggleBackground(object menu) // Change transparency of background
 
 public func ToggleText(object menu) // Hide text captions
 {
-	var owner = menu->GetOwner();
+	var owner = menu->GetOwnerID();
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 
@@ -160,7 +160,7 @@ public func ToggleText(object menu) // Hide text captions
 
 public func ToggleSaturation(object menu) // Desaturate the menu
 {
-	var owner = menu->GetOwner();
+	var owner = menu->GetOwnerID();
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 
@@ -185,7 +185,7 @@ public func ToggleSaturation(object menu) // Desaturate the menu
 // Initialization of the menu
 public func Init(object menu)
 {
-	var owner = menu->GetOwner();
+	var owner = menu->GetOwnerID();
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 
@@ -202,7 +202,7 @@ public func Init(object menu)
 // Parameters are: Interaction Menu Object, Dummy Object for center column, Dummy Object for description box
 public func CreateRootMenu(object menu, object center_column_menu, proplist description_box)
 {
-	var owner = menu->GetOwner();
+	var owner = menu->GetOwnerID();
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 

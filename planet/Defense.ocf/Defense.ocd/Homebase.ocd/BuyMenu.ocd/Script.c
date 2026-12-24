@@ -20,7 +20,7 @@ public func Construction(...)
 	// The menu. Cannot inherit from MenuStyle_Grid, because at the moment the menu host
 	// is the object itself. Therefore, child elements such as the buy menu would become
 	// invisible if the menu closes. So just create an extra object for now.
-	menu = CreateObject(MenuStyle_Grid, 0, 0, GetOwner());
+	menu = CreateObject(MenuStyle_Grid, 0, 0, GetOwnerID());
 	menu->SetPermanent(true);
 	menu->SetMouseOverCallback(this, "OnMenuEntryHover");
 	menu->SetMouseOutCallback(this, "OnMenuEntryHoverExit");
@@ -102,7 +102,7 @@ public func Open()
 
 public func RemoveItem(idx)
 {
-	OnMenuEntryHoverExit(idx, idx, GetOwner()); // remove description
+	OnMenuEntryHoverExit(idx, idx, GetOwnerID()); // remove description
 	if (menu) return menu->RemoveItem(idx, container_id);
 	
 	return false;
@@ -180,7 +180,7 @@ public func ClickBuyButton(int callback_idx, entry_id, int player)
 {
 	if (homebase && homebase[0])
 	{
-		if (player != homebase[0]->GetOwner()) return false; // wat?
+		if (player != homebase[0]->GetOwnerID()) return false; // wat?
 		if (homebase[0]->OnBuySelection(callback_idx)) return true;
 		Sound("Hits::Materials::Metal::DullMetalHit3", true, nil, player);
 	}
@@ -191,7 +191,7 @@ public func OnMenuEntryHover(int entry_idx, int entry_id, int player)
 {
 	if (homebase && homebase[0])
 	{
-		if (player != homebase[0]->GetOwner()) return false; // wat?
+		if (player != homebase[0]->GetOwnerID()) return false; // wat?
 		var info = homebase[0]->GetEntryInformation(entry_idx);
 		if (!info) info = {}; // clear boxes on invalid
 		GuiUpdateText(Format("<c ffff00>%s</c>", info.name ?? ""), container_id, description_name_id, this);
@@ -207,7 +207,7 @@ public func OnMenuEntryHoverExit(int entry_idx, int entry_id, int player)
 {
 	if (homebase && homebase[0])
 	{
-		if (player != homebase[0]->GetOwner()) return false; // wat?
+		if (player != homebase[0]->GetOwnerID()) return false; // wat?
 		if (hovered_entry_index == entry_idx) // must check for index because next Hover callback might have arrived before HoverExit callback
 		{
 			GuiUpdateText("", container_id, description_name_id, this);
@@ -224,9 +224,9 @@ public func OnMenuEntryHoverExit(int entry_idx, int entry_id, int player)
 
 private func CreateToggleVisibilityButton()
 {
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	
-	var hotkey_string = (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlAssignment(CON_ToggleShop, true));
+	var hotkey_string = (GetOwner() && GetOwner()->GetControlAssignment(CON_ToggleShop, true));
 	if (hotkey_string && GetLength(hotkey_string) > 0)
 		hotkey_string = Format("|<c ffff00>[%s]</c>", hotkey_string);
 	else
@@ -272,13 +272,13 @@ public func ToggleVisibility(int player, ...)
 	{
 		// Close menu
 		menu.Visibility = VIS_None;
-		Sound("UI::Close", true, nil, GetOwner());
+		Sound("UI::Close", true, nil, GetOwnerID());
 	}
 	else
 	{
 		// Open menu
 		menu.Visibility = VIS_Owner;
-		Sound("UI::Open", true, nil, GetOwner());
+		Sound("UI::Open", true, nil, GetOwnerID());
 	}
 	return true;
 }

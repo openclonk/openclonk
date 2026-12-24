@@ -50,9 +50,9 @@ private func Initialize()
 	AddEffect("DynamiteEruption",nil, 100, 130);
 }
 
-private func InitializePlayer(int plr)
+private func InitializePlayer(proplist player)
 {
-	GetPlayer(plr)->SetTeam(1);
+	player->SetTeam(1);
 }
 
 // Gamecall from Race-goal, on respawning.

@@ -58,9 +58,10 @@ func Initialize()
 	CreateEffect(updatescoreboardfx, 1, 35);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);
 	crew->CreateContents(Axe);
@@ -68,12 +69,12 @@ func InitializePlayer(int plr)
 	GivePlayerAllKnowledge(plr);
 	BaseMats(plr);
 	
-	DoWealth(plr, SCENPAR_StartGold);
+	player->DoWealth(SCENPAR_StartGold);
 	
 	SetScoreboardData(SBRD_Caption, SBRD_Caption,  "Player", SBRD_Caption);
 	SetScoreboardData(SBRD_Caption, COL_Score,     "{{Nugget}}");
 	
-	SetScoreboardData(plr,     SBRD_Caption,  GetTaggedPlayerName(plr));
+	SetScoreboardData(plr,     SBRD_Caption,  player->GetTaggedName());
 	SetScoreboardData(plr,     COL_Score,     "0", 0);
 	
 	UpdateScoreboard();
@@ -83,16 +84,16 @@ func UpdateScoreboard()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var playerid = GetPlayerByIndex(i);
-		var pscore = GetWealth(GetPlayerByIndex(i));
+		var playerid = GetPlayerIDByIndex(i);
+		var pscore = GetWealth(GetPlayerIDByIndex(i));
 		SetScoreboardData(playerid, COL_Score, Format("%i", pscore), pscore);
 	}	
 }
 
 func OnClonkDeath(object clonk, int killed_by)
 {
-	var w1 = GetWealth(clonk->GetOwner()) / 10;
-	DoWealth(clonk->GetOwner(), w1 * -1);
+	var w1 = GetWealth(clonk->GetOwnerID()) / 10;
+	DoWealth(clonk->GetOwnerID(), w1 * -1);
 	DoWealth(killed_by, w1);
 }
 

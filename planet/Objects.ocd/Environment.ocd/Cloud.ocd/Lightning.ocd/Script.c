@@ -175,7 +175,7 @@ private func PerformLightningStrike(object target, int damage)
 		if (target->GetOCF() & OCF_Alive)
 			Punch(target, damage);
 		else
-			target->DoDamage(damage, FX_Call_DmgScript, GetController());
+			target->DoDamage(damage, FX_Call_DmgScript, GetControllerID());
 	}
 	return;
 }

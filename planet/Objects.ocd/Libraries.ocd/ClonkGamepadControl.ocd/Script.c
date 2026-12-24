@@ -70,7 +70,7 @@ public func ObjectControlMovement(int plr, int ctrl, int strength, int status)
 	
 
 	if (!virtual_cursor)
-		virtual_cursor = FindObject(Find_ID(GUI_Crosshair), Find_Owner(GetOwner()));
+		virtual_cursor = FindObject(Find_ID(GUI_Crosshair), Find_Owner(GetOwnerID()));
 	if (!virtual_cursor)
 		return result;
 
@@ -83,7 +83,7 @@ public func ObjectControlMovement(int plr, int ctrl, int strength, int status)
 
 func ReinitializeControls()
 {
-	if (PlayerHasVirtualCursor(GetOwner()))
+	if (PlayerHasVirtualCursor(GetOwnerID()))
 	{
 		// if is aiming or in menu and no virtual cursor is there, create one
 		if (!virtual_cursor)
@@ -103,7 +103,7 @@ func ReinitializeControls()
 // Helper function.
 private func HasVirtualCursor()
 {
-	return PlayerHasVirtualCursor(GetOwner());
+	return PlayerHasVirtualCursor(GetOwnerID());
 }
 
 // get virtual cursor, if noone is there, create it
@@ -111,11 +111,11 @@ private func VirtualCursor()
 {
 	if (!virtual_cursor)
 	{
-		virtual_cursor = FindObject(Find_ID(GUI_Crosshair), Find_Owner(GetOwner()));
+		virtual_cursor = FindObject(Find_ID(GUI_Crosshair), Find_Owner(GetOwnerID()));
 	}
 	if (!virtual_cursor)
 	{
-		virtual_cursor = CreateObject(GUI_Crosshair, 0, 0, GetOwner());
+		virtual_cursor = CreateObject(GUI_Crosshair, 0, 0, GetOwnerID());
 	}
 	
 	return virtual_cursor;
@@ -143,7 +143,7 @@ public func TriggerHoldingControl()
 		var ctrl = CON_Use;
 		if (this.control.alt)
 			ctrl = CON_UseAlt;
-		ObjectControl(GetOwner(), ctrl, 0, 0, 0, true, CONS_Down);
+		ObjectControl(GetOwnerID(), ctrl, 0, 0, 0, true, CONS_Down);
 	}
 }
 

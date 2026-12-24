@@ -189,13 +189,14 @@ func CheckAim(int plr, object crew)
 	}
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	if (!crew) return;
 	crew->SetPosition(24, LandscapeHeight() / 2 - 20);
 	crew->SetLightRange(65, 30);
 	// The cursor is assigned after InitializePlayer returns.
 	ScheduleCall(nil, "GameCall", 1, 1, "CheckAim", plr, crew);
-	SetPlayerZoomByViewRange(plr, LandscapeWidth() * 2, LandscapeHeight() * 2, PLRZOOM_Direct | PLRZOOM_Set);
+	player->SetZoomByViewRange(LandscapeWidth() * 2, LandscapeHeight() * 2, PLRZOOM_Direct | PLRZOOM_Set);
 }

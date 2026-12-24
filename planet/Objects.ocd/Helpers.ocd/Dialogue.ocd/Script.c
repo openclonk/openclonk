@@ -325,7 +325,7 @@ public func MessageBoxAll(string message, object talker, bool as_message)
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox(message, GetPlayer(plr)->GetCursor(), talker, plr, as_message);
 	}
 }
@@ -336,7 +336,7 @@ public func MessageBoxBroadcast(string message, object clonk, object talker, arr
 	// message copy to other players
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		if (GetPlayer(plr)->GetCursor() != clonk)
 			MessageBox(message, GetPlayer(plr)->GetCursor(), talker, plr, true);
 	}
@@ -353,7 +353,7 @@ private func MessageBox(string message, object clonk, object talker, int for_pla
 	{
 		for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 		{
-			var other_plr = GetPlayerByIndex(i, C4PT_User);
+			var other_plr = GetPlayerIDByIndex(i, C4PT_User);
 			if (GetPlayer(other_plr)->GetCursor() != clonk)
 				MessageBox(message, GetPlayer(other_plr)->GetCursor(), talker, other_plr, true);
 		}

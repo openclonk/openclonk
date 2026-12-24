@@ -36,16 +36,17 @@ func EnsureObject(id def, int x, int y, int owner)
 	return obj;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	
-	SetWealth(plr, 50);
+	player->SetWealth(50);
 	
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		var x = 150 + Random(50);
 		crew->SetPosition(x , 390);

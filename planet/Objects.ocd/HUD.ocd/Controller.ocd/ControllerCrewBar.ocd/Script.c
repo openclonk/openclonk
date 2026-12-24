@@ -85,7 +85,7 @@ func AssembleCrewBar()
 	crew_plus_menu =
 	{
 		Target = this,
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Style = GUI_NoCrop | GUI_Multiple,
 		Left = ToEmString(next_margin + GUI_Controller_CrewBar_IconSize / 2),
 		Right = ToEmString(next_margin + GUI_Controller_CrewBar_IconSize * 3 / 2),
@@ -281,7 +281,7 @@ func AssembleCrewBar()
 		warning =// Displays warning signals for additional crew members
 		{
 			Target = this,
-			Player = GetOwner(), // content will be added whenever something happens to a crew members not displayed
+			Player = GetOwnerID(), // content will be added whenever something happens to a crew members not displayed
 			ID = crew_warning_id,
 			Style = GUI_NoCrop,
 			Left = ToEmString(next_margin),
@@ -387,7 +387,7 @@ public func OnCrewDeath(object clonk, int killer)
 	UpdateCrewDisplay();
 
 	var next_index = GetNextCrewIndex(GetCursorIndex());
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	if (!player || (player->GetCursor() != clonk && player->GetCrew(next_index) != clonk))
 		IssueWarning(this, CrewDeathIcon(), "", clonk->GetName()); // this for target because Clonk might get deleted
 
@@ -442,7 +442,7 @@ public func OnCrewHealthChange(object clonk, int change, int cause, int caused_b
 	if (health_phys && change != 0) // no false positives where change is zero
 	{
 		var health_val = clonk->GetEnergy();
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (player && player->GetCursor() == clonk)
 		{
 			// Show current health
@@ -490,7 +490,7 @@ public func OnCrewBreathChange(object clonk, int change)
 	if (breath_phys)
 	{
 		var breath_val = clonk->GetBreath();
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (player && player->GetCursor() == clonk)
 		{
 			// Hide bar if full breath
@@ -527,7 +527,7 @@ public func OnCrewMagicChange(object clonk, int change)
 	if (magic_phys)
 	{
 		var magic_val = clonk->GetMagicEnergy();
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (player && player->GetCursor() == clonk) // Only displayed for cursor
 		{
 			// Hide bar if no magic
@@ -625,7 +625,7 @@ private func AddCrewDisplay(object clonk)
 // Update everything
 private func UpdateCrewDisplay()
 {
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var cursor = player && player->GetCursor();
 	var cursor_index = GetCursorIndex();
 
@@ -643,7 +643,7 @@ private func UpdateCrewDisplay()
 		// Update cursor information
 		var update =
 		{
-			Player = GetOwner(),
+			Player = GetOwnerID(),
 			portrait =
 			{
 				picture =
@@ -704,7 +704,7 @@ private func UpdateCrewDisplay()
 	var next_index = GetNextCrewIndex(cursor_index);
 	if (next_index != cursor_index)
 	{
-		crew_gui_menu.next_clonk.Player = GetOwner();
+		crew_gui_menu.next_clonk.Player = GetOwnerID();
 		var next_clonk = player->GetCrew(next_index);
 
 		var health_visible = NO_OWNER;
@@ -712,7 +712,7 @@ private func UpdateCrewDisplay()
 		var health_val = 0;
 		if (health_phys)
 		{
-			health_visible = GetOwner();
+			health_visible = GetOwnerID();
 			health_val = 1000 * next_clonk->GetEnergy() / health_phys;
 		}
 
@@ -721,13 +721,13 @@ private func UpdateCrewDisplay()
 		var breath_val = 1000;
 		if (breath_phys && breath_val < breath_phys)
 		{
-			breath_visible = GetOwner();
+			breath_visible = GetOwnerID();
 			breath_val = 1000 * next_clonk->GetBreath() / breath_phys;
 		}
 
 		var update =
 		{
-			Player = GetOwner(),
+			Player = GetOwnerID(),
 			portrait =
 			{
 				picture =
@@ -909,7 +909,7 @@ private func ShowCrewBar(int bar)
 {
 	if (!crew_bars[bar]) return;
 	if (crew_bars[bar].shown) return;
-	if (GetOwner() == NO_OWNER) return;
+	if (GetOwnerID() == NO_OWNER) return;
 
 	// Bars at left side of the screen
 /*	var left = GUI_Controller_CrewBar_BarMargin;
@@ -936,7 +936,7 @@ private func ShowCrewBar(int bar)
 	var bottom = ToEmString(top + GUI_Controller_CrewBar_BarSize);
 	top = ToEmString(top);
 
-	crew_bars[bar].shown = GuiUpdate({ Player = GetOwner(), Top = top, Bottom = bottom }, crew_gui_id, crew_bars[bar].ID, this);
+	crew_bars[bar].shown = GuiUpdate({ Player = GetOwnerID(), Top = top, Bottom = bottom }, crew_gui_id, crew_bars[bar].ID, this);
 }
 
 // Sets the fill status of the bar. value is between 0 and 1000
@@ -945,7 +945,7 @@ private func SetCrewBarValue(int bar, int value, int text_val)
 {
 	if (!crew_bars[bar]) return;
 	value = BoundBy(value, 0, 1000);
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	var bar_text = "";
 	if (text_val) bar_text = Format("<c dddd00>%d</c>", text_val);
 	// Displaying the fill with Top = 100% creates an unwanted scrollbar
@@ -977,7 +977,7 @@ private func HideCrewBar(int bar)
 // Returns the crew index of the cursor
 private func GetCursorIndex()
 {
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var cursor = player && player->GetCursor();
 	if (!cursor) return;
 	var cursor_index;
@@ -996,7 +996,7 @@ private func GetCursorIndex()
 private func GetNextCrewIndex(int start)
 {
 	// Endless loop protection
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var first = player && player->GetCrew(start);
 	if (!first || !first->GetAlive() || !first->GetCrewEnabled()) return;
 
@@ -1028,7 +1028,7 @@ private func SetNextBreathValue(int value)
 {
 	value = BoundBy(value, 0, 1000);
 
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	if (value == 1000) plr = NO_OWNER;
 
 	GuiUpdate({ Player = plr, fill = { Right = ToPercentString(value) } }, crew_gui_id, crew_next_id + 3, this);
@@ -1047,7 +1047,7 @@ private func Heartbeat(string graphics, int id)
 
 	var update =
 	{
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		GraphicsName = graphics
 	};
 
@@ -1173,7 +1173,7 @@ private func OpenCrewInfo()
 	crew_info_id = GuiOpen(crew_info_menu);
 
 	var y = 0;
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	for (var i = 0; player && i < player->GetCrewCount(); i++)
 	{
 		var crew = player->GetCrew(i);
@@ -1241,7 +1241,7 @@ private func OpenCrewInfo()
 
 private func SelectClonk(int index)
 {
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var clonk = player && player->GetCrew(index);
 	// Change allowed?
 	if (clonk && clonk->GetCrewEnabled())

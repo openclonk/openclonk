@@ -69,7 +69,7 @@ public func Intro_3()
 	// Drop players.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var j = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(j++))
 		{
@@ -128,7 +128,7 @@ public func Intro_6()
 	// Remove balloon from crew's contents.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var j = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(j++))
 			RemoveAll(Find_ID(Balloon), Find_Container(crew));		

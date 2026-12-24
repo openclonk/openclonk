@@ -86,9 +86,9 @@ private func MapBottomFix()
 	return;
 }
 
-protected func InitializePlayer(int player)
+protected func InitializePlayer(proplist player)
 {
-	GetPlayer(player)->SetTeam(1);
+	player->SetTeam(1);
 	return;
 }
 

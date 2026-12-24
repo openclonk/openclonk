@@ -83,8 +83,8 @@ global func FxLifestealDamage(object target, effect, int damage, int cause, int 
 	if (!king) return damage;
 	if (from == -1) return damage;
 	if (damage > 0) return damage;
-	if (target->GetOwner() == from) return damage;
-	if (king->GetOwner() == from)
+	if (target->GetOwnerID() == from) return damage;
+	if (king->GetOwnerID() == from)
 		AddEffect("Lifedrain",king, 100, 1, nil, nil, damage/3);
 	return damage;
 }
@@ -246,10 +246,10 @@ if (!this)
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
 	// This scenario does not have shadows.
-	GetPlayer(plr)->SetFoW(false);
+	player->SetFoW(false);
 }
 
 public func RelaunchPosition()

@@ -20,11 +20,12 @@ protected func Initialize()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Make all players hostile to each other.
-	for (var plr1 in GetPlayers())
-		for (var plr2 in GetPlayers())
+	for (var plr1 in GetPlayerIDs())
+		for (var plr2 in GetPlayerIDs())
 			if (plr1 != plr2)
 			{
 				SetHostility(plr1, plr2, true, true);			
@@ -32,14 +33,14 @@ protected func InitializePlayer(int plr)
 			}
 			
 	// Initialize script players differently.	
-	if (GetPlayer(plr).Type == C4PT_Script)
-		return InitializeScriptPlayer(plr);
+	if (player.Type == C4PT_Script)
+		return InitializeScriptPlayer(player);
 	
 	// Everything visible to the observer.
-	GetPlayer(plr)->SetFoW(false);
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
+	player->SetFoW(false);
+	player->SetZoomByViewRange(LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
 	var container = CreateObject(RelaunchContainer, LandscapeWidth() / 2, LandscapeHeight() / 2);
-	GetPlayer(plr)->GetCrew(0)->Enter(container);
+	player->GetCrew(0)->Enter(container);
 	
 	// Add test control effect.
 	var fx = AddEffect("IntTestControl", nil, 100, 2);
@@ -49,13 +50,14 @@ protected func InitializePlayer(int plr)
 	return;
 }
 
-protected func InitializeScriptPlayer(int plr)
+protected func InitializeScriptPlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Remove old crew.
 	var index = 0;
-	while (GetPlayer(plr)->GetCrew(index))
+	while (player_ref->GetCrew(index))
 	{
-		GetPlayer(plr)->GetCrew(index)->RemoveObject();
+		player_ref->GetCrew(index)->RemoveObject();
 		index++;
 	}
 	
@@ -225,7 +227,7 @@ global func LaunchTest(int nr)
 		fx = AddEffect("IntTestControl", nil, 100, 2);
 		fx.testnr = nr;
 		fx.launched = false;
-		fx.plr = GetPlayerByIndex(0, C4PT_User);
+		fx.plr = GetPlayerIDByIndex(0, C4PT_User);
 		return;
 	}
 	// Finish the currently running test.

@@ -37,13 +37,14 @@ func Initialize()
 	CreateObjectAbove(Wipf, 136, Ground(136));
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	if (!crew) return;
 	// Start within sight of one another across the wrap seam.
 	var x = 20;
-	if (plr != GetPlayerByIndex(0)) x = LandscapeWidth() - 40;
+	if (plr != GetPlayerIDByIndex(0)) x = LandscapeWidth() - 40;
 	crew->SetPosition(x, Ground(x) - 13);
 	crew->MakeInvincible();
 	crew->CreateContents(Blunderbuss)->CreateContents(LeadBullet);
@@ -59,5 +60,5 @@ func InitializePlayer(int plr)
 	for (var plan in [Flagpole, Basement, Sawmill, ToolsWorkshop, Foundry, WindGenerator,
 	                  SteamEngine, Elevator, Chest, WoodenBridge, Metal, Loam, Hammer, Axe, Shovel, Pickaxe])
 		SetPlrKnowledge(plr, plan);
-	SetPlayerZoomByViewRange(plr, 560, 0, PLRZOOM_Direct | PLRZOOM_Set);
+	player->SetZoomByViewRange(560, 0, PLRZOOM_Direct | PLRZOOM_Set);
 }
