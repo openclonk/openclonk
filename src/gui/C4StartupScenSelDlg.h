@@ -55,6 +55,7 @@ public:
 
 	protected:
 		std::string sName, sFilename, sDesc, sVersion, sAuthor;
+		std::optional<std::string> aiContent;
 		C4FacetSurface fctIcon, fctTitle;
 		bool fBaseLoaded, fExLoaded;
 		int iIconIndex;
@@ -78,6 +79,7 @@ public:
 		const C4Facet &GetIconFacet() const { return fctIcon; }
 		const C4Facet &GetTitlePicture() const { return fctTitle; }
 		const std::string &GetDesc() const { return sDesc; }
+		const std::optional<std::string> &GetAIContent() const { return aiContent; }
 		int GetIconIndex() { return iIconIndex; }
 		int GetDifficulty() { return iDifficulty; }
 		int GetFolderIndex() { return iFolderIndex; }
@@ -388,6 +390,8 @@ public:
 		// subcomponents
 		C4GUI::Picture *pIcon;       // item icon
 		C4GUI::Label *pNameLabel; // item caption
+		C4GUI::IconButton *pAIWarning = nullptr;
+		void ShowAIContent(C4GUI::Control *);
 		C4GUI::Picture *ppAchievements[C4StartupScenSel_MaxAchievements]; // achievement icons
 		C4ScenarioListLoader::Entry *pScenListEntry; // associated, loaded item info
 
