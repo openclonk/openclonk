@@ -173,9 +173,7 @@ C4Player* C4PlayerList::GetByIndex(int iIndex, C4PlayerType eType) const
 
 C4Player *C4PlayerList::GetByInfoID(int iInfoID) const
 {
-	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->ID == iInfoID) return pPlr;
-	return nullptr;
+	return Get(iInfoID);
 }
 
 int C4PlayerList::GetCount() const
