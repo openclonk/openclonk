@@ -1,0 +1,140 @@
+name: Nightly 8.2
+
+# Keep the maintenance artifacts independent of master's public nightly tag.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['8.2']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-8.2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      SDL3_VERSION: release-3.4.22
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtest-dev libgmock-dev libpng-dev libjpeg-dev zlib1g-dev \
+            libfreetype-dev libharfbuzz-dev libglew-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
+            libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
+            libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
+            qt6-base-dev libqt6opengl6-dev qmake6 qt6-wayland
+      # Ubuntu 24.04 has no SDL 3
+      - name: Cache SDL 3
+        id: sdl3
+        uses: actions/cache@v6
+        with:
+          path: sdl3
+          key: sdl3-ubuntu-24.04-${{ env.SDL3_VERSION }}
+      - name: Build SDL 3
+        if: steps.sdl3.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL3_VERSION" https://github.com/libsdl-org/SDL.git sdl3-src
+          cmake -G Ninja -S sdl3-src -B sdl3-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/sdl3" -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build sdl3-build --target install
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_PREFIX_PATH="$PWD/sdl3" -DCMAKE_INSTALL_RPATH='$ORIGIN/lib' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+          cmake --build build --target openclonk openclonk-server c4group groups tests aul_test StdMeshMath
+          LD_LIBRARY_PATH="$PWD/sdl3/lib" ctest --test-dir build --output-on-failure
+      - name: Package the tested binaries and packed groups
+        run: |
+          mkdir -p dist/lib
+          cp build/{openclonk,openclonk-server,c4group,*.oc?} dist/
+          cp -L sdl3/lib/libSDL3.so.0 /usr/lib/x86_64-linux-gnu/libGLEW.so.2.2 dist/lib/
+          ldd dist/openclonk | tee /tmp/openclonk-libs
+          grep -q libQt6Widgets /tmp/openclonk-libs
+          if grep -q 'not found' /tmp/openclonk-libs; then exit 1; fi
+          cp planet/AUTHORS planet/COPYING TRADEMARK Credits.txt licenses/LGPL.txt dist/
+          cp thirdparty/tinyxml2/LICENSE.txt dist/TinyXML2.txt
+          echo "$GITHUB_SHA" >dist/REVISION
+          tar -C dist -czf OpenClonk-8.2-linux-x86_64.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-8.2
+          path: OpenClonk-8.2-linux-x86_64.tar.gz
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-gui-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-gui-${{ runner.os }}-
+      - name: Build
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_MANIFEST_FEATURES="client;editor"
+          cmake --build build --config RelWithDebInfo --target openclonk openclonk-server c4group groups
+      - name: Package
+        run: |
+          $dist = "dist\OpenClonk"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item build\openclonk.exe, build\openclonk-server.exe, build\c4group.exe, build\*.dll, build\*.oc? $dist
+          # Qt plugins (platform, styles) for the editor
+          & "build\vcpkg_installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Without Qt 6, CMake quietly builds the game without the editor
+          if (-not (Test-Path "$dist\Qt6Widgets.dll")) { Write-Error "Qt6Widgets.dll missing (editor not built?)"; exit 1 }
+          if (-not (Test-Path "$dist\platforms\qwindows.dll")) { Write-Error "Qt Windows platform plugin missing"; exit 1 }
+          # Visual C++ runtime, so that players need not install it
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $crt = & $vswhere -latest -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll"
+          Copy-Item $crt $dist
+          Copy-Item planet\AUTHORS, planet\COPYING, licenses\LGPL.txt, Credits.txt, TRADEMARK $dist
+          Copy-Item thirdparty/tinyxml2/LICENSE.txt "$dist/TinyXML2.txt"
+          $sha = git rev-parse --short=9 HEAD
+          $date = git show -s --format=%cs HEAD
+          Set-Content "$dist\NIGHTLY.txt" "Nightly build of https://github.com/${{ github.repository }}`r`nCommit $sha from $date.`r`n`r`n'Clonk' is a registered trademark of Matthes Bender."
+          Compress-Archive -Path $dist -DestinationPath OpenClonk-8.2-windows-x64.zip
+          Get-ChildItem $dist | Select-Object Name, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-8.2
+          path: OpenClonk-8.2-windows-x64.zip
+          retention-days: 7
+
+  macos:
+    # Apple Silicon. The app needs at least the macOS version of the runner,
+    # like the Homebrew libraries it bundles.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        # qtbase for the editor
+        run: brew install ninja libpng jpeg-turbo freetype harfbuzz glew openal-soft libogg libvorbis sdl3 qtbase
+      - name: Build
+        # Building the app bundles the Homebrew libraries and packs the game
+        # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target openclonk openclonk-server c4group
+      - name: Package
+        run: |
+          mkdir dist
+          ditto build/openclonk.app dist/OpenClonk.app
+          cp planet/AUTHORS planet/COPYING TRADEMARK Credits.txt licenses/LGPL.txt dist/
+          cp thirdparty/tinyxml2/LICENSE.txt dist/TinyXML2.txt
+          echo "$GITHUB_SHA" >dist/REVISION
+          ditto -c -k --sequesterRsrc dist OpenClonk-8.2-macOS-arm64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-8.2
+          path: OpenClonk-8.2-macOS-arm64.zip
+          retention-days: 7
