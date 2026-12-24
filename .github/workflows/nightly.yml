@@ -73,6 +73,22 @@ jobs:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
     steps:
       - uses: actions/checkout@v7
+        # The 8.1 planet attributes use text=auto. Native Windows line endings
+        # would change the contents of network resources such as Objects.ocd.
+        env:
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: lf
+      - name: Verify game data before packing
+        shell: bash
+        run: |
+          git ls-files --eol -- planet > "$RUNNER_TEMP/planet-eol.txt"
+          if grep -E '^i/lf[[:space:]]+w/(crlf|mixed)' "$RUNNER_TEMP/planet-eol.txt"; then
+            echo 'Checkout changed the line endings of game resources' >&2
+            exit 1
+          fi
       - name: Cache vcpkg packages
         uses: actions/cache@v6
         with:
@@ -115,7 +131,7 @@ jobs:
   macos:
     # Apple Silicon. The app needs at least the macOS version of the runner,
     # like the Homebrew libraries it bundles.
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
