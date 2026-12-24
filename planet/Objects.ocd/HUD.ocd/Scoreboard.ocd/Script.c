@@ -17,12 +17,13 @@ static const Scoreboard_X_title = SBRD_Caption;
 // wrapper for Scoreboard->NewEntry, adds a new entry for a player with the tagged player name as the title
 public func NewPlayerEntry(int plr)
 {
-	return Scoreboard->NewEntry(GetPlayerID(plr), GetTaggedPlayerName(plr));
+	var player = GetPlayer(plr);
+	if (player) return Scoreboard->NewEntry(player.ID, player->GetTaggedName());
 }
 
 public func RemovePlayerEntry(int plr)
 {
-	return Scoreboard->RemoveEntry(GetPlayerID(plr));
+	return Scoreboard->RemoveEntry(plr);
 }
 
 // adds a new entry (row) to the scoreboard, will return the ID of the added entry
@@ -82,7 +83,7 @@ public func SetPlayerData(
 	, int sort_parameter /* parameter used for sorting. if nil, 'to' is used if possible*/
 	)
 {
-	var ID = GetPlayerID(plr);
+	var ID = plr;
 	return Scoreboard->SetData(ID, key, to, sort_parameter);
 }
 

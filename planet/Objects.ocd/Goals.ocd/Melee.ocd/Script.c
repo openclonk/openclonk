@@ -95,9 +95,9 @@ public func Activate(int byplr)
 	
 	// Output
 	if (!hostile_count)
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", GetPlayer(byplr));
 	else
-		MessageWindow(Format("$MsgGoalUnfulfilled$", hostile_count), byplr);
+		MessageWindow(Format("$MsgGoalUnfulfilled$", hostile_count), GetPlayer(byplr));
 	return;
 }
 

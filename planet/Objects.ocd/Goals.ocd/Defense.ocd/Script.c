@@ -69,9 +69,9 @@ public func InitializePlayer(proplist player_ref)
 	if (!player || player.Type == C4PT_Script)
 		return;
 	// Init the normal players
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	// Store active players.
-	PushBack(plrs_active, GetPlayerID(plr));
+	PushBack(plrs_active, plr);
 	// Initialize scoreboard.
 	Scoreboard->NewPlayerEntry(plr);
 	plrs_bonus[plrid] = 0;
@@ -109,7 +109,7 @@ public func RelaunchPlayer(proplist plr_ref)
 		crew->MakeCrewMember(plr);
 		player->SetCursor(crew);
 		crew->Enter(observer_container);
-		RemoveArrayValue(plrs_active, GetPlayerID(plr));
+		RemoveArrayValue(plrs_active, plr);
 		if (GetLength(plrs_active) == 0)
 			return EndRound();
 		// Update the view of the observing players.
@@ -123,7 +123,7 @@ public func RemovePlayer(proplist player_ref)
 	var plr = player_ref.ID;
 	// Check completion if a player is removed, the player could have been the last active one.
 	if (player_ref.Type == C4PT_User)
-		if (RemoveArrayValue(plrs_active, GetPlayerID(plr)))
+		if (RemoveArrayValue(plrs_active, plr))
 			if (GetLength(plrs_active) == 0)
 				return EndRound();
 	return;
@@ -152,7 +152,7 @@ public func UpdateOberserverContainer()
 	var view_cursor;
 	if (GetLength(plrs_active) > 0)
 	{
-		var active_player = GetPlayerByID(plrs_active[0]);
+		var active_player = GetPlayer(plrs_active[0]);
 		view_cursor = active_player && active_player->GetCursor();
 	}
 	if (view_cursor)
@@ -216,7 +216,7 @@ public func SetScore(int value)
 
 private func SetBestScore(int plr, int new_score)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	// Only set if it increases the player's best score.
 	if (new_score > GetBestScore(plr))
 		GetPlayer(plr)->SetExtraData(GetScoreString(), new_score);
@@ -462,12 +462,12 @@ public func OnRocketDeath(object rocket, int killed_by)
 
 public func OnClonkDeath(object clonk, int killed_by)
 {
-	var plrid = GetPlayerID(killed_by);
+	var plrid = killed_by;
 	if (clonk.Bounty)
 	{
 		if (killed_by != NO_OWNER)
 		{
-			DoWealth(killed_by, clonk.Bounty);
+			GetPlayer(killed_by)->DoWealth(clonk.Bounty);
 			plrs_bonus[plrid] += clonk.Bounty;
 			plrs_kills[plrid] += 1;
 			Scoreboard->SetPlayerData(killed_by, "bonus", plrs_bonus[plrid]);
@@ -506,7 +506,7 @@ public func DoSharedWealth(int amount)
 public func DoWealthForAll(int amount)
 {
 	for (var plr in GetPlayerIDs(C4PT_User))
-		DoWealth(plr, amount);
+		GetPlayer(plr)->DoWealth(amount);
 	return;
 }
 

@@ -20,9 +20,14 @@ static const CheckDamage = new Effect
 func InitializePlayer(proplist player, int x, int y, proplist team)
 {
 	if (GetType(player) != C4V_Player || !player.ID) FatalError("Missing player");
-	if (GetPlayerByIndex(0) != player || GetPlayerByID(player.ID) != player) FatalError("Player identity");
+	if (GetPlayer() != player || GetPlayerByIndex(0) != player || GetPlayer(player.ID) != player) FatalError("Player identity");
 	if (!team || team != player->GetTeam() || team != GetTeamByID(team.ID)) FatalError("Team identity");
 	if (GetIndexOf(team->GetPlayers(), player) < 0) FatalError("Team members");
+	if (!player.RequireCrew) FatalError("Crew requirement default");
+	player.RequireCrew = false;
+	if (player.RequireCrew) FatalError("Cannot disable crew requirement");
+	if (!team.Name || !team.ID) FatalError("Missing native team properties");
+	if (!GetPlayerInTeamCount(team)) FatalError("Empty team");
 	team.Data.Marker = 42;
 	participant = player;
 	participant_team = team;
@@ -49,6 +54,9 @@ func InitializePlayer(proplist player, int x, int y, proplist team)
 func VerifyPlayer()
 {
 	if (participant != GetPlayerByIndex(0) || participant->GetWealth() != 15) FatalError("Player state");
+	if (participant.RequireCrew) FatalError("Crew requirement lost");
+	participant.RequireCrew = true;
+	if (!participant.RequireCrew) FatalError("Cannot restore crew requirement");
 	if (participant_team != participant->GetTeam() || participant_team.Data.Marker != 42) FatalError("Team state");
 	Log("PlayerAPI: verified");
 }

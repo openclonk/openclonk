@@ -160,7 +160,7 @@ func OnClonkDeath(clonk, killed_by)
 		// Relaunch count
 		if (!g_relaunchs[plr])
 		{
-			Log("$MsgOutOfRelaunchs$", GetTaggedPlayerName(plr));
+			Log("$MsgOutOfRelaunchs$", GetPlayer(plr)->GetTaggedName());
 			Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
 			GetPlayer(plr)->Eliminate();
 			return false;
@@ -168,7 +168,7 @@ func OnClonkDeath(clonk, killed_by)
 		// Relaunch count
 		--g_relaunchs[plr];
 		Scoreboard->SetPlayerData(plr, "relaunchs", g_relaunchs[plr]);
-		Log("$MsgRelaunch$", GetTaggedPlayerName(plr));
+		Log("$MsgRelaunch$", GetPlayer(plr)->GetTaggedName());
 		JoinPlayer(plr, clonk);
 	}
 	else
@@ -191,7 +191,7 @@ func OnClonkDeath(clonk, killed_by)
 			if (killed_by>=0)
 			{
 				Scoreboard->SetPlayerData(killed_by, "score", ++g_scores[killed_by]);
-				DoWealth(killed_by, clonk.Bounty);
+				GetPlayer(killed_by)->DoWealth(clonk.Bounty);
 			}
 			else
 			{
@@ -266,7 +266,7 @@ public func DoWealthForAll(int amount)
 {
 	// Add wealth to all players
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
-		DoWealth(GetPlayerIDByIndex(iplr, C4PT_User), amount);
+		GetPlayerByIndex(iplr, C4PT_User)->DoWealth(amount);
 	return true;
 }
 

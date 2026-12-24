@@ -154,7 +154,7 @@ public func PlayerReachedFinishCP(int plr, object cp, bool is_first_clear)
 {
 	if (finished)
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	var player = GetPlayer(plr);
 	var team = (player && player->GetTeamID()) ?? 0;
 	plr_list[plrid]++;
@@ -185,7 +185,7 @@ public func AddPlayerClearedCP(int plr, object cp, bool is_first_clear, bool is_
 {
 	if (finished)
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	plr_list[plrid]++;
 	UpdateScoreboard(plr);
 	if (!is_team_auto_clear) // No callback if only auto-cleared for other team members after another player cleared it
@@ -296,7 +296,7 @@ public func Activate(int plr)
 	else
 		msg = Format("$MsgParkour$", cp_count);
 	// Show goal message.
-	MessageWindow(msg, plr);
+	MessageWindow(msg, GetPlayer(plr));
 	return;
 }
 
@@ -322,7 +322,7 @@ public func GetShortDescription(int plr)
 // Returns the length the player has completed.
 private func GetPlayerPosition(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	var cleared = plr_list[plrid];
 	var length = 0;
 	// Add length of cleared checkpoints.
@@ -379,7 +379,7 @@ private func GetParkourLength()
 // Returns the number of checkpoints cleared by the player.
 public func GetPlayerClearedCheckpoints(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	return plr_list[plrid];
 }
 
@@ -424,7 +424,7 @@ protected func InitializePlayer(proplist player_ref, int x, int y, proplist team
 		SetHostility(GetPlayerIDByIndex(i), plr, false, true);
 	}
 	// Init Respawn CP to start CP.
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	respawn_list[plr] = cp_list[0];
 	plr_list[plrid] = 0;
 	if (team)
@@ -554,7 +554,7 @@ private func UpdateScoreboard(int plr)
 {
 	if (finished)
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	Scoreboard->SetPlayerData(plr, "checkpoints", plr_list[plrid]);
 	var bt = GetPlayer(plr)->GetExtraData(time_store);
 	Scoreboard->SetPlayerData(plr, "besttime", TimeToString(bt), bt);
@@ -724,7 +724,7 @@ private func AddEvalData(int plr)
 {
 	if (finished)
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	var cps = plr_list[plrid];
 	var msg;
 	if (cps == cp_count)

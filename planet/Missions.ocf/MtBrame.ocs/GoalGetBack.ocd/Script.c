@@ -45,9 +45,9 @@ public func GetDescription(int plr)
 public func Activate(int byplr)
 {
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", GetPlayer(byplr));
 	else
-		MessageWindow("$MsgGoalUnFulfilled$", byplr);
+		MessageWindow("$MsgGoalUnFulfilled$", GetPlayer(byplr));
 	return;
 }
 

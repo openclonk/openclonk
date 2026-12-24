@@ -126,7 +126,7 @@ public func RedrawFlagRadius()
 					// Do not draw the marker if the construction time is too large or flags are allied.
 					if (other_flag->GetFlagConstructionTime() < GetFlagConstructionTime())
 						draw = false;
-					if (IsAllied(GetOwnerID(), other_flag->GetOwnerID()))
+					if (IsAllied(GetOwner(), other_flag->GetOwner()))
 						draw = false;
 				}
 			}
@@ -278,7 +278,7 @@ public func FindFlagsInRadius(object center_object, int radius, int owner)
 	{
 		for (var flag in LIB_FLAG_FlagList)
 		{
-			if (!IsAllied(flag->GetOwnerID(), owner))
+			if (!IsAllied(flag->GetOwner(), GetPlayer(owner)))
 				continue;
 			if (flag == center_object) 
 				continue;
@@ -324,7 +324,7 @@ public func RefreshLinkedFlags()
 				if (!flag)
 					continue;				
 				// A new connected flag must be allied.
-				if (!IsAllied(flag->GetOwnerID(), owner))
+				if (!IsAllied(flag->GetOwner(), GetPlayer(owner)))
 					continue;
 				// And must not be an already found flag or this flag.
 				if (GetIndexOf(current_linked_flags, flag) != -1 || flag == this) 

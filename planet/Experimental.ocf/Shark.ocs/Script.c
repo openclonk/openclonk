@@ -13,9 +13,8 @@ func Initialize()
 
 private func InitializePlayer(proplist player)
 {
-	var iPlr = player.ID;
 	player->SetFoW(0);
-	SetWealth(10, iPlr);
+	player->SetWealth(10);
 	var crew = player->GetCrew(0);
 	crew->SetPosition(10, 300);
 	crew->CreateContents(Shovel);

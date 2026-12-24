@@ -84,16 +84,18 @@ func UpdateScoreboard()
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var playerid = GetPlayerIDByIndex(i);
-		var pscore = GetWealth(GetPlayerIDByIndex(i));
+		var pscore = GetPlayerByIndex(i)->GetWealth();
 		SetScoreboardData(playerid, COL_Score, Format("%i", pscore), pscore);
 	}	
 }
 
 func OnClonkDeath(object clonk, int killed_by)
 {
-	var w1 = GetWealth(clonk->GetOwnerID()) / 10;
-	DoWealth(clonk->GetOwnerID(), w1 * -1);
-	DoWealth(killed_by, w1);
+	var owner = clonk->GetOwner(), killer = GetPlayer(killed_by);
+	if (!owner) return;
+	var w1 = owner->GetWealth() / 10;
+	owner->DoWealth(-w1);
+	if (killer) killer->DoWealth(w1);
 }
 
 func OnCountdownFinished()

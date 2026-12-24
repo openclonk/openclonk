@@ -16,7 +16,7 @@ public func RejectEntrance(object container)
 	var player = GetPlayer(plr);
 	if (!player || player.Type != C4PT_User) return false;
 
-	DoWealth(plr, value);
+	GetPlayer(plr)->DoWealth(value);
 	Sound("UI::Cash", false, nil, plr);
 	if (g_chest && !g_chest->FindContents(GoldBar))
 		g_chest->SetMeshMaterial("DefaultChest", 0);

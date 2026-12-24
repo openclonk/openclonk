@@ -1,7 +1,7 @@
 """Run with python3 tools/test_player_migration.py."""
 import unittest
 
-from migrate_player_callbacks import migrate
+from migrate_player_callbacks import migrate, finish
 from migrate_scenario_starts import convert
 
 
@@ -16,13 +16,24 @@ class MigrationTests(unittest.TestCase):
     return _inherited(plr, x, y, base, team, ...);
 }'''
         result = migrate(source)
-        self.assertIn('InitializePlayer(proplist plr_ref, int x, int y, object base, proplist team_ref)', result)
+        self.assertIn('InitializePlayer(proplist plr_ref, int x, int y, proplist team_ref)', result)
         self.assertIn('// GetPlayer(plr) and GetOwner()', result)
         self.assertIn('Log("GetPlayerByIndex(0) and }")', result)
         self.assertIn('Crew = plr_ref->GetCrew(0)', result)
         self.assertIn('nested.Crew->GetOwnerID() == plr', result)
-        self.assertIn('_inherited(plr_ref, x, y, base, team_ref, ...)', result)
+        self.assertIn('_inherited(plr_ref, x, y, team_ref, ...)', result)
         self.assertEqual(migrate(result), result)
+
+    def test_used_base_requires_review(self):
+        with self.assertRaises(ValueError):
+            migrate('func InitializePlayer(int p, x, y, object base) { base->RemoveObject(); }')
+
+    def test_global_methods(self):
+        code = 'SetWealth(GetOwnerID(), 1); DoScoreboardShow(1, plr + 1); GetPlayerID(plr);'
+        result = finish(code)
+        self.assertEqual(result, 'GetOwner()->SetWealth(1); DoScoreboardShow(1, GetPlayer(plr)); plr;')
+        self.assertEqual(finish(result), result)
+        self.assertEqual(finish('Log("GetWealth(plr)");'), 'Log("GetWealth(plr)");')
 
     def test_nullable_owners(self):
         result = migrate('func OnOwnerChanged(int owner, int old) { SetOwner(owner); }')

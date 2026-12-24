@@ -258,7 +258,7 @@ func RemovePlayer(proplist player_ref)
 
 protected func Activate(int byplr)
 {
-	MessageWindow(this.Description, byplr);
+	MessageWindow(this.Description, GetPlayer(byplr));
 	return true;
 }
 

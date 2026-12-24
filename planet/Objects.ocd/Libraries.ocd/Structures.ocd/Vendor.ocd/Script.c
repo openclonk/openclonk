@@ -73,14 +73,14 @@ public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool
 	{
 		var price = this->GetBuyValue(item);
 		// Does the player have enough money?
-		if (price > GetWealth(wealth_player))
+		if (price > GetPlayer(wealth_player)->GetWealth())
 		{
 			if (error_sound)
 				Sound("UI::Error", {player = for_player});
 			break;
 		}
 		// Take the cash.
-		DoWealth(wealth_player, -price);
+		GetPlayer(wealth_player)->DoWealth(-price);
 		Sound("UI::UnCash?", {player = for_player});
 		// Decrease the base material, allow runtime overload.
 		this->ChangeBuyableAmount(wealth_player, item, -1);
@@ -110,7 +110,7 @@ public func DoSell(object obj, int wealth_player)
 	}
 
 	// Give the player the cash.
-	DoWealth(wealth_player, this->GetSellValue(obj));
+	GetPlayer(wealth_player)->DoWealth(this->GetSellValue(obj));
 	Sound("UI::Cash", {player = wealth_player});
 	
 	// Add the item to the homebase material.
@@ -214,7 +214,7 @@ public func GetBuyMenuEntries(object clonk)
 	var wealth_player = GetOwnerID();
 	var for_player = GetOwnerID();
 
-	var wealth = GetWealth(wealth_player); 
+	var wealth = GetPlayer(wealth_player)->GetWealth();
 	var menu_entries = [];
 	var index = 0, item, amount;
 	
@@ -299,9 +299,10 @@ private func EjectContents(object contents)
 
 private func FxUpdateWealthDisplayTimer(object target, effect fx, int time)
 {
-	if (!fx.menu_target) return FX_Execute_Kill;
-	if (fx.last_wealth == GetWealth(fx.wealth_player)) return FX_OK;
-	fx.last_wealth = GetWealth(fx.wealth_player);
+	var account = GetPlayer(fx.wealth_player);
+	if (!fx.menu_target || !account) return FX_Execute_Kill;
+	if (fx.last_wealth == account->GetWealth()) return FX_OK;
+	fx.last_wealth = account->GetWealth();
 	// Do we need a full refresh? New objects might have become available.
 	if (fx.lowest_greyed_out_price && fx.lowest_greyed_out_price <= fx.last_wealth)
 	{

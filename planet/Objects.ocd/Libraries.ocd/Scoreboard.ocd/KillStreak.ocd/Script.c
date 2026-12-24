@@ -29,7 +29,7 @@ protected func Initialize()
 protected func InitializePlayer(proplist player_ref)
 {
 	var plr = player_ref.ID;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	// make scoreboard entry for player
 	score_killstreak_list[plrid] = 0;
 	Scoreboard->NewPlayerEntry(plr);
@@ -39,8 +39,8 @@ protected func InitializePlayer(proplist player_ref)
 protected func OnClonkDeath(object clonk, int killer)
 {
 	var plr = clonk->GetOwnerID();
-	var plrid = GetPlayerID(plr);
-	var killerid = GetPlayerID(killer);
+	var plrid = plr;
+	var killerid = killer;
 	// reset scoreboard kill streak count entry for killed player.
 	score_killstreak_list[plrid] = 0;
 	Scoreboard->SetPlayerData(plr, "killstreaks", nil);
@@ -68,7 +68,7 @@ protected func RemovePlayer(proplist player)
 
 public func SetKillStreakCount(int plr, int value)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	score_killstreak_list[plrid] = value;
 	Scoreboard->SetPlayerData(plr, "killstreaks", score_killstreak_list[plrid]);
 	return;
@@ -76,13 +76,13 @@ public func SetKillStreakCount(int plr, int value)
 
 public func GetKillStreakCount(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	return score_killstreak_list[plrid];
 }
 
 public func DoKillStreakCount(int plr, int value)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	score_killstreak_list[plrid] += value;
 	Scoreboard->SetPlayerData(plr, "killstreaks", score_killstreak_list[plrid]);
 	return;

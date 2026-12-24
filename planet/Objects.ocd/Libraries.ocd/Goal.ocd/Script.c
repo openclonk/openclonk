@@ -143,8 +143,8 @@ public func GetDescription(int plr)
 protected func Activate(plr)
 {
 	if (IsFulfilled())
-		return MessageWindow("$MsgGoalFulfilled$", plr);
-	return MessageWindow(this->GetDescription(plr), plr);
+		return MessageWindow("$MsgGoalFulfilled$", GetPlayer(plr));
+	return MessageWindow(this->GetDescription(plr), GetPlayer(plr));
 }
 
 // Scenario saving.

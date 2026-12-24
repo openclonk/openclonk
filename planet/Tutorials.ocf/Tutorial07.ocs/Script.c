@@ -198,7 +198,7 @@ protected func InitializePlayer(proplist player_ref)
 
 global func FxTrackGoalTimer(object target, proplist effect, int time)
 {
-	if (GetWealth(effect.plr) >= 250)
+	if (GetPlayer(effect.plr)->GetWealth() >= 250)
 	{
 		var outro = AddEffect("GoalOutro", target, 100, 5);
 		outro.plr = effect.plr;

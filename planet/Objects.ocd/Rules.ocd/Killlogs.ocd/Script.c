@@ -9,7 +9,7 @@ func Initialize()
 
 public func Activate(int by_plr)
 {
-	MessageWindow(this.Description, by_plr);
+	MessageWindow(this.Description, GetPlayer(by_plr));
 	return true;
 }
 
@@ -28,7 +28,8 @@ global func GetAdditionalPlayerRelaunchString(){return _inherited(...);} // dumm
 
 public func OnClonkDeathEx(object clonk, int plr, int killed_by)
 {
-	if (!(GetPlayer(plr) && GetPlayer(plr)->GetName()))
+	var victim = GetPlayer(plr), killer = GetPlayer(killed_by);
+	if (!victim || !victim->GetName())
 		return;
 	var name = "Clonk";
 	if (clonk)
@@ -36,14 +37,14 @@ public func OnClonkDeathEx(object clonk, int plr, int killed_by)
 	// Assert there are three StringTbl entries for each.
 	var which_one = Random(3) + 1;
 	var log = "";
-	if (!(GetPlayer(killed_by) && GetPlayer(killed_by)->GetName()))
- 		 log = Format(Translate(Format("KilledByGaia%d", which_one)), GetTaggedPlayerName(plr), name);
- 	else if (plr == killed_by)
-		log = Format(Translate(Format("Selfkill%d", which_one)), GetTaggedPlayerName(plr), name);
- 	else if (!Hostile(plr, killed_by))
-  		log = Format(Translate(Format("Teamkill%d", which_one)), GetTaggedPlayerName(plr), name, GetTaggedPlayerName(killed_by));
+	if (!killer || !killer->GetName())
+		log = Format(Translate(Format("KilledByGaia%d", which_one)), victim->GetTaggedName(), name);
+	else if (plr == killed_by)
+		log = Format(Translate(Format("Selfkill%d", which_one)), victim->GetTaggedName(), name);
+	else if (!victim->Hostile(killer))
+		log = Format(Translate(Format("Teamkill%d", which_one)), victim->GetTaggedName(), name, killer->GetTaggedName());
 	else
-		log = Format(Translate(Format("KilledByPlayer%d", which_one)), GetTaggedPlayerName(plr), name, GetTaggedPlayerName(killed_by));
+		log = Format(Translate(Format("KilledByPlayer%d", which_one)), victim->GetTaggedName(), name, killer->GetTaggedName());
 	
 	if (IsActiveRelaunchRule())
 	{
@@ -52,13 +53,13 @@ public func OnClonkDeathEx(object clonk, int plr, int killed_by)
 		{
 			var msg = "";
 			if (relaunches < 0) // Player eliminated.
-				msg = Format("$MsgFail$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgFail$", victim->GetTaggedName());
 			else if (relaunches == 0) // Last relaunch.
-				msg = Format("$MsgRelaunch0$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgRelaunch0$", victim->GetTaggedName());
 			else if (relaunches == 1) // One relaunch remaining.
-				msg = Format("$MsgRelaunch1$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgRelaunch1$", victim->GetTaggedName());
 			else // Multiple relaunches remaining.
-				msg = Format("$MsgRelaunchX$", GetTaggedPlayerName(plr), relaunches);
+				msg = Format("$MsgRelaunchX$", victim->GetTaggedName(), relaunches);
 			log = Format("%s %s", log, msg);
 		}
 	}

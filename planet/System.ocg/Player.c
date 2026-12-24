@@ -28,7 +28,7 @@ static const Player = new PlayerKnowledge
 		return tagged_player_name;
 	},
 
-	SetWealth = func (int value) { return Global->SetWealth(this.ID, value); },
+	SetWealth = func (int value) { return Global->SetPlayerAccount(this, value); },
 	SetPersonalWealth = func (int value)
 	{
 		value = BoundBy(value, 0, 1000000000);
@@ -51,8 +51,8 @@ static const Player = new PlayerKnowledge
 	},
 	GetTeam = func () { return GetTeamByID(this->GetTeamID()); },
 	IsChoosingTeam = func () { return this->GetTeamID() == -1; },
-	SetZoom = func (int zoom, int precision, int flags) { return SetPlayerZoom(this.ID, zoom, precision, flags); },
-	SetZoomByViewRange = func (int width, int height, int flags) { return SetPlayerZoomByViewRange(this.ID, width, height, flags); },
+	SetZoom = func (int zoom, int precision, int flags) { return Global->SetPlayerZoom(this.ID, zoom, precision, flags); },
+	SetZoomByViewRange = func (int width, int height, int flags) { return Global->SetPlayerZoomByViewRange(this.ID, width, height, flags); },
 	SetViewOffset = func (int x, int y) { return Global->SetViewOffset(this.ID, x, y); },
 	SetFilmView = func () { return Global->SetFilmView(this.ID); },
 	PlayRumble = func (int strength, int length) { return Global->PlayRumble(this.ID, strength, length); },
@@ -104,12 +104,6 @@ global func GetTeamByName(string team_name)
 	return nil;
 }
 
-global func GetTaggedPlayerName(int player_id)
-{
-	var player = GetPlayer(player_id);
-	if (player) return player->GetTaggedName();
-}
-
 // Returns the name of a team, including color markup using the team color.
 global func GetTaggedTeamName(int team)
 {
@@ -147,12 +141,12 @@ global func MakeColorReadable(int color)
 }
 
 // Returns the number of players in the specified team.
-global func GetPlayerInTeamCount(int team)
+global func GetPlayerInTeamCount(proplist team)
 {
 	var count = 0;
 	for (var index = 0; index < GetPlayerCount(); index++)
 	{
-		if (GetPlayerByIndex(index)->GetTeamID() == team)
+		if (GetPlayerByIndex(index)->GetTeam() == team)
 		{
 			count++;
 		}
@@ -177,7 +171,7 @@ global func GetPlayerIDs(int player_type, int team)
 }
 
 
-// Team identities and scenario data share the lifetime of the script engine.
+// The team owns its read-only identity. Keep custom data across savegames.
 // Static variables participate in the normal savegame value graph.
 static const TeamPrototype = {
 	GetColor = func () { return GetTeamColor(this.ID); },
@@ -209,44 +203,24 @@ global func GetPlayers(int type, proplist team)
 	return result;
 }
 
-global func GetPlayerByID(int player_id)
+// Account rules may share a transaction across multiple players.
+global func SetPlayerAccount(proplist player, int value)
 {
-	return GetPlayer(player_id);
-}
-
-global func DoWealth(int player_id, int value)
-{
-	var player = GetPlayer(player_id);
-	if (!player) return false;
-	return player->DoWealth(value);
-}
-
-global func GetWealth(int player_id)
-{
-	var player = GetPlayer(player_id);
-	if (!player) return 0;
-	return player->GetWealth();
-}
-
-global func SetWealth(int player_id, int value)
-{
-	var player = GetPlayer(player_id);
-	if (!player) return false;
 	return player->SetPersonalWealth(value);
 }
 
 // checks whether two players are allied - that means they are not hostile and neither of them is NO_OWNER
-global func IsAllied(int player1, int player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
+global func IsAllied(proplist player1, proplist player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
 {
-	if (player1 == NO_OWNER || player2 == NO_OWNER)
+	if (!player1 || !player2)
 	{
 		return false;
 	}
-	return !Hostile(player1, player2, check_one_way_only);
+	return !player1->Hostile(player2, check_one_way_only);
 }
 
 // Shows a message window to player for_player.
-global func MessageWindow(string msg, int for_player, id icon, string caption)
+global func MessageWindow(string msg, proplist for_player, id icon, string caption)
 {
 	// Get icon.
 	icon = icon ?? GetID();
@@ -266,7 +240,7 @@ global func GetDefaultMenuDecoration()
 
 // Find a base of the given player. Use index to search through all bases.
 // documented in /docs/sdk/script/fn
-global func FindBase(int player, int index)
+global func FindBase(proplist player, int index)
 {
-	return FindObjects(Find_Owner(player), Find_Func("IsBase"))[index];
+	return FindObjects(Find_Owner(player.ID), Find_Func("IsBase"))[index];
 }

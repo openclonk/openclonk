@@ -50,7 +50,7 @@ public func GetPumpSpeed() { return pump_speed; }
 
 public func Activate(int by_plr)
 {
-	MessageWindow(this.Description, by_plr);
+	MessageWindow(this.Description, GetPlayer(by_plr));
 	return true;
 }
 

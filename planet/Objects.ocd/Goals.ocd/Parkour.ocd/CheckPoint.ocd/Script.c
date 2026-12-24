@@ -195,7 +195,7 @@ protected func Initialize()
 // Returns whether this checkpoint has been cleared by player.
 public func ClearedByPlayer(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	return cleared_by_plr[plrid];
 }
 
@@ -304,7 +304,7 @@ protected func CheckForClonks()
 		var plr = clonk->GetOwnerID();
 		var player = GetPlayer(plr);
 		var team = (player && player->GetTeamID()) ?? 0;
-		var plrid = GetPlayerID(plr);
+		var plrid = plr;
 		// Check whether this CP is already activated for player or its team.
 		if (!IsActiveForPlayer(plr) && !IsActiveForTeam(team))
 			continue;
@@ -361,7 +361,7 @@ private func ClearCPForPlr(int plr, bool is_first_clear)
 {
 	if (!(cp_mode & PARKOUR_CP_Check))	
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	cleared_by_plr[plrid] = true;
 	Sound("UI::Cleared", false, 100, plr);
 	cp_con->AddPlayerClearedCP(plr, this, is_first_clear); // Notify parkour goal.
@@ -374,7 +374,7 @@ private func ClearCPForPlr(int plr, bool is_first_clear)
 		{
 			if (test_plr != plr && GetPlayer(test_plr)->GetTeamID() == team)
 			{
-				var test_plr_id = GetPlayerID(test_plr);
+				var test_plr_id = test_plr;
 				cleared_by_plr[test_plr_id] = true;
 				Sound("UI::Cleared", false, 100, test_plr);
 				cp_con->AddPlayerClearedCP(test_plr, this, false, true); // Notify parkour goal.

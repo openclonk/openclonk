@@ -121,7 +121,7 @@ public func IsFulfilled()
 	// If only one team is left, the goal is fulfilled.
 	var teamcnt = 0;
 	for (var i = 0; i < GetTeamCount(); i++)
-		if (GetPlayerInTeamCount(GetTeamIDByIndex(i)))
+		if (GetPlayerInTeamCount(GetTeamByIndex(i)))
 			teamcnt++;
 	if (teamcnt < 2)
 		return true;
@@ -155,7 +155,7 @@ public func Activate(int byplr)
 {
 	var flags = GetScoreGoal() - score_list[((GetPlayer(byplr) && GetPlayer(byplr)->GetTeamID()) ?? 0)];
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", GetPlayer(byplr));
 	else
 	{
 		var msg = "$MsgGoalCaptureTheFlag$";
@@ -164,7 +164,7 @@ public func Activate(int byplr)
 		else
 			msg = Format("%s %s", msg, Format("$MsgGoalUnfulfilledX$", flags));
 
-		MessageWindow(msg, byplr);
+		MessageWindow(msg, GetPlayer(byplr));
 	}
 	return;
 }

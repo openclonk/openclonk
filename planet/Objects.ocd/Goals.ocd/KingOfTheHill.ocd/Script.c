@@ -194,7 +194,7 @@ public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_
 	if (location->GetKing()->GetOwnerID() != killed_by) return;
 	var player = GetPlayer(killed_by);
 	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
-	var msg = Format("$IsNowKing$", GetTaggedPlayerName(killed_by));
+	var msg = Format("$IsNowKing$", GetPlayer(killed_by)->GetTaggedName());
 	return msg;
 }
 
@@ -249,7 +249,7 @@ public func Activate(int byplr)
 	var msg = Format("$MsgGoalDesc$", GetPointLimit());
 	for (var i = 0;i<GetLength(lines);++i)
 		msg = Format("%s|%s", msg, lines[i]);
-	return MessageWindow(msg, byplr);
+	return MessageWindow(msg, GetPlayer(byplr));
 }
 
 // returns a list of the teams ingame
@@ -290,7 +290,7 @@ private func GetTeamPoints()
 
 			var comma = ", ";
 			if (GetLength(names) == 0) comma = "";
-			names = Format("%s%s%s", names, comma, GetTaggedPlayerName(p));
+			names = Format("%s%s%s", names, comma, GetPlayer(p)->GetTaggedName());
 		}
 		
 

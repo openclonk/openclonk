@@ -166,7 +166,7 @@ public func Activate(int plr)
 {
 	// Only restart player if enabled unless this is a definition call.
 	if (this != Rule_Relaunch && !allow_restart_player)
-		return MessageWindow(this.Description, plr);
+		return MessageWindow(this.Description, GetPlayer(plr));
 	// Notify scenario and stop execution if handled by scenario.
 	if (GameCall("OnPlayerActivatedRestart", plr))
 		return;

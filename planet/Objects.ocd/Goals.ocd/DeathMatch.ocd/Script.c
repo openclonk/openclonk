@@ -86,17 +86,17 @@ public func Activate(int byplr)
 {
 	if (IsFulfilled()) 
 	{
-		if (GetKillCount(byplr) >= maxkills) MessageWindow("$MsgVictory$", byplr);
+		if (GetKillCount(byplr) >= maxkills) MessageWindow("$MsgVictory$", GetPlayer(byplr));
 	} 
 	else 
 	{
 		var score = GetRelativeScore(byplr);
 		var best = GetPlayer(score.best);
 		var best_name = best && best->GetName();
-		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  best_name), byplr);
-		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, best_name), byplr);
-		else if (score.best == byplr) MessageWindow(Format("$MsgYouAreBest$", score.kills), byplr);
-		else MessageWindow(Format("$MsgEqual$", best_name), byplr);
+		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  best_name), GetPlayer(byplr));
+		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, best_name), GetPlayer(byplr));
+		else if (score.best == byplr) MessageWindow(Format("$MsgYouAreBest$", score.kills), GetPlayer(byplr));
+		else MessageWindow(Format("$MsgEqual$", best_name), GetPlayer(byplr));
 	}
 }
 

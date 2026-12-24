@@ -43,7 +43,7 @@ public func GetDescription(int plr)
 
 public func Activate(int byplr)
 {
-	MessageWindow(GetDescription(byplr), byplr);
+	MessageWindow(GetDescription(byplr), GetPlayer(byplr));
 }
 
 public func GetShortDescription(int plr)

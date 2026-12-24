@@ -36,7 +36,7 @@ global func IntroAddPlayer(int plr)
 
 		GetPlayer(plr)->SetViewTarget(crew);
 		GetPlayer(plr)->SetViewLocked(true);
-		SetPlayerZoomByViewRange(plr, 320, 240);
+		GetPlayer(plr)->SetZoomByViewRange(320, 240);
 
 		container->SetCommand("None", container);
 		crew->SetCommand("None", crew);

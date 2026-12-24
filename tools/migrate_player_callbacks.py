@@ -51,6 +51,18 @@ def migrate(source):
         if depth:
             raise ValueError(f"Unclosed {name}")
         body = code[func.end():end]
+        # Old InitializePlayer had a base between y and team. Remove matching
+        # forwarding arguments, but never guess how to replace a used base.
+        if name == 'InitializePlayer' and len(args) >= 4:
+            base = re.fullmatch(r'\s*(?:object\s+)?(\w+)\s*', args[3])
+            if base and ('object' in args[3] or base[1].lower() in ('base', 'pbase')):
+                start = func.start(3) + len(','.join(args[:3]))
+                changes.append((start, start + len(args[3]) + 1, ''))
+                for call in re.finditer(r'\b_?inherited\((?:[^,()]*,){2}[^,()]*(,\s*' + base[1] + r'\s*)(?=[,)])', body):
+                    changes.append((func.end()+call.start(1), func.end()+call.end(1), ''))
+                for use in re.finditer(r'\b' + base[1] + r'\b', body):
+                    if not any(a <= func.end()+use.start() < b for a, b, _ in changes):
+                        raise ValueError("InitializePlayer uses the removed base argument. Select the building explicitly.")
         aliases = {}
         params = {}
         offset = func.start(3)
@@ -94,14 +106,61 @@ def migrate(source):
     return source
 
 
+def player_expression(expr):
+    if expr.startswith('GetPlayerIDByIndex('):
+        return expr.replace('GetPlayerIDByIndex(', 'GetPlayerByIndex(', 1)
+    if re.fullmatch(r'(?:\w+->)?Get(?:Owner|Controller|Killer)ID\(\)', expr):
+        return expr[:-4] + '()'
+    return 'GetPlayer(' + expr + ')'
+
+
+def finish(source):
+    """Convert the remaining global calls in scripts already using round IDs."""
+    code = MASK.sub(lambda m: ' ' * len(m[0]), source)
+    changes = []
+    expr = r'(?:\w+(?:\.\w+)*|(?:\w+->)?GetOwnerID\(\)|GetPlayerIDByIndex\(\w+(?:,\s*\w+)?\)|EvaluatePlayer\([\w., ]+\))'
+    methods = {'GetWealth': 'GetWealth', 'GetTaggedPlayerName': 'GetTaggedName',
+               'DoWealth': 'DoWealth', 'SetWealth': 'SetWealth',
+               'SetPlayerZoomByViewRange': 'SetZoomByViewRange', 'SetPlayerZoom': 'SetZoom'}
+    pattern = r'(?<!->)\b(' + '|'.join(methods) + r')\((' + expr + r')(\)|,\s*)'
+    for match in re.finditer(pattern, code):
+        name, arg, sep = match.groups()
+        if arg in ('NO_OWNER', 'this.ID') or code[:match.start()].rstrip().endswith('func'):
+            continue
+        ref = player_expression(arg)
+        replacement = ref + '->' + methods[name] + '('
+        if sep == ')':
+            replacement += ')'
+        changes.append((*match.span(), replacement))
+    for match in re.finditer(r'\bGetPlayerID\((\w+)\)', code):
+        changes.append((*match.span(), match[1]))
+    for match in re.finditer(r'\bGetPlayerByID(?=\()', code):
+        changes.append((*match.span(), 'GetPlayer'))
+    for match in re.finditer(r'\bMessageWindow\([^;\n]*?,\s*(byplr|by_plr|plr)\s*\)', code):
+        changes.append((*match.span(1), player_expression(match[1])))
+    for match in re.finditer(r'\bIsAllied\(([^,]+),\s*((?:\w+->)?GetOwnerID\(\)|owner)\)', code):
+        if 'proplist' not in match[1]:
+            changes.extend((*match.span(i), player_expression(match[i])) for i in (1, 2))
+    for match in re.finditer(r'\bFindBase\(GetOwnerID\(\),', code):
+        changes.append((*match.span(), 'FindBase(GetOwner(),'))
+    for match in re.finditer(r'\bGetPlayerInTeamCount\(GetTeamIDByIndex\(', code):
+        changes.append((*match.span(), 'GetPlayerInTeamCount(GetTeamByIndex('))
+    for match in re.finditer(r'\bDoScoreboardShow\([^,()]+,\s*(\w+\s*\+\s*1)\s*\)', code):
+        changes.append((*match.span(1), player_expression(match[1].split('+')[0].strip())))
+    for start, stop, replacement in sorted(changes, reverse=True):
+        source = source[:start] + replacement + source[stop:]
+    return source
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--write', action='store_true', help='apply changes (default lists affected files)')
+    parser.add_argument('--finish', action='store_true', help='only convert remaining ID-based global calls')
     args = parser.parse_args()
     for path in sorted(args.path.rglob('*.c')) if args.path.is_dir() else [args.path]:
         source = path.read_bytes().decode('utf-8', 'surrogateescape')
-        result = migrate(source)
+        result = finish(source if args.finish else migrate(source))
         if result != source:
             print(path)
             if args.write:

@@ -14,43 +14,23 @@ protected func Initialize()
 	return;
 }
 
-// Only SetWealth needs to be overloaded, DoWealth just uses that.
-global func SetWealth(int plr, int wealth)
+global func SetPlayerAccount(proplist player, int wealth)
 {
-	// Only if team account rule is activated.
-	if (!FindObject(Find_ID(Rule_TeamAccount)))
-		return _inherited(plr, wealth, ...);
-		
-	// Only for valid players.
-	var player = GetPlayer(plr);
-	if (!player || !player->GetName())
-		return _inherited(plr, wealth, ...);
-		
-	// Also set wealth of all allies.
-	for (var i = 0; i < GetPlayerCount(); i++)
-	{
-		var to_plr = GetPlayerIDByIndex(i);
-		if (to_plr != plr && !Hostile(to_plr, plr))
-			_inherited(to_plr, wealth, ...);
-	}
-
-	return _inherited(plr, wealth, ...);
+	if (FindObject(Find_ID(Rule_TeamAccount)))
+		for (var ally in GetPlayers())
+			if (ally != player && !ally->Hostile(player))
+				_inherited(ally, wealth, ...);
+	return _inherited(player, wealth, ...);
 }
 
 protected func InitializePlayer(proplist player)
 {
-	var plr = player.ID;
-	// Find an ally and add this wealth.
-	for (var i = 0; i < GetPlayerCount(); i++)
-	{
-		var to_plr = GetPlayerIDByIndex(i);
-		if (to_plr != plr && !Hostile(to_plr, plr))
+	for (var ally in GetPlayers())
+		if (ally != player && !ally->Hostile(player))
 		{
-			DoWealth(to_plr, player->GetWealth());
+			ally->DoWealth(player->GetWealth());
 			break;
 		}
-	}	
-	return;
 }
 
 protected func RemovePlayer(proplist player)
@@ -84,7 +64,7 @@ protected func OnHostilityChange(proplist plr, proplist plr2, bool hostility, bo
 
 public func Activate(int by_plr)
 {
-	MessageWindow(this.Description, by_plr);
+	MessageWindow(this.Description, GetPlayer(by_plr));
 	return true;
 }
 

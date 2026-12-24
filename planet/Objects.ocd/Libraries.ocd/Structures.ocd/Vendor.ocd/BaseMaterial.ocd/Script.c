@@ -341,14 +341,14 @@ public func DoBaseProd(id material, int change)
 protected func BroadcastBaseProductionChange(id material, int change)
 {
 	var i = 0, base;
-	while (base = FindBase(GetOwnerID(), i++))
+	while (base = FindBase(GetOwner(), i++))
 		base->~OnBaseProductionChange(material, change);
 }
 
 protected func BroadcastBaseMaterialChange(id material, int change)
 {
 	var i = 0, base;
-	while (base = FindBase(GetOwnerID(), i++))
+	while (base = FindBase(GetOwner(), i++))
 		base->~OnBaseMaterialChange(material, change);
 }
 

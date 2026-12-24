@@ -66,7 +66,7 @@ public func IsFulfilled()
 		var plr = GetPlayerIDByIndex(iplr);
 		// Free view when game is over
 		for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-			SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeWidth(),flag);
+			GetPlayer(plr)->SetZoomByViewRange(LandscapeWidth(),LandscapeWidth(),flag);
 		GetPlayer(plr)->SetViewLocked(false);
 		GetPlayer(plr)->SetFoW(false);
 		// Eliminate non-winning players

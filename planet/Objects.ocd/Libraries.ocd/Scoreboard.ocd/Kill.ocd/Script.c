@@ -29,7 +29,7 @@ protected func Initialize()
 protected func InitializePlayer(proplist player_ref)
 {
 	var plr = player_ref.ID;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	// init scoreboard for player
 	score_kill_list[plrid] = 0;
 	Scoreboard->NewPlayerEntry(plr);
@@ -39,7 +39,7 @@ protected func InitializePlayer(proplist player_ref)
 protected func OnClonkDeath(object clonk, int killer)
 {
 	var plr = clonk->GetOwnerID();
-	var plrid = GetPlayerID(killer);
+	var plrid = killer;
 	// Only if killer exists and has not committed suicide.
 	if (killer == plr || killer == NO_OWNER)
 		return _inherited(clonk, killer, ...);
@@ -64,7 +64,7 @@ protected func RemovePlayer(proplist player)
 
 public func SetKillCount(int plr, int value)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	score_kill_list[plrid] = value;
 	Scoreboard->SetPlayerData(plr, "kills", score_kill_list[plrid]);
 	return;
@@ -72,13 +72,13 @@ public func SetKillCount(int plr, int value)
 
 public func GetKillCount(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	return score_kill_list[plrid];
 }
 
 public func DoKillCount(int plr, int value)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	score_kill_list[plrid] += value;
 	Scoreboard->SetPlayerData(plr, "kills", score_kill_list[plrid]);
 	return;

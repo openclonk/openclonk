@@ -616,7 +616,7 @@ public func EvaluateAction(proplist props, object action_object, object triggeri
 	else if (progress_mode == "player")
 	{
 		if (!props._contexts) props._contexts = [];
-		var plr_id = GetPlayerID(triggering_player);
+		var plr_id = triggering_player;
 		if (!(context = props._contexts[plr_id]))
 			props._contexts[plr_id] = context = CreateObject(UserAction);
 	}
@@ -1185,7 +1185,7 @@ private func EvalAct_DoWealth(proplist props, proplist context)
 	var change = EvaluateValue("Integer", props.Change, context);
 	if (player != NO_OWNER && change)
 	{
-		SetWealth(player, GetWealth(player) + change);
+		GetPlayer(player)->DoWealth(change);
 		var do_sound = EvaluateValue("Boolean", props.DoSound, context);
 		if (do_sound)
 		{
@@ -1503,7 +1503,12 @@ private func EvalInt_Distance(proplist props, proplist context)
 	return WorldDistance(pA[0], pA[1], pB[0], pB[1]);
 }
 
-private func EvalInt_Wealth(proplist props, proplist context) { return GetWealth(EvaluatePlayer(props.Player, context)); }
+private func EvalInt_Wealth(proplist props, proplist context)
+{
+	var player = GetPlayer(EvaluatePlayer(props.Player, context));
+	if (!player) return 0;
+	return player->GetWealth();
+}
 
 private func EvalInt_PosCoord(proplist props, proplist context, int idx) { return EvaluatePosition(props.Position, context)[idx]; }
 
