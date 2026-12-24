@@ -770,7 +770,7 @@ void C4Playback::Strip()
 				case CID_SyncCheck:
 					if (fStripSyncChecks)
 					{
-						i->pCtrl->Remove(pPkt);
+						i->pCtrl->Delete(pPkt);
 					}
 					break;
 				default:

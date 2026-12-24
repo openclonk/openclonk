@@ -25,6 +25,10 @@
 #include "platform/C4MusicSystem.h"
 #include "platform/C4SoundSystem.h"
 
+#include <atomic>
+#include <chrono>
+#include <mutex>
+
 class C4ApplicationGameTimer;
 
 /* Main class to initialize configuration and execute the game */
@@ -49,7 +53,7 @@ public:
 	void Clear() override;
 	void ClearCommandLine();
 	// Tick timing
-	void GameTick();
+	bool GameTick();
 	void Draw();
 	// System.ocg helper funcs
 	bool OpenSystemGroup() { return SystemGroup.IsOpen() || SystemGroup.Open(C4CFN_System); }
@@ -68,6 +72,8 @@ public:
 	void OnCommand(const char *szCmd) override;
 
 	bool IsQuittingGame() const { return AppState >= C4AS_AfterGame; }
+	bool IsInGameState() const { return AppState == C4AS_Game; }
+	bool IsInImmediateState() const { return AppState == C4AS_PreInit || AppState == C4AS_StartGame || AppState == C4AS_AfterGame; }
 
 	const char *GetRevision() const { return Revision.c_str(); }
 
@@ -106,6 +112,7 @@ private:
 
 extern C4Application  Application;
 
+#ifdef USE_CONSOLE
 class C4ApplicationGameTimer : public CStdMultimediaTimerProc
 {
 public:
@@ -121,4 +128,46 @@ public:
 	bool IsLowPriority() override;
 };
 
+#else
+class C4ApplicationGameTimer : public CStdNotifyProc
+{
+public:
+	C4ApplicationGameTimer();
+	~C4ApplicationGameTimer() override;
+private:
+	using Clock = std::chrono::steady_clock;
+	using TimePoint = Clock::time_point;
+	using Duration = std::chrono::microseconds;
+
+	uint32_t iGameTickDelay{26};
+	bool initialized{false};
+	bool lastSimAdvanced{false};
+	bool vsyncFallbackActive{false};
+	int fastSwapCount{0};
+	TimePoint lastTime{};
+	Duration simAccumulator{0};
+	TimePoint nextRenderTime{};
+	std::atomic<bool> bForceNextTick{false};
+#ifdef _WIN32
+	UINT winTimerResolution{0};
+	HANDLE hWaitableTimer{nullptr};
+	std::mutex timerMutex;
+	void ArmWaitableTimer(Duration waitUs);
+#endif
+
+	Duration ComputeWaitDuration() const;
+	Duration GetTargetRenderInterval() const;
+public:
+	void SetGameTickDelay(uint32_t iDelay);
+	void Set();
+
+#ifdef _WIN32
+	HANDLE GetEvent() override { return hWaitableTimer ? hWaitableTimer : CStdNotifyProc::GetEvent(); }
+#endif
+	bool Execute(int iTimeout, pollfd *) override;
+	C4TimeMilliseconds GetNextTick(C4TimeMilliseconds tNow) override;
+	bool IsLowPriority() override;
+};
+
+#endif
 #endif

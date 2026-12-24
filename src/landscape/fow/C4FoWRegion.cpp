@@ -22,7 +22,7 @@ C4FoWRegion::C4FoWRegion(C4FoW *pFoW, C4Player *pPlayer)
 	: pFoW(pFoW)
 	, pPlayer(pPlayer)
 #ifndef USE_CONSOLE
-	, hFrameBufDraw(0), hFrameBufRead(0), hVBO(0), vaoid(0)
+	, hVBO(0), vaoid(0)
 #endif
 	, Region(0,0,0,0), OldRegion(0,0,0,0)
 	, pSurface(new C4Surface), pBackSurface(new C4Surface)
@@ -33,11 +33,6 @@ C4FoWRegion::C4FoWRegion(C4FoW *pFoW, C4Player *pPlayer)
 C4FoWRegion::~C4FoWRegion()
 {
 #ifndef USE_CONSOLE
-	if (hFrameBufDraw) {
-		glDeleteFramebuffers(1, &hFrameBufDraw);
-		glDeleteFramebuffers(1, &hFrameBufRead);
-	}
-
 	if (hVBO) {
 		glDeleteBuffers(1, &hVBO);
 	}
@@ -49,6 +44,13 @@ C4FoWRegion::~C4FoWRegion()
 }
 
 #ifndef USE_CONSOLE
+static void RestoreFramebuffer(GLuint previous)
+{
+	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, previous);
+}
+
 bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 {
 	// Flip texture
@@ -126,16 +128,10 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 	// Cannot bind empty surface
 	if (!pSurface->iTexSize) return false;
 
-	// Generate frame buffer object
-	if (!hFrameBufDraw)
-	{
-		glGenFramebuffers(1, &hFrameBufDraw);
-		glGenFramebuffers(1, &hFrameBufRead);
-	}
-
-	// Bind current texture to frame buffer
-	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, hFrameBufDraw);
-	glBindFramebuffer(GL_READ_FRAMEBUFFER, hFrameBufRead);
+	// FBO names are local to the selected context, even with shared textures.
+	const auto *buffers = pGL->GetFogFramebuffers();
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, buffers[0]);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, buffers[1]);
 	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,
 		GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
 		pSurface->texture->texName, 0);
@@ -150,7 +146,7 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 	if (status1 != GL_FRAMEBUFFER_COMPLETE ||
 	   (pBackSurface && status2 != GL_FRAMEBUFFER_COMPLETE))
 	{
-		glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
+		RestoreFramebuffer(prev_fb);
 		return false;
 	}
 	// Worked!
@@ -213,9 +209,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 		pDraw->RestorePrimaryClipper();
 		return false;
 	}
-	assert(pSurface && hFrameBufDraw);
-	if (!pSurface || !hFrameBufDraw)
-		return false;
+	assert(pSurface);
 
 	// Set up a clean context
 	glViewport(0, 0, pSurface->Wdt, pSurface->Hgt);
@@ -331,7 +325,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 	}
 
 	// Done!
-	glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
+	RestoreFramebuffer(prev_fb);
 	pDraw->RestorePrimaryClipper();
 
 	OldRegion = Region;

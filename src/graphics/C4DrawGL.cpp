@@ -156,11 +156,13 @@ bool CStdGL::UpdateClipper()
 	C4Rect clipRect = GetClipRect();
 	if (clipRect.Wdt<=0 || clipRect.Hgt<=0)
 	{
+		ClipperTargetWdt = RenderTarget->Wdt; ClipperTargetHgt = RenderTarget->Hgt;
 		ClipAll=true;
 		return true;
 	}
 	ClipAll=false;
 	// set it
+	ClipperTargetWdt = RenderTarget->Wdt; ClipperTargetHgt = RenderTarget->Hgt;
 	glViewport(clipRect.x, RenderTarget->Hgt-clipRect.y-clipRect.Hgt, clipRect.Wdt, clipRect.Hgt);
 	ProjectionMatrix = StdProjectionMatrix::Orthographic(clipRect.x, clipRect.x + clipRect.Wdt, clipRect.y + clipRect.Hgt, clipRect.y);
 	return true;
@@ -188,6 +190,12 @@ bool CStdGL::PrepareRendering(C4Surface * sfcToSurface)
 		// set target
 		RenderTarget=sfcToSurface;
 		// new target has different size; needs other clipping rect
+		UpdateClipper();
+	}
+	else if (RenderTarget->Wdt != ClipperTargetWdt || RenderTarget->Hgt != ClipperTargetHgt)
+	{
+		// current target was resized in place (window/viewport resize): viewport and
+		// projection were derived from the old size
 		UpdateClipper();
 	}
 	// done
@@ -722,6 +730,8 @@ C4Shader* CStdGL::GetSpriteShader(int ssc)
 
 bool CStdGL::InitShaders(C4GroupSet* pGroups)
 {
+	if (!pCurrCtx && !EnsureMainContextSelected()) return false;
+
 	// Create sprite blitting shaders
 	if(!PrepareSpriteShader(SpriteShader, "sprite", 0, pGroups, nullptr, nullptr))
 		return false;
@@ -760,9 +770,27 @@ bool CStdGL::InitShaders(C4GroupSet* pGroups)
 	return true;
 }
 
+void CStdGL::UseProgram(GLuint program)
+{
+	assert(pCurrCtx);
+	if (pCurrCtx->activeProgram != program)
+	{
+		glUseProgram(program);
+		pCurrCtx->activeProgram = program;
+	}
+}
+
+const GLuint *CStdGL::GetFogFramebuffers()
+{
+	assert(pCurrCtx);
+	auto *buffers = pCurrCtx->fogFramebuffers;
+	if (!buffers[0]) glGenFramebuffers(2, buffers);
+	return buffers;
+}
+
 bool CStdGL::EnsureMainContextSelected()
 {
-	return pMainCtx->Select();
+	return pMainCtx && pMainCtx->Select();
 }
 
 bool CStdGL::RestoreDeviceObjects()
@@ -914,9 +942,11 @@ CStdGL *pGL=nullptr;
 
 bool CStdGL::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 {
+	// Restore device objects first: it (re)activates the main context and render target, which
+	// UpdateClipper needs. Otherwise the new clipper would not reach the GL viewport.
+	RestoreDeviceObjects();
 	// Re-create primary clipper to adapt to new size.
 	CreatePrimaryClipper(iXRes, iYRes);
-	RestoreDeviceObjects();
 	return true;
 }
 

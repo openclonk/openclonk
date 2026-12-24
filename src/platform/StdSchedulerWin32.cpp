@@ -68,6 +68,7 @@ bool StdScheduler::DoScheduleProcs(int iTimeout)
 	bool fSuccess = true;
 
 	// Event?
+	std::vector<StdSchedulerProc *> executedEventProcs;
 	if (ret != WAIT_TIMEOUT)
 	{
 		// Which event?
@@ -75,6 +76,7 @@ bool StdScheduler::DoScheduleProcs(int iTimeout)
 
 		// Execute the signaled process
 		StdSchedulerProc *pProc = iEventNr < iEventCnt ? eventProcs[iEventNr] : pMessageProc;
+		executedEventProcs.push_back(pProc);
 		if (!pProc->Execute(0))
 		{
 			OnError(pProc);
@@ -90,6 +92,8 @@ bool StdScheduler::DoScheduleProcs(int iTimeout)
 	for (size_t i_proc = 0u; i_proc < procs.size(); ++i_proc)
 	{
 		StdSchedulerProc *proc = procs[i_proc];
+		if (std::find(executedEventProcs.begin(), executedEventProcs.end(), proc) != executedEventProcs.end())
+			continue;
 		auto tProcTick = proc->GetNextTick(tNow);
 		if (tProcTick <= tNow)
 			if (!proc->Execute(0))
@@ -108,7 +112,7 @@ int CStdMultimediaTimerProc::iTimePeriod = 0;
 CStdMultimediaTimerProc::CStdMultimediaTimerProc(uint32_t iDelay) :
 		uCriticalTimerDelay(28),
 		idCriticalTimer(0),
-		uCriticalTimerResolution(5),
+		uCriticalTimerResolution(1),
 		Event(true)
 {
 

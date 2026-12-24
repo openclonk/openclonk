@@ -21,6 +21,7 @@
 #include "landscape/C4Sky.h"
 
 #include "c4group/C4Components.h"
+#include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 #include "landscape/C4Weather.h"
@@ -45,6 +46,7 @@ void C4Sky::SetFadePalette(int32_t *ipColors)
 
 bool C4Sky::Init(bool fSavegame, std::string names)
 {
+	interp_valid = false;
 	// reset scrolling pos+speed
 	// not in savegame, because it will have been loaded from game data there
 	if (!fSavegame)
@@ -141,6 +143,8 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 
 void C4Sky::Default()
 {
+	prev_x=prev_y=0.0f;
+	interp_valid=false;
 	Width=Height=0;
 	Surface=nullptr;
 	x=y=xdir=ydir=0;
@@ -168,6 +172,10 @@ void C4Sky::Execute()
 {
 	// surface exists?
 	if (!Surface) return;
+	// snapshot previous tick position for sub-tick render interpolation
+	prev_x = fixtof(x);
+	prev_y = fixtof(y);
+	interp_valid = true;
 	// advance pos
 	x+=xdir; y+=ydir;
 	// clip by bounds
@@ -196,8 +204,29 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 		// Step 1: project to landscape coordinates
 		float resultzoom = 1.0 / (1.0 - (par - par/zoom));
 
-		float rx = ((1 - parx) * targetx) * resultzoom + fixtof(x) / (parx + zoom - parx * zoom);
-		float ry = ((1 - pary) * targety) * resultzoom + fixtof(y) / (pary + zoom - pary * zoom);
+		float sky_x = fixtof(x);
+		float sky_y = fixtof(y);
+		const float alpha = ::GraphicsSystem.GetRenderAlpha();
+		if (interp_valid && alpha < 1.0f)
+		{
+			float dx = sky_x - prev_x;
+			if (Width > 0)
+			{
+				if (dx < -Width * 0.5f) dx += Width;
+				else if (dx > Width * 0.5f) dx -= Width;
+			}
+			float dy = sky_y - prev_y;
+			if (Height > 0)
+			{
+				if (dy < -Height * 0.5f) dy += Height;
+				else if (dy > Height * 0.5f) dy -= Height;
+			}
+			sky_x = prev_x + dx * alpha;
+			sky_y = prev_y + dy * alpha;
+		}
+
+		float rx = ((1 - parx) * targetx) * resultzoom + sky_x / (parx + zoom - parx * zoom);
+		float ry = ((1 - pary) * targety) * resultzoom + sky_y / (pary + zoom - pary * zoom);
 
 		// Step 2: convert to screen coordinates
 		float resultx = (rx - targetx) * zoom / resultzoom;
@@ -246,4 +275,10 @@ void C4Sky::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(ParallaxMode,    "ParMode",               C4SkyPM_Fixed));
 	pComp->Value(mkNamingAdapt(BackClr,         "BackClr",               0));
 	pComp->Value(mkNamingAdapt(BackClrEnabled,  "BackClrEnabled",        false));
+	if (pComp->isDeserializer())
+	{
+		prev_x = fixtof(x);
+		prev_y = fixtof(y);
+		interp_valid = false;
+	}
 }

@@ -320,6 +320,9 @@ public:
 	virtual bool Execute() = 0;
 
 	C4Real Value; // Current provider value
+	// Render-only previous tick value for sub-tick animation interpolation (NoSave)
+	float PrevValue{0.0f};
+	bool HasPrevValue{false};
 };
 
 // A node in the animation tree
@@ -340,7 +343,7 @@ public:
 	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, ValueProvider* weight);
 	~StdMeshInstanceAnimationNode();
 
-	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation);
+	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation, float alpha = 1.0f);
 
 	int GetSlot() const { return Slot; }
 	unsigned int GetNumber() const { return Number; }
@@ -600,7 +603,7 @@ public:
 	// This is called recursively for attached children, so there is no need to call it on attached children only
 	// which would also not update its attach transformation. Call this once before rendering. Returns true if the
 	// mesh was deformed since the last execution, or false otherwise.
-	bool UpdateBoneTransforms();
+	bool UpdateBoneTransforms(float alpha = 1.0f);
 
 	// Orders faces according to current face ordering. Clal this once before rendering if one of the following is true:
 	//
@@ -661,6 +664,7 @@ protected:
 	AttachedMesh* AttachParent;
 
 	bool BoneTransformsDirty;
+	float BoneTransformsAlpha{1.0f}; // NoSave: alpha used for cached BoneTransforms
 
 #ifndef USE_CONSOLE
 	// private instance index buffer, and a VAO that is bound to it

@@ -46,6 +46,12 @@ public:
 	void Clear();
 	bool StartDrawing();
 	void FinishDrawing();
+	void Tick();
+	float GetRenderAlpha() const { return RenderAlpha; }
+	void SetRenderAlpha(float alpha) { RenderAlpha = alpha; }
+	int32_t GetRenderFPS() const { return RenderFPS; }
+	void OnSec1Timer();
+	bool DidDrawLastFrame() const { return bDidDrawLastFrame; }
 	void Execute();
 	void FlashMessage(const char *szMessage);
 	void FlashMessageOnOff(const char *strWhat, bool fOn);
@@ -68,6 +74,10 @@ private:
 	void ClearFullscreenBackground();
 
 	C4TimeMilliseconds lastFrame;
+	float RenderAlpha{1.0f};
+	int32_t RenderFPS{0};
+	int32_t cRenderFPS{0};
+	bool bDidDrawLastFrame{false};
 
 public:
 	bool ToggleShow8BitSurface();

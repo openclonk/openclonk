@@ -49,6 +49,7 @@ private:
 	C4LogBuffer LogBuffer; // backbuffer for log
 public:
 	void Init(C4Facet &cgo, bool fStartup);
+	void Tick();
 	void Execute();
 	void Draw(C4Facet &cgo);
 	void AddLog(const char *szMessage);

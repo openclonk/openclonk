@@ -434,7 +434,7 @@ int C4UpdatePackage::Check(C4Group *pGroup)
 	if (RequireVersion[0])
 	{
 		// Engine and game version must match (rest ignored)
-		if ((C4XVER1 != RequireVersion[0]) || (C4XVER2 != RequireVersion[1]))
+		if ((C4RELEASE1 != RequireVersion[0]) || (C4RELEASE2 != RequireVersion[1]))
 			return C4UPD_CHK_BAD_VERSION;
 	}
 

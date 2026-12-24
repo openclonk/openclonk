@@ -31,6 +31,7 @@ public:
 public:
 	C4FullScreen();
 	~C4FullScreen() override;
+	void Tick();
 	void Execute();
 	bool ViewportCheck();
 	bool ShowAbortDlg(); // show game abort dialog (Escape pressed)

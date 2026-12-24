@@ -20,6 +20,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4DrawGL.h"
 
+#include "game/C4Application.h"
 #include "platform/C4App.h"
 #include "platform/C4Window.h"
 
@@ -33,6 +34,8 @@ std::list<CStdGLCtx*> CStdGLCtx::contexts;
 void CStdGLCtx::SelectCommon()
 {
 	pGL->pCurrCtx = this;
+	// A toolkit may have used this context since the last selection.
+	activeProgram = 0;
 	// set some default states
 	glDisable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
@@ -51,7 +54,7 @@ void CStdGLCtx::SelectCommon()
 			}
 		}
 
-		glDeleteVertexArrays(toBeDeleted.size(), &toBeDeleted[0]);
+		glDeleteVertexArrays(toBeDeleted.size(), toBeDeleted.data());
 		VAOsToBeDeleted.clear();
 	}
 }
@@ -231,6 +234,10 @@ CStdGLCtx::CStdGLCtx(): this_context(contexts.end()) { }
 
 void CStdGLCtx::Clear(bool multisample_change)
 {
+	// WGL reuses a single rendering context across windows.
+	if (fogFramebuffers[0] && hrc && wglGetCurrentContext() == hrc)
+		glDeleteFramebuffers(2, fogFramebuffers);
+	fogFramebuffers[0] = fogFramebuffers[1] = 0;
 	Deselect();
 	if (hDC && pWindow)
 		ReleaseDC(pWindow->renderwnd, hDC);
@@ -378,6 +385,8 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *pApp)
 			return false;
 		}
 
+		if (WGLEW_EXT_swap_control)
+			pGL->VSyncActive = wglSwapIntervalEXT(Config.Graphics.VSync ? 1 : 0) && Config.Graphics.VSync;
 		this_context = contexts.insert(contexts.end(), this);
 		return true;
 	}
@@ -446,7 +455,9 @@ CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr
 void CStdGLCtx::Clear(bool multisample_change)
 {
 	Deselect();
-	if (ctx) SDL_GL_DeleteContext(ctx);
+	if (ctx) SDL_GL_DestroyContext(ctx);
+	// Destroying the context also releases its local framebuffer names.
+	fogFramebuffers[0] = fogFramebuffers[1] = 0;
 	ctx = 0;
 	pWindow = 0;
 
@@ -478,6 +489,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	}
 	// No luck at all?
 	if (!Select(true)) return false;
+	pGL->VSyncActive = SDL_GL_SetSwapInterval(Config.Graphics.VSync ? 1 : 0) && Config.Graphics.VSync;
 	// init extensions
 	glewExperimental = GL_TRUE;
 	GLenum err = glewInit();
@@ -493,7 +505,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 
 bool CStdGLCtx::Select(bool verbose)
 {
-	if (SDL_GL_MakeCurrent(pWindow->window, ctx) != 0)
+	if (!SDL_GL_MakeCurrent(pWindow->window, ctx))
 		return pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).getData());
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
@@ -545,7 +557,10 @@ void CStdGLCtxQt::Clear(bool multisample_change)
 	{
 		if (!pWindow->glwidget) delete context;
 		delete surface;
+		context = nullptr;
+		surface = nullptr;
 	}
+	fogFramebuffers[0] = fogFramebuffers[1] = 0;
 	pWindow = nullptr;
 }
 

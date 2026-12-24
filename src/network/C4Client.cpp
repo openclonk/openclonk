@@ -18,6 +18,7 @@
 
 #include "control/C4GameControl.h"
 #include "game/C4Application.h"
+#include "network/C4NetworkRevision.h"
 #include "network/C4Network2Client.h"
 #include "player/C4PlayerList.h"
 
@@ -43,7 +44,7 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 	fObserver = fnObserver;
 	// misc
 	CUID.CopyValidated(Config.GetRegistrationData("Cuid"));
-	Revision.CopyValidated(Application.GetRevision());
+	Revision.CopyValidated(C4NetworkRevision(Application.GetRevision()));
 	if (Config.Network.Nick.getLength())
 	{
 		Name.CopyValidated(Config.Network.Nick);

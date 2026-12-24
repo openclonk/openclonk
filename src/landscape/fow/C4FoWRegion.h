@@ -41,7 +41,6 @@ private:
 	FLOAT_RECT ViewportRegion; // Region covered by visible viewport
 
 #ifndef USE_CONSOLE
-	GLuint hFrameBufDraw, hFrameBufRead;
 	GLuint hVBO;
 	unsigned int vaoid;
 #endif

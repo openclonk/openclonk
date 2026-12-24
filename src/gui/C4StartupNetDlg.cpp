@@ -1270,7 +1270,7 @@ void C4StartupNetDlg::OnReferenceEntryAdd(C4StartupNetListEntry *pEntry)
 void C4StartupNetDlg::CheckVersionUpdate()
 {
 #ifdef WITH_AUTOMATIC_UPDATE
-	StdStrBuf strVersion; strVersion.Format("%d.%d", C4XVER1, C4XVER2);
+	StdStrBuf strVersion; strVersion.Format("%d.%d", C4RELEASE1, C4RELEASE2);
 	StdStrBuf strQuery; strQuery.Format("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.getData(), C4_OS);
 
 	if (pUpdateClient.Init() && pUpdateClient.SetServer(strQuery.getData()) && pUpdateClient.QueryUpdateURL())

@@ -83,10 +83,35 @@ void C4GraphicsSystem::FinishDrawing()
 {
 	if (!Application.isEditor) FullScreen.pSurface->PageFlip();
 	lastFrame = C4TimeMilliseconds::Now();
+	bDidDrawLastFrame = true;
+	cRenderFPS++;
+}
+
+void C4GraphicsSystem::OnSec1Timer()
+{
+	RenderFPS = cRenderFPS;
+	cRenderFPS = 0;
+}
+
+void C4GraphicsSystem::Tick()
+{
+	if (MessageBoard)
+	{
+		MessageBoard->Tick();
+	}
+	if (FlashMessageTime > 0 && !Application.isEditor)
+	{
+		FlashMessageTime--;
+		if (!FlashMessageTime)
+		{
+			InvalidateBg();
+		}
+	}
 }
 
 void C4GraphicsSystem::Execute()
 {
+	bDidDrawLastFrame = false;
 	// activity check
 	if (!StartDrawing()) return;
 
@@ -153,6 +178,10 @@ void C4GraphicsSystem::Execute()
 
 void C4GraphicsSystem::Default()
 {
+	RenderAlpha = 1.0f;
+	RenderFPS = 0;
+	cRenderFPS = 0;
+	bDidDrawLastFrame = false;
 	MessageBoard = std::make_unique<C4MessageBoard>();
 	InvalidateBg();
 	ShowVertices=false;
@@ -228,6 +257,15 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool fSaveAll, const char *szFilename, f
 	// save landscape
 	if (fSaveAll)
 	{
+		// Always capture exact simulation tick state (no sub-tick interpolation)
+		struct ScopedRenderAlpha
+		{
+			C4GraphicsSystem &sys;
+			float prev;
+			ScopedRenderAlpha(C4GraphicsSystem &s, float val) : sys(s), prev(s.RenderAlpha) { sys.RenderAlpha = val; }
+			~ScopedRenderAlpha() { sys.RenderAlpha = prev; }
+		} force_exact_tick(*this, 1.0f);
+
 		// Create full map screenshots at zoom 2x. Fractional zooms (like 1.7x) should work but might cause some trouble at screen borders.
 		float zoom = fSaveAllZoom;
 		// get viewport to draw in
@@ -365,9 +403,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
 	                           (FlashMessageX==-1) ? ACenter : ALeft);
-	FlashMessageTime--;
-	// Flash message timed out: redraw background
-	if (!FlashMessageTime) InvalidateBg();
+
 }
 
 void C4GraphicsSystem::DrawHelp()

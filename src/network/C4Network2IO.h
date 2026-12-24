@@ -75,6 +75,7 @@ protected:
 	uint32_t iNextConnID{0};
 
 	// allow incoming connections?
+	bool fDiscardEvents{false};
 	bool fAllowConnect{false};
 
 	// connection acceptance

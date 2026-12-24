@@ -23,7 +23,7 @@
 #ifdef HAVE_SDL
 #include "gui/C4KeyboardInput.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #endif
 
 class C4GamePadOpener;
@@ -64,7 +64,7 @@ class C4GamePadOpener
 	int32_t player = -1;
 
 public:
-	C4GamePadOpener(int iGamePad);
+	explicit C4GamePadOpener(int32_t instance_id); // SDL joystick instance id
 	~C4GamePadOpener();
 
 	// A gamepad can be assigned to a player.
@@ -79,8 +79,7 @@ public:
 	void StopRumble();
 
 #ifdef HAVE_SDL
-	SDL_GameController *controller;
-	SDL_Haptic *haptic;
+	SDL_Gamepad *controller = nullptr;
 #endif
 };
 

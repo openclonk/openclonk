@@ -44,6 +44,14 @@ public:
 	size_t Count;
 protected:
 	C4PXS PXS[PXSMax];
+	// Render-only previous tick positions (kept separate from C4PXS to preserve binary Save/Load layout)
+	struct PrevPos
+	{
+		float x{0.0f};
+		float y{0.0f};
+		bool valid{false};
+	};
+	PrevPos PrevPXS[PXSMax];
 public:
 	void Default();
 	void Clear();

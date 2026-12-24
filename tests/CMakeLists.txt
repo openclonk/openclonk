@@ -19,6 +19,12 @@ set(C4SCRIPT_SOURCES
     ../src/script/C4ScriptStandaloneStubs.cpp
 )
 
+# Prefer installed libraries, retaining the source fallback for older packages.
+find_package(GTest CONFIG QUIET)
+if(TARGET GTest::gtest AND TARGET GTest::gmock)
+    set(OC_GTEST GTest::gtest)
+    set(OC_GMOCK GTest::gmock)
+else()
 # Look for GTest and GMock
 # GMock's source package ships GTest too, so look for it first
 find_path(GMOCK_ROOT
@@ -82,6 +88,12 @@ if (GTEST_SOURCE_ALL AND GTEST_INCLUDE_DIR)
     set(GTEST_FOUND 1)
 endif()
 
+    if(GTEST_FOUND AND GMOCK_FOUND)
+        set(OC_GTEST gtest)
+        set(OC_GMOCK gmock)
+    endif()
+endif()
+
 include(CMakeParseArguments)
 function(create_test testName)
     set(oneValueArgs "")
@@ -95,12 +107,11 @@ function(create_test testName)
 	)
 	target_include_directories("${testName}" PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
 	set_property(TARGET "${testName}" PROPERTY FOLDER "Testing")
-    target_link_libraries("${testName}" gtest gmock ${CT_LIBRARIES})
+    target_link_libraries("${testName}" ${OC_GTEST} ${OC_GMOCK} ${CT_LIBRARIES})
     add_test(NAME "${testName}" COMMAND "${testName}")
 endfunction()
 
-if (GTEST_FOUND AND GMOCK_FOUND)
-    enable_testing()
+if (OC_GTEST AND OC_GMOCK)
 
     create_test(StdMeshMath
         SOURCES
@@ -113,7 +124,8 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     AUX_SOURCE_DIRECTORY("${CMAKE_CURRENT_LIST_DIR}" TESTS_SOURCES)
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
 	set_property(TARGET "tests" PROPERTY FOLDER "Testing")
-    target_link_libraries(tests gtest libc4script libmisc)
+    target_link_libraries(tests ${OC_GTEST} libopenclonk libc4script libmisc)
+    add_test(NAME tests COMMAND tests)
     if(UNIX AND NOT APPLE)
 	    target_link_libraries(tests rt)
     endif()

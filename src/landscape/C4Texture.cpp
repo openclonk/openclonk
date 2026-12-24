@@ -25,6 +25,11 @@
 #include "landscape/C4Landscape.h"
 #include "lib/C4Random.h"
 #include "lib/StdColors.h"
+#if !defined(USE_CONSOLE) && !defined(C4_NO_TEXTURE_PRELOAD)
+#include "graphics/C4TextureDecode.h"
+#include <deque>
+#include <future>
+#endif
 
 C4Texture::C4Texture()
 {
@@ -344,30 +349,79 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	if (OverloadFile) texnum+=LoadTextures(*OverloadFile);
 
 	char texname[256+1];
-	C4Surface *ctex;
 	size_t binlen;
+	auto add = [&](std::string name, std::unique_ptr<C4Surface> surface)
+	{
+		const auto extension = name.find('.');
+		if (extension != std::string::npos) name.resize(extension);
+		if (AddTexture(name.c_str(), surface.get()))
+		{
+			surface.release();
+			++texnum;
+		}
+	};
+
+#if !defined(USE_CONSOLE) && !defined(C4_NO_TEXTURE_PRELOAD)
+	// Group streams and GL contexts stay on this thread. Consume jobs FIFO,
+	// preserving 8.1 texture precedence even for duplicate base names.
+	struct Pending
+	{
+		std::string name;
+		std::vector<BYTE> data;
+		C4TextureDecode image;
+		std::future<bool> ready;
+		Pending(const char *name, size_t length, bool png)
+			: name(name), data(length), image(png) {}
+	};
+	std::deque<Pending> queue;
+	auto finish = [&]()
+	{
+		auto &job = queue.front();
+		const bool decoded = job.ready.get();
+		if (!GetTexture(GetFilenameOnly(job.name.c_str())) &&
+		    (decoded || job.image.Decode(job.data, false)))
+		{
+			auto surface = std::make_unique<C4Surface>();
+			if (job.image.Upload(*surface, C4SF_MipMap)) add(job.name, std::move(surface));
+		}
+		queue.pop_front();
+	};
+#endif
 
 	hGroup.ResetSearch();
-	while (hGroup.AccessNextEntry("*",&binlen,texname))
+	while (hGroup.AccessNextEntry("*", &binlen, texname))
 	{
-		// check if it already exists in the map
-		const char *base_filename = GetFilenameOnly(texname);
-		if (GetTexture(base_filename)) continue;
-		// skip shape textures for now. Will be added later after all base textures have been loaded
+		if (GetTexture(GetFilenameOnly(texname))) continue;
 		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, texname)) continue;
-		// create surface
-		ctex = new C4Surface();
-		if (ctex->Read(hGroup, GetExtension(texname), C4SF_MipMap))
+		const char *ext = GetExtension(texname);
+#if !defined(USE_CONSOLE) && !defined(C4_NO_TEXTURE_PRELOAD)
+		const bool png = SEqualNoCase(ext, "png");
+		const bool jpeg = SEqualNoCase(ext, "jpg") || SEqualNoCase(ext, "jpeg");
+		if (!png && !jpeg && !SEqualNoCase(ext, "bmp")) continue;
+		// Three jobs, each up to 4 MiB encoded + 16 MiB decoded.
+		if ((png || jpeg) && binlen && binlen <= 4 * 1024 * 1024)
 		{
-			SReplaceChar(texname,'.',0);
-			if (AddTexture(texname,ctex)) texnum++;
-			else delete ctex;
+			queue.emplace_back(texname, binlen, png);
+			auto &job = queue.back();
+			if (!hGroup.Read(job.data.data(), binlen))
+			{
+				queue.pop_back();
+				continue;
+			}
+			job.ready = std::async(std::launch::async | std::launch::deferred,
+			                       [&job] { return job.image.Decode(job.data, true); });
+			if (queue.size() == 3) finish();
+			continue;
 		}
-		else
-		{
-			delete ctex;
-		}
+		while (!queue.empty()) finish();
+		if (GetTexture(GetFilenameOnly(texname))) continue;
+#endif
+		auto surface = std::make_unique<C4Surface>();
+		if (surface->Read(hGroup, ext, C4SF_MipMap)) add(texname, std::move(surface));
 	}
+#if !defined(USE_CONSOLE) && !defined(C4_NO_TEXTURE_PRELOAD)
+	while (!queue.empty()) finish();
+#endif
 
 	// Load texture shapes
 	hGroup.ResetSearch();

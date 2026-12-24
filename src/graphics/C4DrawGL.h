@@ -128,7 +128,7 @@ protected:
 #ifdef USE_WGL
 	HDC hDC{nullptr};                    // device context handle
 #elif defined(USE_SDL_MAINLOOP)
-	void * ctx;
+	struct SDL_GLContextState *ctx;
 #endif
 
 	// Global list of all OpenGL contexts in use
@@ -136,6 +136,8 @@ protected:
 	std::list<CStdGLCtx*>::iterator this_context;
 
 	// VAOs available on this context
+	GLuint activeProgram{0};
+	GLuint fogFramebuffers[2]{};
 	std::vector<GLuint> hVAOs;
 	// VAOs to be deleted the next time this context is being made current.
 	std::vector<unsigned int> VAOsToBeDeleted;
@@ -170,8 +172,12 @@ class CStdGL : public C4Draw
 public:
 	CStdGL();
 	~CStdGL() override;
+	bool IsVSyncActive() const override { return VSyncActive; }
+	void UseProgram(GLuint program);
+	const GLuint *GetFogFramebuffers();
 protected:
 
+	bool VSyncActive{false};
 	int iPixelFormat;           // used pixel format
 
 	GLenum sfcFmt;              // texture surface format
@@ -248,6 +254,7 @@ public:
 	bool OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) override; // reinit clipper for new resolution
 	// Clipper
 	bool UpdateClipper() override; // set current clipper to render target
+	int32_t ClipperTargetWdt{-1}, ClipperTargetHgt{-1}; // render target size the GL viewport was last set for
 	const StdProjectionMatrix& GetProjectionMatrix() const { return ProjectionMatrix; }
 	bool PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoader& loader, StdMeshMaterial& mat) override;
 	// Surface

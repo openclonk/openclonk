@@ -563,6 +563,7 @@ void CStdGLCtx::Clear(bool multisample_change)
 {
 	Deselect();
 	setObjectiveCObject(nil);
+	fogFramebuffers[0] = fogFramebuffers[1] = 0;
 	pWindow = 0;
 
 	if (this_context != contexts.end())
@@ -597,6 +598,9 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		// Problem: glewInit failed, something is seriously wrong.
 		return pGL->Error(reinterpret_cast<const char*>(glewGetErrorString(err)));
 	}
+	GLint swapInterval = Config.Graphics.VSync ? 1 : 0;
+	[ctx setValues:&swapInterval forParameter:NSOpenGLCPSwapInterval];
+	pGL->VSyncActive = swapInterval != 0;
 	// set the openglview's context
 	auto controller = pWindow->objectiveCObject<C4WindowController>();
 	if (controller && controller.openGLView)

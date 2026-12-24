@@ -44,6 +44,7 @@ protected:
 	int32_t idRegisteredMainGroupSetFiles;
 public:
 	C4GroupSet Files;
+	std::vector<int32_t> LastShaderGroupIDs;
 	float ProgressStart, ProgressIncrement;
 	C4FacetID fctPlayer;
 	C4FacetID fctFlag;

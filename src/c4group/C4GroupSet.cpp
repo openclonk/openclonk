@@ -85,7 +85,24 @@ C4GroupSet::~C4GroupSet()
 	Clear();
 }
 
-bool C4GroupSet::RegisterGroup(C4Group &rGroup, bool fOwnGrp, int32_t Priority, int32_t Contents, bool fCheckContent)
+bool C4GroupSet::HasGroupWithID(int32_t id) const
+{
+	for (C4GroupSetNode *pNode = pFirst; pNode; pNode = pNode->pNext)
+		if (pNode->id == id)
+			return true;
+	return false;
+}
+
+std::vector<int32_t> C4GroupSet::GetGroupIDsWithEntry(const char *szWildcard) const
+{
+	std::vector<int32_t> ids;
+	for (C4GroupSetNode *pNode = pFirst; pNode; pNode = pNode->pNext)
+		if (pNode->pGroup->FindEntry(szWildcard))
+			ids.push_back(pNode->id);
+	return ids;
+}
+
+bool C4GroupSet::RegisterGroup(C4Group &rGroup, bool fOwnGrp, int32_t Priority, int32_t Contents, bool fCheckContent, int32_t FixedID)
 {
 	// get node to sort in
 	// begin at back end and search for higher priority
@@ -93,7 +110,9 @@ bool C4GroupSet::RegisterGroup(C4Group &rGroup, bool fOwnGrp, int32_t Priority, 
 	for (pNode=pLast; pNode; pNode=pNode->pPrev)
 		if (pNode->Priority > Priority) break;
 	// create new node
-	C4GroupSetNode *pNewNode = new C4GroupSetNode(*this, pNode, rGroup, fOwnGrp, ++iIndex);
+	int32_t new_id = FixedID ? FixedID : ++iIndex;
+	if (FixedID > iIndex) iIndex = FixedID;
+	C4GroupSetNode *pNewNode = new C4GroupSetNode(*this, pNode, rGroup, fOwnGrp, new_id);
 	// check content
 	if (fCheckContent) Contents = CheckGroupContents(rGroup, Contents);
 	// set priority and contents mask

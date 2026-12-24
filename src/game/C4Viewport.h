@@ -22,6 +22,8 @@
 
 #include "graphics/C4FacetEx.h"
 
+#include <chrono>
+
 class C4ViewportWindow;
 class C4FoWRegion;
 struct ZoomData;
@@ -119,7 +121,9 @@ protected:
 	void AdjustZoomAndPosition();
 public:
 	float GetZoom() const { return Zoom; }
-	void AdjustPosition(bool immediate = false);
+	void AdjustPosition(bool immediate = false, float dt_ticks = 1.0f);
+	std::chrono::steady_clock::time_point lastAdjustTime{};
+	bool hasLastAdjustTime{false};
 	C4ViewportWindow* GetWindow() {return pWindow.get();}
 	bool UpdateOutputSize(int32_t new_width=0, int32_t new_height=0);
 	bool ViewPositionByScrollBars();

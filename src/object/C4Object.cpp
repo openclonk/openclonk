@@ -110,6 +110,7 @@ void C4Object::Default()
 	lightColor=0xffffffff;
 	fix_x=fix_y=fix_r=0;
 	xdir=ydir=rdir=0;
+	ResetRenderInterpolation();
 	Mobile=false;
 	Unsorted=false;
 	Initializing=false;
@@ -192,6 +193,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	fix_y=itofix(ny);
 	fix_r=itofix(nr);
 	xdir=nxdir; ydir=nydir; rdir=nrdir;
+	ResetRenderInterpolation();
 
 	// Initial mobility
 	if (!!xdir || !!ydir || !!rdir)
@@ -500,14 +502,15 @@ void C4Object::DrawFaceImpl(C4TargetFacet &cgo, bool action, float fx, float fy,
 		if (!C4ValueToMatrix(value, &matrix))
 			matrix = StdMeshMatrix::Identity();
 
-		if (fix_r != Fix0)
+		const float render_r = GetRenderR();
+		if (render_r != 0.0f)
 		{
 			// Rotation should happen around the mesh center after application of any mesh transformation
 			// So translate back by the transformed mesh center before rotation
 			auto mesh_center = pMeshInstance->GetMesh().GetBoundingBox().GetCenter();
 			mesh_center = matrix * mesh_center;
 			matrix = StdMeshMatrix::Translate(-mesh_center.x, -mesh_center.y, -mesh_center.z) * matrix;
-			matrix = StdMeshMatrix::Rotate(fixtof(fix_r) * (M_PI / 180.0f), 0.0f, 0.0f, 1.0f) * matrix;
+			matrix = StdMeshMatrix::Rotate(render_r * (M_PI / 180.0f), 0.0f, 0.0f, 1.0f) * matrix;
 			matrix = StdMeshMatrix::Translate(mesh_center.x, mesh_center.y, mesh_center.z) * matrix;
 		}
 
@@ -562,12 +565,13 @@ void C4Object::DrawFace(C4TargetFacet &cgo, float offX, float offY, int32_t iPha
 	}
 
 	// Meshes aren't rotated via DrawTransform to ensure lighting is applied correctly.
-	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && fix_r != Fix0)
+	const float render_r = GetRenderR();
+	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && render_r != 0.0f)
 	{
 		if (pDrawTransform)
-			transform.Rotate(fixtof(fix_r), offX, offY);
+			transform.Rotate(render_r, offX, offY);
 		else
-			transform.SetRotate(fixtof(fix_r), offX, offY);
+			transform.SetRotate(render_r, offX, offY);
 		transform_active = true;
 	}
 
@@ -626,12 +630,13 @@ void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY) const
 	}
 
 	// Meshes aren't rotated via DrawTransform to ensure lighting is applied correctly.
-	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && fix_r != Fix0)
+	const float render_r = GetRenderR();
+	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && render_r != 0.0f)
 	{
 		if (pDrawTransform)
-			transform.Rotate(fixtof(fix_r), offX, offY);
+			transform.Rotate(render_r, offX, offY);
 		else
-			transform.SetRotate(fixtof(fix_r), offX, offY);
+			transform.SetRotate(render_r, offX, offY);
 		transform_active = true;
 	}
 
@@ -1244,6 +1249,7 @@ bool C4Object::Exit(int32_t iX, int32_t iY, int32_t iR, C4Real iXDir, C4Real iYD
 	fix_x=itofix(iX); fix_y=itofix(iY);
 	fix_r=itofix(iR);
 	BoundsCheck(fix_x, fix_y);
+	ResetRenderInterpolation();
 	xdir=iXDir; ydir=iYDir; rdir=iRDir;
 	// Misc updates
 	Mobile=true;
@@ -1972,7 +1978,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				              float(Action.Facet.X),float(Action.Facet.Y),float(Action.Facet.Wdt),float(Action.Facet.Hgt),
 				              cgo.Surface,
 				              offX + Shape.GetX() + Action.FacetX, offY + Shape.GetY() + Action.FacetY,Action.Facet.Wdt,
-				              (fixtof(Action.Target->fix_y) + Action.Target->Shape.GetY()) - (fixtof(fix_y) + Shape.GetY() + Action.FacetY),
+				              (Action.Target->GetRenderY() + Action.Target->Shape.GetY()) - (GetRenderY() + Shape.GetY() + Action.FacetY),
 				              true);
 		}
 		else if (Action.Facet.Surface)
@@ -2305,6 +2311,8 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 		// object needs to be resorted? May happen if there's unsorted objects in savegame
 		if (Unsorted) Game.fResortAnyObject = true;
+
+		ResetRenderInterpolation();
 	}
 
 }
@@ -4110,6 +4118,14 @@ bool C4Object::IsInLiquidCheck() const
 
 void C4Object::SetRotation(int32_t nr)
 {
+	const float old_r = fixtof(fix_r);
+	float delta = std::fmod(static_cast<float>(nr) - old_r + 180.0f, 360.0f);
+	if (delta < 0.0f) delta += 360.0f;
+	delta -= 180.0f;
+	if (std::abs(delta) > 90.0f)
+	{
+		prev_r = static_cast<float>(nr);
+	}
 	while (nr<0) nr+=360; nr%=360;
 	// remove solid mask
 	if (pSolidMaskData) pSolidMaskData->Remove(false);
@@ -4333,10 +4349,40 @@ void C4Object::GetViewPos(float & riX, float & riY, float tx, float ty, const C4
 	if (Category & C4D_Parallax) GetViewPosPar(riX, riY, tx, ty, fctViewport); else { riX = float(GetX()); riY = float(GetY()); }
 }
 
+float C4Object::GetRenderX() const
+{
+	const float curr = fixtof(fix_x);
+	if (!interp_valid) return curr;
+	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	if (alpha >= 1.0f) return curr;
+	return prev_x + (curr - prev_x) * alpha;
+}
+
+float C4Object::GetRenderY() const
+{
+	const float curr = fixtof(fix_y);
+	if (!interp_valid) return curr;
+	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	if (alpha >= 1.0f) return curr;
+	return prev_y + (curr - prev_y) * alpha;
+}
+
+float C4Object::GetRenderR() const
+{
+	const float curr = fixtof(fix_r);
+	if (!interp_valid) return curr;
+	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	if (alpha >= 1.0f) return curr;
+	float delta = std::fmod(curr - prev_r + 180.0f, 360.0f);
+	if (delta < 0.0f) delta += 360.0f;
+	delta -= 180.0f;
+	return prev_r + delta * alpha;
+}
+
 bool C4Object::GetDrawPosition(const C4TargetFacet & cgo,
 	float & resultx, float & resulty, float & resultzoom) const
 {
-	return GetDrawPosition(cgo, fixtof(fix_x), fixtof(fix_y), cgo.Zoom, resultx, resulty, resultzoom);
+	return GetDrawPosition(cgo, GetRenderX(), GetRenderY(), cgo.Zoom, resultx, resulty, resultzoom);
 }
 
 bool C4Object::GetDrawPosition(const C4TargetFacet & cgo, float objx, float objy, float zoom, float & resultx, float & resulty, float & resultzoom) const

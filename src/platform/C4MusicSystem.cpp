@@ -81,13 +81,6 @@ bool C4MusicSystem::InitializeMOD()
 		LogF("Sound system: OpenAL create context error");
 		return false;
 	}
-#ifndef __APPLE__
-	if (!alutInitWithoutContext(nullptr, nullptr))
-	{
-		LogF("Sound system: ALUT init error");
-		return false;
-	}
-#endif
 	MODInitialized = true;
 	return true;
 #endif
@@ -100,9 +93,6 @@ void C4MusicSystem::DeinitializeMOD()
 	Mix_CloseAudio();
 	SDL_QuitSubSystem(SDL_INIT_AUDIO);
 #elif AUDIO_TK == AUDIO_TK_OPENAL
-#ifndef __APPLE__
-	alutExit();
-#endif
 	alcDestroyContext(alcContext);
 	alcCloseDevice(alcDevice);
 	alcContext = nullptr;

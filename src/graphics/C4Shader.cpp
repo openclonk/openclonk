@@ -323,6 +323,7 @@ void C4Shader::ClearSlices()
 {
 	VertexSlices.clear();
 	FragmentSlices.clear();
+	SourceFiles.clear();
 	iTexCoords = 0;
 	// Script slices
 	ScriptSlicesLoaded = false;
@@ -696,17 +697,12 @@ void C4ShaderCall::Start()
 		const_cast<C4Shader *>(pShader)->Refresh();
 
 	// Activate shader
-	glUseProgram(pShader->hProg);
+	pGL->UseProgram(pShader->hProg);
 	fStarted = true;
 }
 
 void C4ShaderCall::Finish()
 {
-	// Remove shader
-	if (fStarted) {
-		glUseProgram(0);
-	}
-
 	iUnits = 0;
 	fStarted = false;
 }

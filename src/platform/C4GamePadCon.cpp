@@ -26,17 +26,17 @@
 
 #if defined(HAVE_SDL) && !defined(USE_CONSOLE)
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 C4GamePadControl::C4GamePadControl()
 {
-	// SDL2 will only report events when the window has focus, so set
+	// SDL will only report events when the window has focus, so set
 	// this hint as we don't have a window
 	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 
-	if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC | SDL_INIT_EVENTS) != 0)
-		LogF("SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER): %s", SDL_GetError());
-	SDL_GameControllerEventState(SDL_ENABLE);
+	if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD | SDL_INIT_EVENTS))
+		LogF("SDL_InitSubSystem(SDL_INIT_GAMEPAD): %s", SDL_GetError());
+	SDL_SetGamepadEventsEnabled(true);
 	if (!GetGamePadCount()) Log("No Gamepad found");
 }
 
@@ -44,7 +44,7 @@ C4GamePadControl::~C4GamePadControl()
 {
 	// All gamepads have to be released before quitting SDL.
 	Gamepads.clear();
-	SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+	SDL_QuitSubSystem(SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
 }
 
 void C4GamePadControl::Execute()
@@ -57,14 +57,14 @@ void C4GamePadControl::Execute()
 	{
 		switch (event.type)
 		{
-		case SDL_CONTROLLERAXISMOTION:
-		case SDL_CONTROLLERBUTTONDOWN:
-		case SDL_CONTROLLERBUTTONUP:
+		case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+		case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+		case SDL_EVENT_GAMEPAD_BUTTON_UP:
 			FeedEvent(event, FEED_BUTTONS);
 			break;
-		case SDL_JOYDEVICEADDED:
-		case SDL_CONTROLLERDEVICEADDED:
-		case SDL_CONTROLLERDEVICEREMOVED:
+		case SDL_EVENT_JOYSTICK_ADDED:
+		case SDL_EVENT_GAMEPAD_ADDED:
+		case SDL_EVENT_GAMEPAD_REMOVED:
 			CheckGamePad(event);
 			break;
 		}
@@ -84,17 +84,20 @@ namespace
 	}
 }
 
+// SDL 3 numbers gamepad buttons and axes like the SDL 2 game controller API
+// did (south/A = 0, ..., left x axis = 0, ...), which the KEY_CONTROLLER_*
+// codes and saved control settings rely on.
 void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 {
 	switch (event.type)
 	{
-	case SDL_CONTROLLERAXISMOTION:
+	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 	{
-		C4KeyCode minCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.caxis.axis, false));
-		C4KeyCode maxCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.caxis.axis, true));
-		int32_t value = abs_strength(event.caxis.value);
-		uint8_t which = event.caxis.which;
-		C4KeyCode keyCode = event.caxis.value >= 0 ? maxCode : minCode;
+		C4KeyCode minCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.gaxis.axis, false));
+		C4KeyCode maxCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.gaxis.axis, true));
+		int32_t value = abs_strength(event.gaxis.value);
+		uint8_t which = event.gaxis.which;
+		C4KeyCode keyCode = event.gaxis.value >= 0 ? maxCode : minCode;
 
 		auto doInput = [&](C4KeyEventType event, int32_t strength)
 		{
@@ -124,16 +127,16 @@ void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 
 		break;
 	}
-	case SDL_CONTROLLERBUTTONDOWN:
+	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 		if (feed & FEED_BUTTONS)
 			Game.DoKeyboardInput(
-			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.cbutton.button)), KEYS_None, false, event.cbutton.which),
+			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button)), KEYS_None, false, event.gbutton.which),
 			  KEYEV_Down);
 		break;
-	case SDL_CONTROLLERBUTTONUP:
+	case SDL_EVENT_GAMEPAD_BUTTON_UP:
 		if (feed & FEED_BUTTONS)
 			Game.DoKeyboardInput(
-			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.cbutton.button)), KEYS_None, false, event.cbutton.which),
+			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button)), KEYS_None, false, event.gbutton.which),
 			  KEYEV_Up);
 		break;
 	}
@@ -143,21 +146,22 @@ void C4GamePadControl::CheckGamePad(const SDL_Event& e)
 {
 	switch (e.type)
 	{
-	case SDL_JOYDEVICEADDED:
+	case SDL_EVENT_JOYSTICK_ADDED:
 		// Report that an unsupported joystick device has been detected, to help with controller issues.
-		if (!SDL_IsGameController(e.jdevice.which))
-			LogF("Gamepad %s isn't supported.", SDL_JoystickNameForIndex(e.jdevice.which));
+		if (!SDL_IsGamepad(e.jdevice.which))
+			LogF("Gamepad %s isn't supported.", SDL_GetJoystickNameForID(e.jdevice.which));
 		break;
-	case SDL_CONTROLLERDEVICEADDED:
+	case SDL_EVENT_GAMEPAD_ADDED:
 	{
-		auto device = std::make_shared<C4GamePadOpener>(e.cdevice.which);
+		auto device = std::make_shared<C4GamePadOpener>(e.gdevice.which);
+		if (!device->IsAttached()) break;
 		Gamepads[device->GetID()] = device;
-		LogF("Gamepad #%d connected: %s", device->GetID(), SDL_JoystickNameForIndex(e.cdevice.which));
+		LogF("Gamepad #%d connected: %s", device->GetID(), SDL_GetGamepadName(device->controller));
 		break;
 	}
-	case SDL_CONTROLLERDEVICEREMOVED:
-		LogF("Gamepad #%d disconnected.", e.cdevice.which);
-		Gamepads.erase(e.cdevice.which);
+	case SDL_EVENT_GAMEPAD_REMOVED:
+		LogF("Gamepad #%d disconnected.", static_cast<int>(e.gdevice.which));
+		Gamepads.erase(e.gdevice.which);
 		break;
 	}
 }
@@ -173,11 +177,9 @@ void C4GamePadControl::DoAxisInput()
 
 int C4GamePadControl::GetGamePadCount()
 {
-	// Not all Joysticks are game controllers.
 	int count = 0;
-	for (int i = 0; i < SDL_NumJoysticks(); i++)
-		if (SDL_IsGameController(i))
-			count++;
+	SDL_JoystickID *gamepads = SDL_GetGamepads(&count);
+	SDL_free(gamepads);
 	return count;
 }
 
@@ -206,52 +208,43 @@ std::shared_ptr<C4GamePadOpener> C4GamePadControl::GetAvailableGamePad()
 	return nullptr;
 }
 
-C4GamePadOpener::C4GamePadOpener(int iGamepad)
+C4GamePadOpener::C4GamePadOpener(int32_t instance_id)
 {
-	int n = iGamepad;
-	for (int i = 0; i < SDL_NumJoysticks(); i++)
-		if (SDL_IsGameController(i) && n-- == 0)
-		{
-			controller = SDL_GameControllerOpen(i);
-			if (!controller) LogF("SDL: %s", SDL_GetError());
-			SDL_Joystick *joystick = SDL_GameControllerGetJoystick(controller);
-			haptic = SDL_HapticOpenFromJoystick(joystick);
-			if (haptic && SDL_HapticRumbleSupported(haptic))
-				SDL_HapticRumbleInit(haptic);
-			else
-				LogF("Gamepad #%d %s does not support rumbling.", SDL_JoystickInstanceID(joystick), SDL_JoystickName(joystick));
-			break;
-		}
-
-	if (!controller) LogF("Gamepad %d not available", iGamepad);
+	controller = SDL_OpenGamepad(instance_id);
+	if (!controller)
+	{
+		LogF("Gamepad %d not available: %s", static_cast<int>(instance_id), SDL_GetError());
+		return;
+	}
+	if (!SDL_GetBooleanProperty(SDL_GetGamepadProperties(controller), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false))
+		LogF("Gamepad #%d %s does not support rumbling.", static_cast<int>(instance_id), SDL_GetGamepadName(controller));
 }
 
 C4GamePadOpener::~C4GamePadOpener()
 {
-	if (haptic) SDL_HapticClose(haptic);
-	if (controller) SDL_GameControllerClose(controller);
+	if (controller) SDL_CloseGamepad(controller);
 }
 
 int32_t C4GamePadOpener::GetID()
 {
-	return SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
+	return controller ? SDL_GetGamepadID(controller) : -1;
 }
 
 bool C4GamePadOpener::IsAttached()
 {
-	return !!SDL_GameControllerGetAttached(controller);
+	return controller && SDL_GamepadConnected(controller);
 }
 
 void C4GamePadOpener::PlayRumble(float strength, uint32_t length)
 {
-	if (SDL_HapticRumbleSupported(haptic))
-		SDL_HapticRumblePlay(haptic, strength, length);
+	if (!controller) return;
+	Uint16 intensity = static_cast<Uint16>(Clamp(strength, 0.0f, 1.0f) * 0xFFFF);
+	SDL_RumbleGamepad(controller, intensity, intensity, length);
 }
 
 void C4GamePadOpener::StopRumble()
 {
-	if (SDL_HapticRumbleSupported(haptic))
-		SDL_HapticRumbleStop(haptic);
+	if (controller) SDL_RumbleGamepad(controller, 0, 0, 0);
 }
 
 #else
@@ -267,7 +260,7 @@ std::shared_ptr<C4GamePadOpener> C4GamePadControl::GetGamePad(int gamepad) { ret
 std::shared_ptr<C4GamePadOpener> C4GamePadControl::GetGamePadByID(int32_t id) { return nullptr; }
 std::shared_ptr<C4GamePadOpener> C4GamePadControl::GetAvailableGamePad() { return nullptr; }
 
-C4GamePadOpener::C4GamePadOpener(int iGamepad) { }
+C4GamePadOpener::C4GamePadOpener(int32_t instance_id) { }
 C4GamePadOpener::~C4GamePadOpener() = default;
 int32_t C4GamePadOpener::GetID() { return -1; }
 bool C4GamePadOpener::IsAttached() { return false; }

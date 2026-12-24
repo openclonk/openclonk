@@ -66,11 +66,14 @@ void C4FullScreen::Clear()
 	C4Window::Clear();
 }
 
-void C4FullScreen::Execute()
+void C4FullScreen::Tick()
 {
 	// Execute menu
 	if (pMenu) pMenu->Execute();
-	// Draw
+}
+
+void C4FullScreen::Execute()
+{
 	RequestUpdate();
 }
 

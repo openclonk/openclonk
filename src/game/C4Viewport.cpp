@@ -501,23 +501,36 @@ void C4Viewport::SetZoom(float zoomValue)
 
 void C4Viewport::AdjustZoomAndPosition()
 {
+	// Compute frame-rate-independent delta in 38 Hz simulation tick units
+	// so camera zoom and smooth scrolling move at the same speed at 38, 60, 120, 144+ FPS.
+	const auto now = std::chrono::steady_clock::now();
+	float dt_ticks = 1.0f;
+	if (hasLastAdjustTime)
+	{
+		const float dt_sec = std::chrono::duration<float>(now - lastAdjustTime).count();
+		constexpr float kRefTickSec = 0.026f; // 26 ms nominal simulation tick
+		dt_ticks = Clamp(dt_sec, 0.0f, 0.1f) / kRefTickSec;
+	}
+	lastAdjustTime = now;
+	hasLastAdjustTime = true;
+
 	// Move zoom towards target zoom
 	if (ZoomTarget < 0.000001f) CalculateZoom();
 	// Change Zoom
 
-	if (Zoom != ZoomTarget)
+	if (Zoom != ZoomTarget && dt_ticks > 0.0f)
 	{
 		float DeltaZoom = Zoom / ZoomTarget;
 		if (DeltaZoom<1) DeltaZoom = 1 / DeltaZoom;
 
 		// Minimal Zoom change factor
-		static const float Z0 = pow(C4GFX_ZoomStep, 1.0f / 8.0f);
+		const float Z0 = std::pow(float(C4GFX_ZoomStep), dt_ticks / 8.0f);
 
 		// We change zoom based on (logarithmic) distance of current zoom
 		// to target zoom. The greater the distance the more we adjust the
 		// zoom in one frame. There is a minimal zoom change Z0 to make sure
 		// we reach ZoomTarget in finite time.
-		float ZoomAdjustFactor = Z0 * pow(DeltaZoom, 1.0f / 8.0f);
+		float ZoomAdjustFactor = Z0 * std::pow(DeltaZoom, 1.0f - std::pow(0.875f, dt_ticks));
 
 		if (Zoom == 0)
 			Zoom = ZoomTarget;
@@ -538,10 +551,10 @@ void C4Viewport::AdjustZoomAndPosition()
 		}
 	}
 	// Adjust position
-	AdjustPosition(false);
+	AdjustPosition(false, dt_ticks);
 }
 
-void C4Viewport::AdjustPosition(bool immediate)
+void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 {
 	if (ViewWdt == 0 || ViewHgt == 0)
 	{
@@ -564,8 +577,8 @@ void C4Viewport::AdjustPosition(bool immediate)
 		scrollRange = extraBoundsX = extraBoundsY = 0;
 
 		// target view position (landscape coordinates)
-		float targetCenterViewX = fixtof(pPlr->ViewX);
-		float targetCenterViewY = fixtof(pPlr->ViewY);
+		float targetCenterViewX = immediate ? fixtof(pPlr->ViewX) : pPlr->GetRenderViewX();
+		float targetCenterViewY = immediate ? fixtof(pPlr->ViewY) : pPlr->GetRenderViewY();
 
 		if (pPlr->ViewMode == C4PVM_Scrolling)
 		{
@@ -612,11 +625,12 @@ void C4Viewport::AdjustPosition(bool immediate)
 			SetViewX(targetViewX);
 			SetViewY(targetViewY);
 		}
-		else
+		else if (dt_ticks > 0.0f)
 		{
-			// smooth scroll
+			// smooth scroll (frame-rate independent exponential smoothing; matches 1/smooth at dt_ticks == 1.0)
 			int32_t smooth = Clamp<int32_t>(Config.General.ScrollSmooth, 1, 50);
-			ScrollView((targetViewX - viewX) / smooth, (targetViewY - viewY) / smooth);
+			const float factor = (smooth <= 1) ? 1.0f : (1.0f - std::pow(1.0f - 1.0f / static_cast<float>(smooth), dt_ticks));
+			ScrollView((targetViewX - viewX) * factor, (targetViewY - viewY) * factor);
 		}
 	}
 
@@ -900,6 +914,8 @@ bool C4ViewportList::CloseViewport(C4Viewport * cvp)
 				StartSoundEffect("UI::CloseViewport");
 			}
 		}
+	// Deleting a viewport may leave us with no context selected
+	if (pDraw) pDraw->EnsureMainContextSelected();
 	// Recalculate viewports
 	RecalculateViewports();
 	// Done

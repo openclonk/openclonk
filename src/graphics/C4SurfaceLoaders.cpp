@@ -22,7 +22,7 @@
 
 #include "c4group/C4GroupSet.h"
 #include "c4group/C4Group.h"
-#include "graphics/StdPNG.h"
+#include "graphics/C4TextureDecode.h"
 #include "lib/StdColors.h"
 
 bool C4Surface::LoadAny(C4Group &hGroup, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
@@ -147,34 +147,49 @@ bool C4Surface::Read(CStdStream &hGroup, const char * extension, int iFlags)
 		return false;
 }
 
-bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
+static bool ReadImage(C4Surface &surface, CStdStream &stream, int flags, bool isPNG)
 {
-	// create mem block
-	int iSize=hGroup.AccessedEntrySize();
-	BYTE *pData=new BYTE[iSize];
-	// load file into mem
-	hGroup.Read((void *) pData, iSize);
-	// load as png file
-	CPNGFile png;
-	bool fSuccess=png.Load(pData, iSize);
-	// free data
-	delete [] pData;
-	// abort if loading wasn't successful
-	if (!fSuccess) return false;
-	// create surface(s) - do not create an 8bit-buffer!
-	if (!Create(png.iWdt, png.iHgt, iFlags)) return false;
-	// lock for writing data
-	if (!Lock()) return false;
-	if (!texture)
+	std::vector<BYTE> data(stream.AccessedEntrySize());
+	C4TextureDecode image(isPNG);
+	return !data.empty() && stream.Read(data.data(), data.size()) &&
+	       image.Decode(data, false) && image.Upload(surface, flags);
+}
+
+bool C4Surface::ReadPNG(CStdStream &stream, int flags)
+{
+	return ReadImage(*this, stream, flags, true);
+}
+
+bool C4Surface::ReadJPEG(CStdStream &stream, int flags)
+{
+	return ReadImage(*this, stream, flags, false);
+}
+
+bool C4TextureDecode::Upload(C4Surface &surface, int iFlags)
+{
+	if (!isPNG)
 	{
-		Unlock();
+		if (!surface.Create(width, height, iFlags) || !surface.Lock()) return false;
+		for (unsigned y = 0; y < height; ++y)
+			for (unsigned x = 0; x < width; ++x)
+				surface.SetPixDw(x, y, pixels[y * width + x]);
+		surface.Unlock();
+		return true;
+	}
+	// create surface(s) - do not create an 8bit-buffer!
+	if (!surface.Create(png.iWdt, png.iHgt, iFlags)) return false;
+	// lock for writing data
+	if (!surface.Lock()) return false;
+	if (!surface.texture)
+	{
+		surface.Unlock();
 		return false;
 	}
 	// write pixels
 	// Get Texture and lock it
-	if (!texture->Lock()) return false;
-	int maxX = std::min(Wdt, iTexSize);
-	int maxY = std::min(Hgt, iTexSize);
+	if (!surface.texture->Lock()) { surface.Unlock(); return false; }
+	int maxX = std::min(surface.Wdt, surface.iTexSize);
+	int maxY = std::min(surface.Hgt, surface.iTexSize);
 	for (int iY = 0; iY < maxY; ++iY)
 	{
 #ifndef __BIG_ENDIAN__
@@ -182,7 +197,7 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 		{
 			// Optimize the easy case of a png in the same format as the display
 			// 32 bit
-			DWORD *pPix=(DWORD *) (((char *) texture->texLock.pBits.get()) + iY * texture->texLock.Pitch);
+			DWORD *pPix=(DWORD *) (((char *) surface.texture->texLock.pBits.get()) + iY * surface.texture->texLock.Pitch);
 			memcpy (pPix, png.GetRow(iY), maxX * sizeof(*pPix));
 			int iX = maxX;
 			while (iX--) { if (((BYTE *)pPix)[3] == 0x00) *pPix = 0x00000000; ++pPix; }
@@ -197,17 +212,17 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 				// if color is fully transparent, ensure it's black
 				if (dwCol>>24 == 0x00) dwCol=0x00000000;
 				// set pix in surface
-				DWORD *pPix=(DWORD *) (((char *) texture->texLock.pBits.get()) + iY * texture->texLock.Pitch + iX * 4);
+				DWORD *pPix=(DWORD *) (((char *) surface.texture->texLock.pBits.get()) + iY * surface.texture->texLock.Pitch + iX * 4);
 				*pPix=dwCol;
 			}
 		}
 	}
 	
 	// unlock
-	texture->Unlock();
-	Unlock();
+	surface.texture->Unlock();
+	surface.Unlock();
 	// return if successful
-	return fSuccess;
+	return true;
 }
 
 bool C4Surface::SavePNG(C4Group &hGroup, const char *szFilename, bool fSaveAlpha, bool fSaveOverlayOnly)
@@ -261,33 +276,20 @@ static void my_output_message (j_common_ptr cinfo)
 	(*cinfo->err->format_message) (cinfo, buffer);
 	LogF("libjpeg: %s", buffer);
 }
-static void jpeg_noop (j_decompress_ptr cinfo) {}
-static const unsigned char end_of_input = JPEG_EOI;
-static boolean fill_input_buffer (j_decompress_ptr cinfo)
-{
-	// The doc says to give fake end-of-inputs if there is no more data
-	cinfo->src->next_input_byte = &end_of_input;
-	cinfo->src->bytes_in_buffer = 1;
-	return (boolean)true;
-}
-static void skip_input_data (j_decompress_ptr cinfo, long num_bytes)
-{
-	cinfo->src->next_input_byte += num_bytes;
-	cinfo->src->bytes_in_buffer -= num_bytes;
-	if (cinfo->src->bytes_in_buffer <= 0)
-	{
-		cinfo->src->next_input_byte = &end_of_input;
-		cinfo->src->bytes_in_buffer = 1;
-	}
-}
+static void IgnoreJPEGMessage(j_common_ptr) {}
 
-bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
+bool C4TextureDecode::Decode(std::vector<BYTE> &data, bool background)
 {
-	// create mem block
-	size_t size=hGroup.AccessedEntrySize();
-	unsigned char *pData=new unsigned char[size];
-	// load file into mem
-	hGroup.Read(pData, size);
+	// Large images fall back to serial decoding to bound queued pixel data.
+	constexpr size_t maxPixels = 2048 * 2048;
+	if (isPNG)
+	{
+		if (data.size() < 24 || data.size() > INT_MAX) return false;
+		if (background && uint64_t(png_get_uint_32(data.data() + 16)) *
+		                  png_get_uint_32(data.data() + 20) > maxPixels) return false;
+		return png.Load(data.data(), static_cast<int>(data.size()));
+	}
+	if (data.empty()) return false;
 	// stuff for libjpeg
 	struct jpeg_decompress_struct cinfo;
 	struct my_error_mgr jerr;
@@ -296,44 +298,38 @@ bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
 	/* We set up the normal JPEG error routines, then override error_exit. */
 	cinfo.err = jpeg_std_error(&jerr.pub);
 	jerr.pub.error_exit = my_error_exit;
-	jerr.pub.output_message = my_output_message;
+	jerr.pub.output_message = background ? IgnoreJPEGMessage : my_output_message;
 	// apparantly, this is needed so libjpeg does not exit() the engine away
 	if (setjmp(jerr.setjmp_buffer))
 	{
 		// some fatal error
 		jpeg_destroy_decompress(&cinfo);
-		delete [] pData;
 		return false;
 	}
 	jpeg_create_decompress(&cinfo);
 
-	// no fancy function calling
-	jpeg_source_mgr blub;
-	cinfo.src = &blub;
-	blub.next_input_byte = pData;
-	blub.bytes_in_buffer = size;
-	blub.init_source = jpeg_noop;
-	blub.fill_input_buffer = fill_input_buffer;
-	blub.skip_input_data = skip_input_data;
-	blub.resync_to_restart = jpeg_resync_to_restart;
-	blub.term_source = jpeg_noop;
+	jpeg_mem_src(&cinfo, data.data(), data.size());
 
 	// a missing image is an error
 	jpeg_read_header(&cinfo, (boolean)true);
 
+	width = cinfo.image_width;
+	height = cinfo.image_height;
+	if (!width || !height || height > (background ? maxPixels : INT_MAX / sizeof(DWORD)) / width)
+	{
+		jpeg_destroy_decompress(&cinfo);
+		return false;
+	}
 	// Let libjpeg convert for us
 	cinfo.out_color_space = JCS_RGB;
 	jpeg_start_decompress(&cinfo);
 
-	// create surface(s) - do not create an 8bit-buffer!
-	if (!Create(cinfo.output_width, cinfo.output_height, iFlags)) return false;
+	pixels.resize(width * height);
 	// JSAMPLEs per row in output buffer
 	row_stride = cinfo.output_width * cinfo.output_components;
 	// Make a one-row-high sample array that will go away at jpeg_destroy_decompress
 	buffer = (*cinfo.mem->alloc_sarray)
 	         ((j_common_ptr) &cinfo, JPOOL_IMAGE, row_stride, 1);
-	// lock for writing data
-	if (!Lock()) return false;
 	while (cinfo.output_scanline < cinfo.output_height)
 	{
 		// read an 1-row-array of scanlines
@@ -343,16 +339,12 @@ bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
 		{
 			const unsigned char * const start = buffer[0] + i * cinfo.output_components;
 			const uint32_t c = C4RGB(*start, *(start + 1), *(start + 2));
-			SetPixDw(i, cinfo.output_scanline - 1, c);
+			pixels[(cinfo.output_scanline - 1) * width + i] = c;
 		}
 	}
-	// unlock
-	Unlock();
 	// clean up
 	jpeg_finish_decompress(&cinfo);
 	jpeg_destroy_decompress(&cinfo);
-	// free data
-	delete [] pData;
 	// return if successful
 	return true;
 }

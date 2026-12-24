@@ -11,7 +11,7 @@
 # To redistribute this file separately, substitute the full license texts
 # for the above references.
 
-cmake_minimum_required (VERSION 3.0.2)
+cmake_minimum_required (VERSION 3.16)
 
 # Don't allow people to build "Release" builds because there's no reason to do that.
 # Use one of RelWithDebInfo or MinSizeRel instead.
@@ -55,73 +55,16 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ${PROJECT_FOLDERS})
 ############################################################################
 # Assemble compiler flags
 ############################################################################
-include(CheckCXXCompilerFlag)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Required for CMake >= 3.1.0 and Qt >= 5.7
-set(CMAKE_CXX_STANDARD 14)
-
-CHECK_CXX_COMPILER_FLAG("-std=gnu++14" USE_GCC_STD_14)
-if(USE_GCC_STD_14)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu++14")
-endif()
-
-# Enable link-time code generation. We have to do this manually because while
-# there is a INTERPROCEDURAL_OPTIMIZATION cmake flag, it's only implemented
-# for icc so far; https://cmake.org/Bug/view.php?id=15939
-function(add_linker_flags)
-	include(CMakeParseArguments)
-	set(options optimized debug)
-	set(oneValueArgs FLAGS)
-	set(multiValueArgs MODULES)
-
-	cmake_parse_arguments(_alf "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
-	# Adds some linker flags to all optimized build configurations
-	set(_configurations "")
-	if(_alf_optimized)
-		list(APPEND _configurations MINSIZEREL RELWITHDEBINFO RELEASE)
-	endif()
-	if(_alf_debug)
-		list(APPEND _configurations DEBUG)
-	endif()
-
-	foreach(_module ${_alf_MODULES})
-		string(TOUPPER "${_module}" _obj_type)
-		foreach(_config ${_configurations})
-			set(CMAKE_${_obj_type}_LINKER_FLAGS_${_config} "${CMAKE_${_obj_type}_LINKER_FLAGS_${_config}} ${_alf_FLAGS}" PARENT_SCOPE)
-		endforeach()
+option(ENABLE_LTO "Enable link-time optimization in optimized builds" OFF)
+if(ENABLE_LTO)
+	include(CheckIPOSupported)
+	check_ipo_supported()
+	foreach(config RELEASE RELWITHDEBINFO MINSIZEREL)
+		set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_${config} ON)
 	endforeach()
-endfunction()
-
-CHECK_CXX_COMPILER_FLAG("-flto" USE_GCC_STYLE_LTCG)
-if(USE_GCC_STYLE_LTCG)
-	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -flto")
-	set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS_MINSIZEREL} -flto")
-	add_linker_flags(optimized MODULES exe shared FLAGS -flto)
-
-	# Use GCC's ar and ranlib wrappers if necessary, because the plain ones 
-	# don't understand lto objects without an explicit plugin parameter
-	if(CMAKE_C_COMPILER MATCHES "gcc$")
-		set(LTCG_NEEDS_AR_WRAPPER 1)
-		set(LTCG_AR_WRAPPER_PREFIX "${CMAKE_C_COMPILER}")
-	elseif(CMAKE_C_COMPILER MATCHES "cc$")
-		set(LTCG_NEEDS_AR_WRAPPER 1)
-		set(LTCG_AR_WRAPPER_PREFIX "gcc")
-	else()
-		set(LTCG_NEEDS_AR_WRAPPER 0)
-	endif()
-
-	if(LTCG_NEEDS_AR_WRAPPER)
-		find_program(AR_WRAPPER "${LTCG_AR_WRAPPER_PREFIX}-ar")
-		if (AR_WRAPPER)
-			message("Using ${AR_WRAPPER} instead of ${CMAKE_AR} to support lto objects.")
-			set(CMAKE_AR "${AR_WRAPPER}" CACHE FILEPATH "Path to an ar that supports lto objects." FORCE)
-		endif()
-		find_program(RANLIB_WRAPPER "${LTCG_AR_WRAPPER_PREFIX}-ranlib")
-		if (RANLIB_WRAPPER)
-			message("Using ${RANLIB_WRAPPER} instead of ${CMAKE_RANLIB} to support lto objects.")
-			set(CMAKE_RANLIB "${RANLIB_WRAPPER}" CACHE FILEPATH "Path to a ranlib that supports lto objects." FORCE)
-		endif()
-	endif()
 endif()
 
 if(MSVC)
@@ -138,11 +81,6 @@ if(MSVC)
 
 	# Enable multi-core builds
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP")
-
-	# Enable LTCG for release builds
-	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} /Ob2 /GL")
-	set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS_MINSIZEREL} /Ob2 /GL")
-	add_linker_flags(optimized MODULES exe shared static FLAGS "/LTCG:incremental")
 
 	# do not link the release CRT in debug builds
 	set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /NODEFAULTLIB:MSVCRT")
@@ -245,10 +183,6 @@ find_package(ZLIB REQUIRED)
 if (NOT C4GROUP_TOOL_ONLY)
 	find_package(JPEG REQUIRED)
 	find_package(PNG REQUIRED)
-	include_directories(
-		${JPEG_INCLUDE_DIR}
-		${PNG_INCLUDE_DIR}
-		${ZLIB_INCLUDE_DIR})
 	if(CMAKE_SYSTEM MATCHES "Windows")
 		message(STATUS "Using Win32 threading.")
 	else()
@@ -279,17 +213,13 @@ if(NOT HAVE_GETOPT_H)
 	set(GETOPT_LIBRARIES getopt)
 endif()
 
-if (NOT C4GROUP_TOOL_ONLY)
-	# TinyXML
-	find_package(TinyXML)
-	if(NOT TinyXML_FOUND)
-		add_subdirectory(thirdparty/tinyxml)
-		set_property(TARGET tinyxml PROPERTY FOLDER "Third-party libraries")
-		set(TinyXML_INCLUDE_DIRS thirdparty/tinyxml)
-		set(TinyXML_LIBRARIES tinyxml)
-		set(TinyXML_FOUND TRUE)
+if(NOT C4GROUP_TOOL_ONLY)
+	# TinyXML-2 is only used by the engine's mesh and skeleton loaders.
+	find_package(tinyxml2 CONFIG QUIET)
+	if(NOT TARGET tinyxml2::tinyxml2)
+		add_subdirectory(thirdparty/tinyxml2)
+		set_property(TARGET tinyxml2 PROPERTY FOLDER "Third-party libraries")
 	endif()
-	include_directories(SYSTEM ${TinyXML_INCLUDE_DIRS})
 endif()
 
 if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
@@ -355,28 +285,34 @@ if(NOT C4GROUP_TOOL_ONLY)
 		include_directories(${Audio_INCLUDE_DIRS})
 	endif()
 
-	# SDL
+	# SDL 3 (its own CMake package config)
 	if(USE_SDL_MAINLOOP)
-		find_package(SDL2 REQUIRED)
+		find_package(SDL3 3.2 REQUIRED CONFIG COMPONENTS SDL3)
 	else()
 		# for gamepads
-		find_package(SDL2)
+		find_package(SDL3 3.2 CONFIG COMPONENTS SDL3)
 	endif()
-	set(HAVE_SDL ${SDL2_FOUND})
-	include_directories(SYSTEM ${SDL2_INCLUDE_DIRS})
+	set(HAVE_SDL ${SDL3_FOUND})
+	if(SDL3_FOUND)
+		# Engine libraries include SDL headers as well, not only the executable
+		get_target_property(SDL3_INCLUDE_DIRS SDL3::Headers INTERFACE_INCLUDE_DIRECTORIES)
+		include_directories(SYSTEM ${SDL3_INCLUDE_DIRS})
+		set(SDL3_LIBRARIES SDL3::SDL3)
+	endif()
 
-	# Qt5 for editor
-	find_path(Qt5DIR qt.pro PATHS ${CMAKE_ADDITIONAL_DEPS_PATH}/qt-5.5.0)
-	find_package(Qt5Widgets 5.4 PATHS ${Qt5DIR}/qtbase/lib/cmake/Qt5Widgets)
-	if(Qt5Widgets_FOUND)
-		SET(WITH_QT_EDITOR ${Qt5Widgets_FOUND} "Qt editor dialogues available")
+	option(ENABLE_QT_EDITOR "Build the editor when Qt 6 is available" ON)
+	if(ENABLE_QT_EDITOR)
+		find_package(Qt6 6.2 CONFIG QUIET COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets)
+	endif()
+	if(ENABLE_QT_EDITOR AND Qt6_FOUND)
+		set(WITH_QT_EDITOR ON)
 		set(CMAKE_AUTOMOC ON)
 		set(CMAKE_AUTOUIC ON)
 		# As moc files are generated in the binary dir, tell CMake
 		# to always look for includes there:
 		set(CMAKE_INCLUDE_CURRENT_DIR ON)
 	else()
-		message("Qt5Widgets not found. Building openclonk without editor.")		
+		message(STATUS "Building OpenClonk without the Qt 6 editor.")
 		UNSET(WITH_QT_EDITOR)
 	endif()
 endif()
@@ -469,7 +405,7 @@ set(OC_CLONK_SOURCES
 	src/C4Include.cpp
 	src/C4Include.h
 	src/C4Prototypes.h
-	src/C4Version.h
+	src/C4Version.h.in
 	src/config/C4Config.cpp
 	src/config/C4Config.h
 	src/config/C4Constants.h
@@ -540,6 +476,7 @@ set(OC_CLONK_SOURCES
 	src/graphics/C4Surface.cpp
 	src/graphics/C4Surface.h
 	src/graphics/C4SurfaceLoaders.cpp
+	src/graphics/C4TextureDecode.h
 	src/gui/C4ChatDlg.cpp
 	src/gui/C4ChatDlg.h
 	src/gui/C4DownloadDlg.cpp
@@ -771,7 +708,7 @@ set(OC_CLONK_SOURCES
 )
 
 if(WITH_QT_EDITOR)
-  qt5_add_resources(qt_editor_resources "src/editor/resource.qrc")
+  qt6_add_resources(qt_editor_resources "src/editor/resource.qrc")
   set(QT_EDITOR_SOURCES
 	  src/editor/C4PropertyPath.cpp
 	  src/editor/C4PropertyPath.h
@@ -1009,6 +946,8 @@ src/c4group/C4Group.cpp
 src/c4group/C4Group.h
 src/c4group/C4Update.cpp
 src/c4group/C4Update.h
+src/c4group/C4GzFile.cpp
+src/c4group/C4GzFile.h
 src/c4group/CStdFile.cpp
 src/c4group/CStdFile.h
 src/graphics/C4BltTransform.cpp
@@ -1044,9 +983,6 @@ src/platform/StdSchedulerPoll.cpp
 src/platform/StdScheduler.h
 src/platform/C4TimeMilliseconds.cpp 
 src/platform/C4TimeMilliseconds.h
-src/zlib/gzio.c
-src/zlib/gzio.h
-src/zlib/zutil.h
 
 	# pcg is a header-only library which we're listing solely so MSVC shows
 	# the sources in the solution explorer. We could use an INTERFACE library
@@ -1057,7 +993,7 @@ src/zlib/zutil.h
 	thirdparty/pcg/pcg_uint128.hpp
 )
 
-target_link_libraries(libmisc ${ZLIB_LIBRARIES})
+target_link_libraries(libmisc ZLIB::ZLIB)
 if (WIN32)
 	target_link_libraries(libmisc winmm)
 endif()
@@ -1117,6 +1053,7 @@ add_subdirectory(thirdparty/blake2)
 set_property(TARGET blake2 PROPERTY FOLDER "Third-party libraries")
 target_link_libraries(libc4script blake2 libmisc)
 
+if(NOT C4GROUP_TOOL_ONLY)
 add_library(libopenclonk STATIC
 	src/c4group/C4Extra.cpp
 	src/c4group/C4Extra.h
@@ -1165,11 +1102,12 @@ add_library(libopenclonk STATIC
 	src/platform/C4TimeMilliseconds.h
 )
 
-target_link_libraries(libopenclonk ${PNG_LIBRARIES})
+target_link_libraries(libopenclonk PNG::PNG tinyxml2::tinyxml2)
+target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
+endif()
 
 target_compile_definitions(libmisc PRIVATE "COMPILED_AS_C4LIBRARY")
 target_compile_definitions(libc4script PRIVATE "COMPILED_AS_C4LIBRARY")
-target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
 
 add_executable(c4script
 	include/c4script/c4script.h
@@ -1196,15 +1134,14 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 
 	target_link_libraries(openclonk
 		${FREETYPE_LIBRARIES}
-		${PNG_LIBRARIES}
-		${JPEG_LIBRARIES}
+		PNG::PNG
+		JPEG::JPEG
 		${EXECINFO_LIBRARY}
-		${SDL2_LIBRARIES}
+		${SDL3_LIBRARIES}
 		${Audio_LIBRARIES}
 		${GETOPT_LIBRARIES}
 		${GLEW_LIBRARIES}
 		${OPENGL_LIBRARIES}
-		${TinyXML_LIBRARIES}
 		${X11_LIBRARIES}
 		${XRANDR_LIBRARIES}
 		${DBGHELP_LIBRARIES}
@@ -1214,12 +1151,12 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		libopenclonk
 	)
 	if(USE_COCOA)
-		target_link_libraries(openclonk "-framework Cocoa -framework AppKit -framework Quartz -framework OpenAL -framework AudioToolbox")
+		target_link_libraries(openclonk "-framework Cocoa -framework AppKit -framework Quartz")
 	endif()
 
 	if(WITH_QT_EDITOR)
 		set_target_properties(openclonk PROPERTIES COMPILE_DEFINITIONS WITH_QT_EDITOR)
-		target_link_libraries(openclonk Qt5::Widgets)
+		target_link_libraries(openclonk Qt6::Widgets Qt6::OpenGLWidgets)
 	endif()
 
 	if(HAVE_BACKWARD)
@@ -1238,14 +1175,13 @@ if(NOT C4GROUP_TOOL_ONLY)
 	target_compile_definitions(openclonk-server PRIVATE "USE_CONSOLE")
 
 	target_link_libraries(openclonk-server
-		${PNG_LIBRARIES}
-		${JPEG_LIBRARIES}
+		PNG::PNG
+		JPEG::JPEG
 		${EXECINFO_LIBRARY}
-		${SDL2_LIBRARIES}
+		${SDL3_LIBRARIES}
 		${READLINE_LIBRARIES}
 		${Audio_LIBRARIES}
 		${GETOPT_LIBRARIES}
-		${TinyXML_LIBRARIES}
 		${DBGHELP_LIBRARIES}
 		libmisc
 		libc4script
@@ -1264,6 +1200,7 @@ endif()
 
 if(GTK3_FOUND AND GTK3_gtksourceview_FOUND AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	add_executable(mape ${MAPE_BASE_SOURCES} ${MAPE_SOURCES})
+	target_compile_definitions(mape PRIVATE C4_NO_TEXTURE_PRELOAD)
 	target_compile_options(mape PRIVATE ${GTK3_COMPILE_DEFINITIONS} ${GTK3_gtksourceview_COMPILE_DEFINITIONS})
 	set_property(TARGET mape PROPERTY FOLDER "Utilities")
 	target_include_directories(mape PRIVATE ${GTK3_INCLUDE_DIRS} ${GTK3_gtksourceview_INCLUDE_DIRS})
@@ -1355,9 +1292,9 @@ if(HAVE_PRECOMPILED_HEADERS)
 			get_filename_component(FILE_EXT ${FILE} EXT)
 			get_filename_component(FILE_NAME_WE ${FILE} NAME_WE)
 			if(FILE_EXT STREQUAL ".cpp" AND NOT FILE STREQUAL qt_editor_resources)
-				# The check for .cpp is necessary since gzio.c gets compiled as C
-				# code, which can't use C++ PCH. Also, the auto-generated file
-				# qt_editor_resources does not include the PCH.
+				# The check for .cpp skips any C sources, which can't use C++ PCH.
+				# Also, the auto-generated file qt_editor_resources does not
+				# include the PCH.
 				set_property(SOURCE ${FILE} PROPERTY COMPILE_FLAGS /YuC4Include.h)
 			endif()
 		endforeach()
@@ -1378,25 +1315,36 @@ if (APPLE)
 	if(CMAKE_GENERATOR STREQUAL Xcode)
 		set(CMAKE_XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++17 objective-c++17")
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++17 objective-c++17")
 		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++17 objective-c++17")
 		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC YES)
 		
 		set(CMAKE_XCODE_ATTRIBUTE_GCC_VERSION "com.apple.compilers.llvm.clang.1_0")
-		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LANGUAGE_STANDARD "c++14")
+		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LANGUAGE_STANDARD "c++17")
 		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LIBRARY "libc++")
+	endif()
+
+	# Qt plugins that the editor needs at runtime
+	set(_bundle_qt_plugins)
+	if(WITH_QT_EDITOR)
+		foreach(_plugin Qt6::QCocoaIntegrationPlugin Qt6::QMacStylePlugin)
+			if(TARGET ${_plugin})
+				list(APPEND _bundle_qt_plugins "--qt-plugin=$<TARGET_FILE:${_plugin}>")
+			endif()
+		endforeach()
 	endif()
 
 	add_custom_command(TARGET openclonk
 		POST_BUILD COMMAND
 		"${CMAKE_CURRENT_SOURCE_DIR}/tools/osx_bundle_libs"
 		"$<$<BOOL:${CMAKE_SYSROOT}>:--sysroot=${CMAKE_SYSROOT}>"
+		${_bundle_qt_plugins}
 		"$<TARGET_FILE:openclonk>"
 	)
 endif()
@@ -1405,6 +1353,7 @@ endif()
 # Miscellaneous
 ############################################################################
 if(NOT C4GROUP_TOOL_ONLY)
+	enable_testing()
 	add_subdirectory(tests)
 endif()
 
@@ -1431,18 +1380,15 @@ if(CMAKE_GENERATOR MATCHES "^Visual Studio 14 2015")
 endif()
 
 ############################################################################
-# Precompiled header support, gcc part (it needs the cxx flags)
+# Native precompiled headers for GCC and Clang
 ############################################################################
 
-if(CMAKE_COMPILER_IS_GNUCXX)
-	include(GccPchSupport)
-	option(USE_GCC_PCH "Use GCC precompiled headers" OFF)
-endif()
-if(USE_GCC_PCH)
-	add_precompiled_header(libmisc src/C4Include.h)
-	add_precompiled_header(libc4script src/C4Include.h)
-	add_precompiled_header(openclonk src/C4Include.h)
-	add_precompiled_header(openclonk-server src/C4Include.h)
+if(NOT MSVC AND NOT XCODE)
+	foreach(target libmisc libc4script libopenclonk openclonk openclonk-server)
+		if(TARGET ${target})
+			target_precompile_headers(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h>")
+		endif()
+	endforeach()
 endif()
 
 ############################################################################
@@ -1639,10 +1585,11 @@ endif()
 set(CPACK_PACKAGE_NAME "openclonk")
 set(CPACK_PACKAGE_VENDOR "${C4PROJECT_URL}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "OpenClonk - A game mix out of tactic, strategy and Jump & Run")
-set(CPACK_PACKAGE_VERSION "${C4XVER1}.${C4XVER2}")
-set(CPACK_PACKAGE_VERSION_MAJOR "${C4XVER1}")
-set(CPACK_PACKAGE_VERSION_MINOR "${C4XVER2}")
-set(CPACK_PACKAGE_FILE_NAME "openclonk-${C4XVER1}.${C4XVER2}")
-set(CPACK_SOURCE_PACKAGE_FILE_NAME "openclonk-src-${C4XVER1}.${C4XVER2}")
+set(CPACK_PACKAGE_VERSION "${C4RELEASE_VERSION}")
+set(CPACK_PACKAGE_VERSION_MAJOR "${C4RELEASE1}")
+set(CPACK_PACKAGE_VERSION_MINOR "${C4RELEASE2}")
+set(CPACK_PACKAGE_VERSION_PATCH "0")
+set(CPACK_PACKAGE_FILE_NAME "openclonk-${C4RELEASE_VERSION}")
+set(CPACK_SOURCE_PACKAGE_FILE_NAME "openclonk-src-${C4RELEASE_VERSION}")
 set(CPACK_SOURCE_GENERATOR "TGZ;ZIP")
 include(CPack)

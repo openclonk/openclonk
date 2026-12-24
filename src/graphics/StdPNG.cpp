@@ -24,16 +24,19 @@
 // png reading proc
 void PNGAPI CPNGFile::CPNGReadFn(png_structp png_ptr, png_bytep data, size_t length)
 {
-	static_cast<CPNGFile*>(png_get_io_ptr(png_ptr))->Read(data, length);
+	// png_error does not return; it jumps to the setjmp in DoLoad
+	if (!static_cast<CPNGFile*>(png_get_io_ptr(png_ptr))->Read(data, length))
+		png_error(png_ptr, "unexpected end of file");
 }
 
-void CPNGFile::Read(unsigned char *pData, int iLength)
+bool CPNGFile::Read(unsigned char *pData, size_t iLength)
 {
-	// fixme: overflow check schould be done here
-	// simply copy into buffer
+	// truncated or corrupt files must not make libpng read past the buffer
+	size_t remaining = iFileSize - (pFilePtr - pFile);
+	if (iLength > remaining) return false;
 	memcpy(pData, pFilePtr, iLength);
-	// advance file ptr
 	pFilePtr+=iLength;
+	return true;
 }
 
 bool CPNGFile::DoLoad()
@@ -41,7 +44,7 @@ bool CPNGFile::DoLoad()
 	// reset file ptr
 	pFilePtr=pFile;
 	// check file
-	if (png_sig_cmp((unsigned char *) pFilePtr, 0, 8)) return false;
+	if (iFileSize < 8 || png_sig_cmp((unsigned char *) pFilePtr, 0, 8)) return false;
 	// setup png for reading
 	fWriteMode=false;
 	png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
@@ -51,13 +54,14 @@ bool CPNGFile::DoLoad()
 	end_info = png_create_info_struct(png_ptr);
 	if (!end_info) return false;
 	// error handling
+	std::unique_ptr<unsigned char *[]> rows;
 	if (setjmp(png_jmpbuf(png_ptr))) return false;
 	// set file-reading proc
 	png_set_read_fn(png_ptr, this, &CPNGFile::CPNGReadFn);
 	// read info
 	png_read_info(png_ptr, info_ptr);
 	// assign local vars
-	png_uint_32 uWdt = iWdt, uHgt = iHgt;
+	png_uint_32 uWdt = 0, uHgt = 0;
 	png_get_IHDR(png_ptr, info_ptr, &uWdt, &uHgt, &iBPC, &iClrType, &iIntrlcType, &iCmprType, &iFltrType);
 	// convert to bgra
 	if (iClrType == PNG_COLOR_TYPE_PALETTE && iBPC <= 8) png_set_expand(png_ptr);
@@ -67,6 +71,8 @@ bool CPNGFile::DoLoad()
 	if (iBPC < 8) png_set_packing(png_ptr);
 	if (iClrType == PNG_COLOR_TYPE_GRAY || iClrType == PNG_COLOR_TYPE_GRAY_ALPHA) png_set_gray_to_rgb(png_ptr);
 	png_set_bgr(png_ptr);
+	// interlaced images are read in one go by png_read_image as well
+	png_set_interlace_handling(png_ptr);
 	// update info
 	png_read_update_info(png_ptr, info_ptr);
 	png_get_IHDR(png_ptr, info_ptr, &uWdt, &uHgt, &iBPC, &iClrType, &iIntrlcType, &iCmprType, &iFltrType);
@@ -79,16 +85,18 @@ bool CPNGFile::DoLoad()
 	default: return false; // unrecognized image
 	}
 	// allocate mem for the whole image
-	iRowSize=png_get_rowbytes(png_ptr, info_ptr);
+	const size_t rowSize = png_get_rowbytes(png_ptr, info_ptr);
+	if (!rowSize || iHgt > INT_MAX / rowSize) return false;
+	iRowSize = static_cast<int>(rowSize);
 	pImageData = new unsigned char[iRowSize*iHgt];
 	// create row ptr buffer
-	unsigned char **ppRowBuf = new unsigned char *[iHgt];
+	rows.reset(new unsigned char *[iHgt]);
+	unsigned char **ppRowBuf = rows.get();
 	unsigned char **ppRows=ppRowBuf; unsigned char *pRow=pImageData;
 	for (unsigned int i=0; i<iHgt; ++i,pRow+=iRowSize) *ppRows++=pRow;
-	// read image!
+	// Keep the row storage alive across libpng's error jump.
+	if (setjmp(png_jmpbuf(png_ptr))) return false;
 	png_read_image(png_ptr, ppRowBuf);
-	// free row buffer
-	delete [] ppRowBuf;
 	// success
 	return true;
 }

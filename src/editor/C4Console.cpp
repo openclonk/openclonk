@@ -114,12 +114,13 @@ void C4Console::UpdateStatusBars()
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_FrameCounter, str);
 	}
 	// Time & FPS
-	if ((Game.Time!=Time) || (Game.FPS!=FPS))
+	if ((Game.Time!=Time) || (Game.FPS!=FPS) || (GraphicsSystem.GetRenderFPS()!=RenderFPS))
 	{
 		Time=Game.Time;
 		FPS=Game.FPS;
+		RenderFPS=GraphicsSystem.GetRenderFPS();
 		StdStrBuf str;
-		str.Format("%02d:%02d:%02d (%i FPS)",Time/3600,(Time%3600)/60,Time%60,FPS);
+		str.Format("%02d:%02d:%02d (%i FPS / %i TPS)",Time/3600,(Time%3600)/60,Time%60,RenderFPS,FPS);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_TimeFPS, str);
 	}
 }

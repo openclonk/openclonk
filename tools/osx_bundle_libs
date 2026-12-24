@@ -3,12 +3,18 @@
 set -e
 
 _sysroot="${SYSROOT}"
+_qt_plugins=()
 
 # Collect options from the command line
 for i in "$@"; do
 	case "$i" in
 		--sysroot=*)
 			_sysroot="${i#*=}"
+			shift
+			;;
+		--qt-plugin=*)
+			# Qt plugin to bundle, e.g. .../plugins/platforms/libqcocoa.dylib
+			_qt_plugins+=("${i#*=}")
 			shift
 			;;
 		--)
@@ -40,6 +46,7 @@ else
 fi
 _contents_folder="${CONTENTS_FOLDER_PATH:-${_wrapper_name}/Contents}"
 _frameworks_folder_path="${FRAMEWORKS_FOLDER_PATH:-${_contents_folder}/Frameworks}"
+_plugins_folder_path="${_contents_folder}/PlugIns"
 
 # Get tool names/paths from the environment in case we're cross compiling
 _otool="${OTOOL:-otool}"
@@ -53,19 +60,41 @@ echo "Bundling libraries..."
 
 bundle_dependencies() {
 	local _object_path="$1"
+	# Directory the object originally came from, used to resolve @rpath
+	local _origin_dir="${2:-$(dirname "$1")}"
 	local _library_name
 
 	"${_otool}" -L "${_object_path}" | \
-	awk '/^\t+\// { print $1 }' | \
+	awk '/^\t+(\/|@rpath\/)/ { print $1 }' | \
 	grep -v '@executable_path.*' | \
 	while read _library_name; do
 		local _library_path="${_library_name}"
+
+		# Resolve @rpath references (e.g. Homebrew's brotli libraries refer to
+		# each other this way): look next to the referencing library first,
+		# then in Homebrew's lib directory.
+		case "${_library_name}" in
+			@rpath/*)
+				local _rpath_name="${_library_name#@rpath/}"
+				_library_path="${_origin_dir}/${_rpath_name}"
+				if [ ! -e "${_library_path}" ] && command -v brew >/dev/null; then
+					_library_path="$(brew --prefix)/lib/${_rpath_name}"
+				fi
+				;;
+		esac
 
 		# If the library isn't available at the stored path, it may be
 		# stored inside the sysroot (when cross-compiling for example)
 		if [ ! -e "${_library_path}" -a -n "${_sysroot}" ]; then
 			_library_path="${_sysroot}${_library_path}"
 		fi
+
+		# Skip system libraries, e.g. libraries in /usr/lib,
+		# as well as any system frameworks.
+		if echo ${_library_path} | egrep -q "(^/usr/lib|^${_sysroot}/usr/lib|/System/Library/Frameworks)"; then
+			continue
+		fi
+
 		# If the library still isn't available there, there might be a YAML
 		# stub instead in more recent SDKs; if we find one of those, the
 		# library is part of the base install and doesn't need to be bundled
@@ -111,9 +140,39 @@ bundle_dependencies() {
 		fi
 
 		# And also recursively bundle the dependencies of this dependency.
-		bundle_dependencies "${_bundle_path}"
+		bundle_dependencies "${_bundle_path}" "$(dirname "${_library_path}")"
 	done
 }
 
 mkdir -p "${_frameworks_folder_path}"
 bundle_dependencies "${_executable_path}"
+
+# Qt loads its plugins at runtime, so otool doesn't list them either. Once the
+# Qt libraries are bundled, Qt cannot find its plugins relative to its
+# installation anymore, so put them in Contents/PlugIns and tell Qt via qt.conf.
+for _plugin in "${_qt_plugins[@]}"; do
+	if [ ! -e "${_plugin}" ]; then
+		echo "Cannot find Qt plugin ${_plugin}." >&2
+		exit 1
+	fi
+	_category="$(basename "$(dirname "${_plugin}")")"
+	_plugin_path="${_plugins_folder_path}/${_category}/$(basename "${_plugin}")"
+	echo "Bundling Qt plugin '${_plugin}'..."
+	mkdir -p "${_plugins_folder_path}/${_category}"
+	cp "${_plugin}" "${_plugin_path}"
+	chmod u+w "${_plugin_path}"
+	bundle_dependencies "${_plugin_path}" "$(dirname "${_plugin}")"
+done
+if [ ${#_qt_plugins[@]} -gt 0 ]; then
+	mkdir -p "${_contents_folder}/Resources"
+	printf '[Paths]\nPlugins = PlugIns\n' > "${_contents_folder}/Resources/qt.conf"
+fi
+
+# install_name_tool invalidates code signatures, and arm64 binaries must be
+# signed to run at all, so re-sign everything ad hoc.
+if command -v codesign >/dev/null; then
+	# Qt framework binaries are bundled without a .dylib suffix (QtCore, ...)
+	for _f in "${_frameworks_folder_path}"/* "${_plugins_folder_path}"/*/* "${_executable_path}"; do
+		[ -f "${_f}" ] && codesign --force -s - "${_f}"
+	done
+fi

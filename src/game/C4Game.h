@@ -232,6 +232,8 @@ public:
 	void SetDefaultGamma();
 
 	std::unique_ptr<C4ScriptGuiWindow> ScriptGuiRoot;
+	// C4ValueNumbers retains this value until serialization finishes.
+	std::unique_ptr<C4Value> SavedScriptGuiValue;
 protected:
 	void Default();
 	void InitInEarth();
@@ -243,6 +245,7 @@ protected:
 	void InitEnvironment();
 	void CloseScenario();
 	void DeleteObjects(bool fDeleteInactive);
+	void PrepareRenderInterpolation();
 	void ExecObjects();
 	void Ticks();
 	bool CheckObjectEnumeration();

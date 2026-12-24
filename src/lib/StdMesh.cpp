@@ -85,11 +85,12 @@ namespace
 		return std::max(std::max(z1, z2), z3);
 	}
 
-	void SortFacesArray(const StdMeshVertex* vertices, std::vector<StdMeshFace>& faces, StdSubMeshInstance::FaceOrdering face_ordering, const StdMeshMatrix& trans)
+	bool SortFacesArray(const StdMeshVertex* vertices, std::vector<StdMeshFace>& faces, StdSubMeshInstance::FaceOrdering face_ordering, const StdMeshMatrix& trans)
 	{
-		if(faces.empty()) return;
+		if(faces.empty()) return false;
 
-		std::vector<StdMeshFaceOrderHelper> helpers(faces.size());
+		thread_local std::vector<StdMeshFaceOrderHelper> helpers;
+		helpers.resize(faces.size());
 		for(unsigned int i = 0; i < faces.size(); ++i)
 		{
 			helpers[i].i = i;
@@ -117,26 +118,21 @@ namespace
 		//    See http://bugs.openclonk.org/view.php?id=984.
 		StdMesh_tim_sort(&helpers[0], helpers.size());
 
-		std::vector<StdMeshFace> new_faces(faces.size());
-		switch(face_ordering)
-		{
-		case StdSubMeshInstance::FO_Fixed:
-			assert(false);
-			break;
-		case StdSubMeshInstance::FO_FarthestToNearest:
-			for(unsigned int i = 0; i < faces.size(); ++i)
-				new_faces[i] = faces[helpers[i].i];
-			break;
-		case StdSubMeshInstance::FO_NearestToFarthest:
-			for(unsigned int i = 0; i < faces.size(); ++i)
-				new_faces[i] = faces[helpers[faces.size() - i - 1].i];
-			break;
-		default:
-			assert(false);
-			break;
-		}
+		assert(face_ordering != StdSubMeshInstance::FO_Fixed);
+		if (face_ordering == StdSubMeshInstance::FO_NearestToFarthest)
+			std::reverse(helpers.begin(), helpers.end());
 
-		faces.swap(new_faces);
+		// Already sorted faces are common when only the camera moved.
+		size_t first = 0;
+		while (first < faces.size() && helpers[first].i == first) ++first;
+		if (first == faces.size()) return false;
+
+		thread_local std::vector<StdMeshFace> new_faces;
+		new_faces.resize(faces.size());
+		for (size_t i = first; i < faces.size(); ++i)
+			new_faces[i] = faces[helpers[i].i];
+		std::copy(new_faces.begin() + first, new_faces.end(), faces.begin() + first);
+		return true;
 	}
 
 	// Serialize a ValueProvider with StdCompiler
@@ -288,6 +284,8 @@ namespace
 
 StdMeshTransformation StdMeshTrack::GetTransformAt(float time, float length) const
 {
+	if (Frames.empty()) return StdMeshTransformation::Identity();
+
 	std::map<float, StdMeshKeyFrame>::const_iterator iter = Frames.lower_bound(time);
 
 	// We are at or before the first keyframe. This short typically not
@@ -827,7 +825,7 @@ StdMeshInstanceAnimationNode::~StdMeshInstanceAnimationNode()
 	}
 }
 
-bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation)
+bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation, float alpha)
 {
 	StdMeshTransformation combine_with;
 	StdMeshTrack* track;
@@ -837,7 +835,28 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 	case LeafNode:
 		track = Leaf.Animation->Tracks[bone];
 		if (!track) return false;
-		transformation = track->GetTransformAt(fixtof(Leaf.Position->Value), Leaf.Animation->Length);
+	{
+		float pos = fixtof(Leaf.Position->Value);
+		if (alpha < 1.0f && Leaf.Position->HasPrevValue)
+		{
+			const float prev = Leaf.Position->PrevValue;
+			const float len = Leaf.Animation->Length;
+			float delta = pos - prev;
+			if (len > 0.0f)
+			{
+				// Handle wrap-around for looping animations cleanly
+				if (delta < -len * 0.5f) delta += len;
+				else if (delta > len * 0.5f) delta -= len;
+				pos = std::fmod(prev + delta * alpha, len);
+				if (pos < 0.0f) pos += len;
+			}
+			else
+			{
+				pos = prev + delta * alpha;
+			}
+		}
+		transformation = track->GetTransformAt(pos, Leaf.Animation->Length);
+	}
 		return true;
 	case CustomNode:
 		if(bone == Custom.BoneIndex)
@@ -846,13 +865,20 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 			return false;
 		return true;
 	case LinearInterpolationNode:
-		if (!LinearInterpolation.ChildLeft->GetBoneTransform(bone, transformation))
-			return LinearInterpolation.ChildRight->GetBoneTransform(bone, transformation);
-		if (!LinearInterpolation.ChildRight->GetBoneTransform(bone, combine_with))
+	{
+		if (!LinearInterpolation.ChildLeft->GetBoneTransform(bone, transformation, alpha))
+			return LinearInterpolation.ChildRight->GetBoneTransform(bone, transformation, alpha);
+		if (!LinearInterpolation.ChildRight->GetBoneTransform(bone, combine_with, alpha))
 			return true; // First Child affects bone
 
-		transformation = StdMeshTransformation::Nlerp(transformation, combine_with, fixtof(LinearInterpolation.Weight->Value));
+		float weight = fixtof(LinearInterpolation.Weight->Value);
+		if (alpha < 1.0f && LinearInterpolation.Weight->HasPrevValue)
+		{
+			weight = Clamp(LinearInterpolation.Weight->PrevValue + (weight - LinearInterpolation.Weight->PrevValue) * alpha, 0.0f, 1.0f);
+		}
+		transformation = StdMeshTransformation::Nlerp(transformation, combine_with, weight);
 		return true;
+	}
 	default:
 		assert(false);
 		return false;
@@ -1116,11 +1142,14 @@ StdMeshInstance::~StdMeshInstance()
 void StdMeshInstance::SetFaceOrdering(FaceOrdering ordering)
 {
 #ifndef USE_CONSOLE
+	bool changed = false;
 	for (unsigned int i = 0; i < Mesh->GetNumSubMeshes(); ++i)
+	{
+		const auto previous = SubMeshInstances[i]->GetFaceOrdering();
 		SubMeshInstances[i]->SetFaceOrdering(*this, Mesh->GetSubMesh(i), ordering);
-
-	// Faces have been reordered: upload new order to GPU
-	UpdateIBO();
+		changed |= previous != SubMeshInstances[i]->GetFaceOrdering();
+	}
+	if (changed) UpdateIBO();
 
 	// Update attachments (only own meshes for now... others might be displayed both attached and non-attached...)
 	// still not optimal.
@@ -1133,11 +1162,14 @@ void StdMeshInstance::SetFaceOrdering(FaceOrdering ordering)
 void StdMeshInstance::SetFaceOrderingForClrModulation(uint32_t clrmod)
 {
 #ifndef USE_CONSOLE
+	bool changed = false;
 	for (unsigned int i = 0; i < Mesh->GetNumSubMeshes(); ++i)
+	{
+		const auto previous = SubMeshInstances[i]->GetFaceOrdering();
 		SubMeshInstances[i]->SetFaceOrderingForClrModulation(*this, Mesh->GetSubMesh(i), clrmod);
-
-	// Faces have been reordered: upload new order to GPU
-	UpdateIBO();
+		changed |= previous != SubMeshInstances[i]->GetFaceOrdering();
+	}
+	if (changed) UpdateIBO();
 
 	// Update attachments (only own meshes for now... others might be displayed both attached and non-attached...)
 	// still not optimal.
@@ -1466,12 +1498,13 @@ size_t StdMeshInstance::GetBoneCount() const
 		return BoneTransforms.size();
 }
 
-bool StdMeshInstance::UpdateBoneTransforms()
+bool StdMeshInstance::UpdateBoneTransforms(float alpha)
 {
-	bool was_dirty = BoneTransformsDirty;
+	const bool needs_update = BoneTransformsDirty || (!AnimationStack.empty() && BoneTransformsAlpha != alpha);
+	bool was_dirty = needs_update;
 
 	// Nothing changed since last time
-	if (BoneTransformsDirty)
+	if (needs_update)
 	{
 		// Compute transformation matrix for each bone.
 		for (unsigned int i = 0; i < BoneTransforms.size(); ++i)
@@ -1488,12 +1521,12 @@ bool StdMeshInstance::UpdateBoneTransforms()
 				if (have_transform)
 				{
 					StdMeshTransformation other;
-					if (j->GetBoneTransform(i, other))
+					if (j->GetBoneTransform(i, other, alpha))
 						Transformation = StdMeshTransformation::Nlerp(Transformation, other, 1.0f); // TODO: Allow custom weighing for slot combination
 				}
 				else
 				{
-					have_transform = j->GetBoneTransform(i, Transformation);
+					have_transform = j->GetBoneTransform(i, Transformation, alpha);
 				}
 			}
 
@@ -1510,15 +1543,15 @@ bool StdMeshInstance::UpdateBoneTransforms()
 				if (parent) BoneTransforms[i] = BoneTransforms[parent->Index] * BoneTransforms[i];
 			}
 		}
+		BoneTransformsAlpha = alpha;
 	}
 
 	// Update attachment's attach transformations. Note this is done recursively.
 	for (auto attach : AttachChildren)
 	{
-		const bool ChildBoneTransformsDirty = attach->Child->BoneTransformsDirty;
-		attach->Child->UpdateBoneTransforms();
+		const bool child_updated = attach->Child->UpdateBoneTransforms(alpha);
 
-		if (BoneTransformsDirty || ChildBoneTransformsDirty || attach->FinalTransformDirty)
+		if (needs_update || child_updated || attach->FinalTransformDirty)
 		{
 			was_dirty = true;
 
@@ -1550,6 +1583,7 @@ bool StdMeshInstance::UpdateBoneTransforms()
 void StdMeshInstance::ReorderFaces(StdMeshMatrix* global_trans)
 {
 #ifndef USE_CONSOLE
+	bool changed = false;
 	for (auto & SubMeshInstance : SubMeshInstances)
 	{
 		StdSubMeshInstance& inst = *SubMeshInstance;
@@ -1562,14 +1596,13 @@ void StdMeshInstance::ReorderFaces(StdMeshMatrix* global_trans)
 				vertices = &inst.GetSubMesh().GetVertices()[0];
 			else
 				vertices = &GetSharedVertices()[0];
-			SortFacesArray(vertices, inst.Faces, inst.CurrentFaceOrdering, global_trans ? *global_trans : StdMeshMatrix::Identity());
+			changed |= SortFacesArray(vertices, inst.Faces, inst.CurrentFaceOrdering, global_trans ? *global_trans : StdMeshMatrix::Identity());
 		}
 	}
 
 	// TODO: Also reorder submeshes, attached meshes and include AttachTransformation for attached meshes...
 
-	// Faces have been reordered: upload new order to GPU
-	UpdateIBO();
+	if (changed) UpdateIBO();
 #endif
 }
 
@@ -1839,6 +1872,8 @@ bool StdMeshInstance::ExecuteAnimationNode(AnimationNode* node)
 
 	assert(provider);
 	const C4Real old_value = provider->Value;
+	provider->PrevValue = fixtof(old_value);
+	provider->HasPrevValue = true;
 
 	if (!provider->Execute())
 	{

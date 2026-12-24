@@ -90,7 +90,7 @@ public:
 	C4EditCursor    EditCursor;
 
 	int FrameCounter;
-	int Time,FPS;
+	int Time{0}, FPS{0}, RenderFPS{0};
 
 	// Script MRU: Keep track of recent script executions in global and local windows
 	enum RecentScriptInputLists

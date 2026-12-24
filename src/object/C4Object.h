@@ -124,6 +124,9 @@ public:
 	uint32_t lightColor;
 	C4Real fix_x,fix_y,fix_r; // SyncClearance-Fix //
 	C4Real xdir,ydir,rdir;
+	// Render-only previous tick state for sub-tick interpolation (NoSave)
+	float prev_x{0.0f}, prev_y{0.0f}, prev_r{0.0f};
+	bool interp_valid{false};
 	int32_t iLastAttachMovementFrame; // last frame in which Attach-movement by a SolidMask was done
 	bool Mobile;
 	bool Unsorted; // NoSave //
@@ -290,6 +293,23 @@ public:
 	inline C4Real GetFixedX() const { return fix_x; }
 	inline C4Real GetFixedY() const { return fix_y; }
 	inline C4Real GetFixedR() const { return fix_r; }
+	void SaveRenderInterpolationState()
+	{
+		prev_x = fixtof(fix_x);
+		prev_y = fixtof(fix_y);
+		prev_r = fixtof(fix_r);
+		interp_valid = true;
+	}
+	void ResetRenderInterpolation()
+	{
+		prev_x = fixtof(fix_x);
+		prev_y = fixtof(fix_y);
+		prev_r = fixtof(fix_r);
+		interp_valid = false;
+	}
+	float GetRenderX() const;
+	float GetRenderY() const;
+	float GetRenderR() const;
 	BYTE GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
 	BYTE GetMomentum(C4Real &rxdir, C4Real &rydir) const;
 	C4Real GetSpeed() const;

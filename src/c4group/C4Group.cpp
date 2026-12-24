@@ -2221,6 +2221,7 @@ bool C4Group::OpenMother()
 
 int C4Group::PreCacheEntries(const char *szSearchPattern, bool cache_previous)
 {
+	if (p->SourceType == P::ST_Unpacked) return 0;
 	assert(szSearchPattern);
 	int result = 0;
 	// pre-load entries to memory. return number of loaded entries.

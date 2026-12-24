@@ -716,12 +716,8 @@ namespace
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 	}
 
-	void RenderSubMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity)
+	void RenderSubMeshImpl(const std::vector<BoneTransform>& bones, const StdMeshMatrix& normalMatrixTranspose, const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity)
 	{
-		// Don't render with degenerate matrix
-		if (fabs(modelviewMatrix.Determinant()) < 1e-6)
-			return;
-
 		const StdMeshMaterial& material = instance.GetMaterial();
 		assert(material.BestTechniqueIndex != -1);
 		const StdMeshMaterialTechnique& technique = material.Techniques[material.BestTechniqueIndex];
@@ -736,23 +732,24 @@ namespace
 		const bool ForceSoftwareTransform = pGL->Workarounds.ForceSoftwareTransform;
 		GLuint pretransform_vbo;
 
-		std::vector<BoneTransform> bones;
-		if (!ForceSoftwareTransform)
-		{
-			bones = CookBoneTransforms(mesh_instance);
-		}
-		else
+		if (ForceSoftwareTransform)
 		{
 			glGenBuffers(1, &pretransform_vbo);
 			PretransformMeshVertices(mesh_instance, instance, pretransform_vbo);
 		}
-		// Modelview matrix does not change between passes, so cache it here
-		const StdMeshMatrix normalMatrixTranspose = StdMeshMatrix::Inverse(modelviewMatrix);
-
 		// Render each pass
 		for (unsigned int i = 0; i < technique.Passes.size(); ++i)
 		{
 			const StdMeshMaterialPass& pass = technique.Passes[i];
+
+			assert(pass.Program.get() != nullptr);
+
+			// Skip unavailable passes before changing GL state.
+			int ssc = 0;
+			if (dwBlitMode & C4GFXBLIT_MOD2) ssc |= C4SSC_MOD2;
+			if (pFoW != nullptr) ssc |= C4SSC_LIGHT;
+			const C4Shader* shader = pass.Program->Program->GetShader(ssc);
+			if (!shader) continue;
 
 			if (!pass.DepthCheck)
 				glDisable(GL_DEPTH_TEST);
@@ -809,14 +806,6 @@ namespace
 					glBlendFunc(OgreBlendTypeToGL(pass.SceneBlendFactors[0]), GL_ONE);
 			}
 
-			assert(pass.Program.get() != nullptr);
-
-			// Upload all parameters to the shader
-			int ssc = 0;
-			if (dwBlitMode & C4GFXBLIT_MOD2) ssc |= C4SSC_MOD2;
-			if (pFoW != nullptr) ssc |= C4SSC_LIGHT;
-			const C4Shader* shader = pass.Program->Program->GetShader(ssc);
-			if (!shader) return;
 			C4ShaderCall call(shader);
 			call.Start();
 
@@ -1007,9 +996,16 @@ namespace
 		if(dwBlitMode & C4GFXBLIT_WIREFRAME)
 			glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
-		// Render each submesh
-		for (unsigned int i = 0; i < mesh.GetNumSubMeshes(); ++i)
-			RenderSubMeshImpl(projectionMatrix, modelviewMatrix, instance, instance.GetSubMeshOrdered(i), dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+		// All submeshes share the same pose and normal matrix.
+		if (mesh.GetNumSubMeshes() && std::abs(modelviewMatrix.Determinant()) >= 1e-6)
+		{
+			const auto normalMatrix = StdMeshMatrix::Inverse(modelviewMatrix);
+			std::vector<BoneTransform> bones;
+			if (!pGL->Workarounds.ForceSoftwareTransform)
+				bones = CookBoneTransforms(instance);
+			for (unsigned int i = 0; i < mesh.GetNumSubMeshes(); ++i)
+				RenderSubMeshImpl(bones, normalMatrix, projectionMatrix, modelviewMatrix, instance, instance.GetSubMeshOrdered(i), dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+		}
 
 		// reset old mode to prevent rendering errors
 		if(dwBlitMode & C4GFXBLIT_WIREFRAME)

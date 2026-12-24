@@ -1137,12 +1137,12 @@ bool C4ScenarioListLoader::RegularFolder::DoLoadContents(C4ScenarioListLoader *p
 		{
 			StdStrBuf sChildFilename(szChildFilename);
 			szChildFilename = GetFilename(szChildFilename);
-			// progress callback
-			if (!pLoader->DoProcessCallback(iCountLoaded, iCountTotal, szChildFilename)) return false;
 			// Ignore directory navigation entries and CVS folders
 			if (C4Group_TestIgnore(szChildFilename)) continue;
 			if (names.find(szChildFilename) != names.end()) continue;
 			names.insert(szChildFilename);
+			// progress callback
+			if (!pLoader->DoProcessCallback(iCountLoaded, iCountTotal, szChildFilename)) return false;
 			// filename okay; create this item
 			Entry *pNewEntry = Entry::CreateEntryForFile(sChildFilename, pLoader, this);
 			if (pNewEntry)
@@ -1214,7 +1214,13 @@ void C4ScenarioListLoader::EndActivity()
 
 bool C4ScenarioListLoader::DoProcessCallback(int32_t iProgress, int32_t iMaxProgress, const char *current_load_info)
 {
-	this->iProgress = iProgress;
+	// Bound event pumping and progress painting during fast directory scans.
+	static C4TimeMilliseconds lastUpdate = C4TimeMilliseconds::NegativeInfinity;
+	const auto now = C4TimeMilliseconds::Now();
+	if (iProgress > 0 && iProgress < iMaxProgress && now < lastUpdate + 50)
+		return !fAbortThis;
+	lastUpdate = now;
+	this->iProgress = std::min(iProgress, iMaxProgress);
 	this->iMaxProgress = iMaxProgress;
 	this->current_load_info.Copy(current_load_info);
 	// callback to dialog

@@ -43,6 +43,9 @@
 #include "object/C4ObjectMenu.h"
 #include "platform/C4GamePadCon.h"
 #include "player/C4PlayerList.h"
+#ifdef _WIN32
+#include "platform/C4windowswrapper.h"
+#endif
 
 C4Player::C4Player() : C4PlayerInfoCore()
 {
@@ -420,10 +423,17 @@ bool C4Player::Save()
 	// Log
 	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename));
 	::GraphicsSystem.MessageBoard->EnsureLastMessage();
-	// copy player to save somewhere else
-	char szPath[_MAX_PATH + 1];
-	SCopy(Config.AtTempPath(C4CFN_TempPlayer), szPath, _MAX_PATH);
-	MakeTempFilename(szPath);
+	// Stage beside the original so replacement never crosses file systems.
+	StdCopyStrBuf staging(Filename);
+	staging.Append(".tmp");
+	MakeTempFilename(&staging);
+	const char *szPath = staging.getData();
+	if (staging.getLength() > _MAX_PATH || ItemExists(szPath)) return false;
+	struct Cleanup
+	{
+		const char *path;
+		~Cleanup() { if (ItemExists(path)) EraseItem(path); }
+	} cleanup{szPath};
 	// For local players, we save over the old player file, as there might
 	// be all kinds of non-essential stuff in it. For non-local players, we
 	// just re-create it every time (it's temporary anyway).
@@ -431,7 +441,7 @@ bool C4Player::Save()
 	{
 		// But make sure to copy it first so full hard (flgr stupid) disks
 		// won't corrupt any player files...
-		C4Group_CopyItem(Filename, szPath);
+		if (!C4Group_CopyItem(Filename, szPath)) return false;
 	}
 	else
 	{
@@ -453,9 +463,29 @@ bool C4Player::Save()
 	                          pDRes = nullptr;
 	bool fOfficial = pRes && ::Control.isCtrlHost();
 	if (pRes) pDRes = pRes->Derive();
-	// move back
-	if (ItemExists(Filename)) EraseItem(Filename);
-	if (!C4Group_MoveItem(szPath, Filename)) return false;
+	if (DirectoryExists(Filename))
+	{
+		// Nonempty directories cannot be replaced by rename. Keep a rollback copy.
+		StdCopyStrBuf backup(staging);
+		backup.Append(".bak");
+		if (backup.getLength() > _MAX_PATH || ItemExists(backup.getData()) ||
+		    !RenameFile(Filename, backup.getData())) return false;
+		if (!RenameFile(szPath, Filename))
+		{
+			if (!RenameFile(backup.getData(), Filename))
+				LogF("Player backup retained at %s", backup.getData());
+			return false;
+		}
+		EraseItem(backup.getData());
+	}
+	else
+	{
+#ifdef _WIN32
+		if (!MoveFileExW(GetWideChar(szPath), GetWideChar(Filename), MOVEFILE_REPLACE_EXISTING)) return false;
+#else
+		if (!RenameFile(szPath, Filename)) return false;
+#endif
+	}
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
 	// Success
@@ -1123,6 +1153,7 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	if (pComp->isDeserializer())
 	{
 		SoundModifier.Denumerate(numbers);
+		ResetRenderInterpolation();
 	}
 
 	// Keys held down
@@ -1203,6 +1234,60 @@ void C4Player::UpdateView()
 	}
 }
 
+float C4Player::GetRenderViewX() const
+{
+	switch (ViewMode)
+	{
+	case C4PVM_Cursor:
+	{
+		C4Object *pViewObj = ViewCursor ? ViewCursor : Cursor;
+		if (pViewObj && pViewObj->Status)
+			return pViewObj->GetRenderX();
+		break;
+	}
+	case C4PVM_Target:
+		if (ViewTarget && ViewTarget->Status)
+			return ViewTarget->GetRenderX();
+		break;
+	case C4PVM_Scrolling:
+		if (prevViewValid)
+		{
+			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			if (alpha < 1.0f)
+				return prevViewX + (fixtof(ViewX) - prevViewX) * alpha;
+		}
+		break;
+	}
+	return fixtof(ViewX);
+}
+
+float C4Player::GetRenderViewY() const
+{
+	switch (ViewMode)
+	{
+	case C4PVM_Cursor:
+	{
+		C4Object *pViewObj = ViewCursor ? ViewCursor : Cursor;
+		if (pViewObj && pViewObj->Status)
+			return pViewObj->GetRenderY();
+		break;
+	}
+	case C4PVM_Target:
+		if (ViewTarget && ViewTarget->Status)
+			return ViewTarget->GetRenderY();
+		break;
+	case C4PVM_Scrolling:
+		if (prevViewValid)
+		{
+			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			if (alpha < 1.0f)
+				return prevViewY + (fixtof(ViewY) - prevViewY) * alpha;
+		}
+		break;
+	}
+	return fixtof(ViewY);
+}
+
 void C4Player::DefaultRuntimeData()
 {
 	Status=0;
@@ -1218,6 +1303,7 @@ void C4Player::DefaultRuntimeData()
 	RetireDelay=0;
 	ViewMode=C4PVM_Cursor;
 	ViewX=ViewY=0;
+	ResetRenderInterpolation();
 	ViewTarget=nullptr;
 	ShowStartup=true;
 	Wealth=0;

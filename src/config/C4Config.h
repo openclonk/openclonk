@@ -114,6 +114,8 @@ public:
 	int32_t NoOffscreenBlits; // if set, all blits to non-primary-surfaces are emulated
 	int32_t MultiSampling; // multisampling samples
 	int32_t AutoFrameSkip; // if true, gfx frames are skipped when they would slow down the game
+	int32_t VSync; // 0: off, 1: vertical sync enabled
+	int32_t MaxFPS; // render FPS cap (0 = unlimited / VSync paced)
 	int32_t DebugOpenGL; // if true, enables OpenGL debugging
 	int32_t MouseCursorSize; // size in pixels
 

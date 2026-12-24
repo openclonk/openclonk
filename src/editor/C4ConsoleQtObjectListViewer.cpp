@@ -55,9 +55,14 @@ void C4ConsoleQtObjectListModel::Invalidate()
 			this->changePersistentIndex(idx, new_index);
 		}
 	}
-	QModelIndex topLeft = index(0, 0, QModelIndex());
-	QModelIndex bottomRight = index(last_row_count, columnCount() - 1, QModelIndex());
-	emit dataChanged(topLeft, bottomRight);
+	// index() looks rows up in the current object list, so use its current size
+	int row_count = rowCount(QModelIndex());
+	if (row_count > 0)
+	{
+		QModelIndex topLeft = index(0, 0, QModelIndex());
+		QModelIndex bottomRight = index(row_count - 1, columnCount() - 1, QModelIndex());
+		emit dataChanged(topLeft, bottomRight);
+	}
 	emit layoutChanged();
 }
 
@@ -162,7 +167,8 @@ QModelIndex C4ConsoleQtObjectListModel::index(int row, int column, const QModelI
 		}
 		else
 		{
-			// Main object list
+			// Main object list after the static entries
+			index -= IDX_Objects;
 			for (C4Object *obj : ::Objects)
 			{
 				if (obj && obj->Status && !obj->Contained)
@@ -209,14 +215,18 @@ QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByItem(C4PropList *item) co
 	}
 	else if (obj)
 	{
-		// Positions for object items
-		row = IDX_Objects;
+		// Positions for object items, counted like in rowCount() and index()
 		const C4ObjectList *list = &::Objects;
-		if (obj->Contained) list = &(obj->Contained->Contents);
+		row = IDX_Objects;
+		if (obj->Contained)
+		{
+			list = &(obj->Contained->Contents);
+			row = 0;
+		}
 		for (C4Object *cobj : *list)
 		{
 			if (cobj == obj) break;
-			if (cobj && cobj->Status) ++row;
+			if (cobj && cobj->Status && (obj->Contained || !cobj->Contained)) ++row;
 		}
 	}
 	else

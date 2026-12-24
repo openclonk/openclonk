@@ -21,9 +21,9 @@ pkgs.stdenv.mkDerivation rec {
   dontStrip = true;
 
   buildInputs = with pkgs; [
-    SDL2 libvorbis libogg libjpeg libpng freetype glew tinyxml
-    openal freealut readline
-  ] ++ stdenv.lib.optional withEditor qt5.full;
+    sdl3 libvorbis libogg libjpeg libpng freetype glew tinyxml-2
+    openal readline
+  ] ++ stdenv.lib.optional withEditor qt6.qtbase;
 
   cmakeFlags = [ "-DCMAKE_AR=${pkgs.gcc-unwrapped}/bin/gcc-ar" "-DCMAKE_RANLIB=${pkgs.gcc-unwrapped}/bin/gcc-ranlib" ];
 

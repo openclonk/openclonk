@@ -33,6 +33,7 @@
 #include "gui/C4MessageInput.h"
 #ifdef _WIN32
 #include "gui/C4UpdateDlg.h"
+#include <mmsystem.h>
 #endif
 #include "gui/C4Startup.h"
 #include "landscape/C4Particles.h"
@@ -173,7 +174,14 @@ bool C4Application::DoInit(int argc, char * argv[])
 	if (!isEditor)
 	{
 		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
+		{
 			pWindow->SetSize(Config.Graphics.WindowX, Config.Graphics.WindowY);
+			// SetVideoMode did not report a resolution; set up surface size and clipper from the
+			// actual drawable size so drawing does not stay clipped away until a resize event.
+			C4Rect rcWindow;
+			if (pWindow->GetSize(&rcWindow) && rcWindow.Wdt > 0 && rcWindow.Hgt > 0)
+				OnResolutionChanged(rcWindow.Wdt, rcWindow.Hgt);
+		}
 	}
 
 	// Initialize gamepad
@@ -655,8 +663,9 @@ void C4Application::QuitGame()
 	}
 }
 
-void C4Application::GameTick()
+bool C4Application::GameTick()
 {
+	bool advanced = false;
 	// Exec depending on game state
 	switch (AppState)
 	{
@@ -670,6 +679,7 @@ void C4Application::GameTick()
 		if (!PreInit()) Quit();
 		break;
 	case C4AS_Startup:
+		GraphicsSystem.Tick();
 		SoundSystem.Execute();
 		MusicSystem.Execute();
 		if (pGamePadControl) pGamePadControl->Execute();
@@ -722,7 +732,9 @@ void C4Application::GameTick()
 	case C4AS_Game:
 		// Game
 		if (Game.IsRunning)
-			Game.Execute();
+			advanced = Game.Execute();
+		if (!isEditor) FullScreen.Tick();
+		GraphicsSystem.Tick();
 		// Sound
 		SoundSystem.Execute();
 		MusicSystem.Execute();
@@ -730,6 +742,7 @@ void C4Application::GameTick()
 		if (pGamePadControl) pGamePadControl->Execute();
 		break;
 	}
+	return advanced;
 }
 
 void C4Application::Draw()
@@ -858,6 +871,7 @@ bool C4Application::FullScreenMode()
 
 // *** C4ApplicationGameTimer
 
+#ifdef USE_CONSOLE
 C4ApplicationGameTimer::C4ApplicationGameTimer()
 		: CStdMultimediaTimerProc(26),
 		tLastGameTick(C4TimeMilliseconds::NegativeInfinity)
@@ -920,3 +934,337 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 }
 
 bool  C4ApplicationGameTimer::IsLowPriority() { return true; }
+
+#else
+C4ApplicationGameTimer::C4ApplicationGameTimer()
+{
+#ifdef _WIN32
+	if (Config.General.MMTimer)
+	{
+		TIMECAPS tc;
+		if (timeGetDevCaps(&tc, sizeof(tc)) == TIMERR_NOERROR)
+		{
+			winTimerResolution = Clamp<UINT>(1, tc.wPeriodMin, tc.wPeriodMax);
+			timeBeginPeriod(winTimerResolution);
+		}
+	}
+	// High-resolution manual-reset waitable timer avoids Windows 10/11 background
+	// timer coalescing (critical for headless servers and background multiplayer)
+	// and gives sub-millisecond frame pacing for 60/120/144+ FPS.
+	using CreateWaitableTimerExWFn = HANDLE(WINAPI *)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
+	constexpr DWORD kManualReset = 0x00000001;
+	constexpr DWORD kHighResolution = 0x00000002;
+	if (HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll"))
+	{
+		if (auto fn = reinterpret_cast<CreateWaitableTimerExWFn>(GetProcAddress(kernel32, "CreateWaitableTimerExW")))
+		{
+			hWaitableTimer = fn(nullptr, nullptr, kManualReset | kHighResolution, TIMER_ALL_ACCESS);
+		}
+	}
+	if (!hWaitableTimer)
+	{
+		hWaitableTimer = CreateWaitableTimerW(nullptr, TRUE, nullptr);
+	}
+	if (hWaitableTimer)
+	{
+		ArmWaitableTimer(Duration::zero());
+	}
+#endif
+}
+
+C4ApplicationGameTimer::~C4ApplicationGameTimer()
+{
+#ifdef _WIN32
+	if (hWaitableTimer)
+	{
+		CloseHandle(hWaitableTimer);
+		hWaitableTimer = nullptr;
+	}
+	if (winTimerResolution)
+	{
+		timeEndPeriod(winTimerResolution);
+		winTimerResolution = 0;
+	}
+#endif
+}
+
+#ifdef _WIN32
+void C4ApplicationGameTimer::ArmWaitableTimer(Duration waitUs)
+{
+	if (!hWaitableTimer) return;
+	std::lock_guard<std::mutex> lock(timerMutex);
+	LARGE_INTEGER dueTime;
+	if (bForceNextTick.load(std::memory_order_acquire) || waitUs <= Duration::zero())
+	{
+		dueTime.QuadPart = 0;
+	}
+	else
+	{
+		// Relative time in 100-nanosecond intervals (negative = relative)
+		dueTime.QuadPart = -static_cast<LONGLONG>(waitUs.count()) * 10;
+	}
+	SetWaitableTimer(hWaitableTimer, &dueTime, 0, nullptr, nullptr, FALSE);
+}
+#endif
+
+void C4ApplicationGameTimer::SetGameTickDelay(uint32_t iDelay)
+{
+	iGameTickDelay = iDelay;
+#ifdef _WIN32
+	if (hWaitableTimer)
+	{
+		ArmWaitableTimer(ComputeWaitDuration());
+	}
+#endif
+	Changed();
+}
+
+void C4ApplicationGameTimer::Set()
+{
+	bForceNextTick.store(true, std::memory_order_release);
+#ifdef _WIN32
+	if (hWaitableTimer)
+	{
+		ArmWaitableTimer(Duration::zero());
+		return;
+	}
+#endif
+	Notify();
+}
+
+C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval() const
+{
+	if (!Application.Active)
+	{
+		// Match C4GraphicsSystem::MAX_BACKGROUND_FPS (5 FPS) when unfocused
+		return Duration(200000);
+	}
+	if (Config.Graphics.MaxFPS > 0)
+	{
+		return Duration(1000000 / Config.Graphics.MaxFPS);
+	}
+	if (!Application.isEditor)
+	{
+		if (Config.Graphics.VSync)
+		{
+			// When VSync is active and actually blocking on swap, let SwapWindow pace rendering.
+			if (pDraw && pDraw->IsVSyncActive() && !vsyncFallbackActive)
+			{
+				return Duration::zero();
+			}
+		}
+		else
+		{
+			// VSync off and MaxFPS == 0: uncapped
+			return Duration::zero();
+		}
+	}
+	// Editor (Qt disables VSync) or non-blocking VSync fallback: cap to display refresh rate
+	int32_t refresh_hz = Config.Graphics.RefreshRate;
+#ifdef USE_SDL_MAINLOOP
+	if (FullScreen.window)
+		if (const auto *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(FullScreen.window)))
+			refresh_hz = static_cast<int32_t>(mode->refresh_rate + 0.5f);
+#endif
+	if (refresh_hz <= 0) refresh_hz = 60;
+	return Duration(1000000 / refresh_hz);
+}
+
+C4ApplicationGameTimer::Duration C4ApplicationGameTimer::ComputeWaitDuration() const
+{
+	if (!initialized || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire) || Application.IsInImmediateState())
+	{
+		return Duration::zero();
+	}
+
+	const TimePoint now = Clock::now();
+	const Duration simInterval = std::chrono::milliseconds(iGameTickDelay);
+	const Duration elapsed = std::chrono::duration_cast<Duration>(now - lastTime);
+	Duration simRemaining = simInterval - (simAccumulator + elapsed);
+	if (simRemaining < Duration::zero()) simRemaining = Duration::zero();
+
+	Duration waitUs = simRemaining;
+
+	const Duration renderInterval = GetTargetRenderInterval();
+	if (renderInterval == Duration::zero()) return Duration::zero();
+	else
+	{
+		Duration renderRemaining = std::chrono::duration_cast<Duration>(nextRenderTime - now);
+		if (renderRemaining < Duration::zero()) renderRemaining = Duration::zero();
+		if (renderRemaining < waitUs) waitUs = renderRemaining;
+	}
+	return waitUs;
+}
+
+C4TimeMilliseconds C4ApplicationGameTimer::GetNextTick(C4TimeMilliseconds tNow)
+{
+	const Duration waitUs = ComputeWaitDuration();
+	if (waitUs <= Duration::zero())
+	{
+		return tNow;
+	}
+	// Round up to avoid polling in a tight loop for fractional milliseconds.
+	return tNow + static_cast<uint32_t>((waitUs.count() + 999) / 1000);
+}
+
+bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
+{
+	// Drain any pending NextTick() wakeup signal
+	CheckAndReset();
+	const bool forceTick = bForceNextTick.exchange(false, std::memory_order_acq_rel);
+
+	const TimePoint now = Clock::now();
+	if (!initialized)
+	{
+		initialized = true;
+		lastTime = now;
+		nextRenderTime = now;
+	}
+
+	Duration dt = std::chrono::duration_cast<Duration>(now - lastTime);
+	lastTime = now;
+	// Clamp large stalls (loading screens, debugger breaks, alt-tab) to avoid spiral of death
+	constexpr Duration kMaxFrameDt = std::chrono::milliseconds(250);
+	if (dt < Duration::zero()) dt = Duration::zero();
+	if (dt > kMaxFrameDt) dt = kMaxFrameDt;
+
+	// Immediate state transitions (PreInit / StartGame / AfterGame) should not wait on tick pacing
+	if (Application.IsInImmediateState())
+	{
+		Application.GameTick();
+		simAccumulator = Duration::zero();
+		lastSimAdvanced = false;
+		GraphicsSystem.SetRenderAlpha(1.0f);
+		nextRenderTime = Clock::now();
+		lastTime = nextRenderTime;
+#ifdef _WIN32
+		ArmWaitableTimer(ComputeWaitDuration());
+#endif
+		return true;
+	}
+
+	// Explicit fast-forward or network catch-up
+	if (iGameTickDelay == 0 || forceTick)
+	{
+		lastSimAdvanced = Application.GameTick();
+		simAccumulator = Duration::zero();
+		GraphicsSystem.SetRenderAlpha(1.0f);
+
+		if (!Game.DoSkipFrame)
+		{
+			Application.Draw();
+		}
+		else
+		{
+			Game.DoSkipFrame = false;
+		}
+		nextRenderTime = Clock::now();
+#ifdef _WIN32
+		ArmWaitableTimer(ComputeWaitDuration());
+#endif
+		return true;
+	}
+
+	// Fixed-timestep simulation accumulator (~38 Hz by default)
+	const Duration simInterval = std::chrono::milliseconds(iGameTickDelay);
+	simAccumulator += dt;
+
+	constexpr int kMaxTicksPerFrame = 4;
+	int ticksRun = 0;
+	bool simAdvanced = false;
+	while (simAccumulator >= simInterval && ticksRun < kMaxTicksPerFrame)
+	{
+		simAccumulator -= simInterval;
+		++ticksRun;
+		simAdvanced = Application.GameTick();
+
+		if (Application.IsQuittingGame() || !Application.IsInGameState() || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire))
+		{
+			break;
+		}
+	}
+
+	bool overloaded = false;
+	if (simAccumulator >= simInterval)
+	{
+		// Simulation fell behind real time; drop excess accumulated time to prevent spiral of death
+		simAccumulator = Duration::zero();
+		overloaded = true;
+	}
+
+	if (ticksRun > 0)
+	{
+		lastSimAdvanced = simAdvanced;
+	}
+
+	// When paused or waiting for network, hold exact simulation state with no forward interpolation
+	const bool canInterpolate = Application.IsInGameState() && Game.IsRunning && !Game.IsPaused()
+		&& lastSimAdvanced && iGameTickDelay > 0 && !bForceNextTick.load(std::memory_order_acquire);
+	// Keep servicing control and network ticks while paused, even at high draw rates.
+
+	const float alpha = canInterpolate
+		? Clamp(static_cast<float>(simAccumulator.count()) / static_cast<float>(simInterval.count()), 0.0f, 1.0f)
+		: 1.0f;
+
+	const Duration renderInterval = GetTargetRenderInterval();
+	const bool renderDue = (renderInterval == Duration::zero()) || (now + Duration(500) >= nextRenderTime);
+
+	if (renderDue)
+	{
+		const bool skipForOverload = overloaded && Game.Parameters.AutoFrameSkip;
+		if (Game.DoSkipFrame || skipForOverload)
+		{
+			Game.DoSkipFrame = false;
+		}
+		else
+		{
+			GraphicsSystem.SetRenderAlpha(alpha);
+			const TimePoint tPreDraw = Clock::now();
+			Application.Draw();
+			GraphicsSystem.SetRenderAlpha(1.0f);
+			const TimePoint tPostDraw = Clock::now();
+
+			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
+			if (GraphicsSystem.DidDrawLastFrame() && Config.Graphics.VSync && Config.Graphics.MaxFPS == 0
+				&& !Application.isEditor && pDraw && pDraw->IsVSyncActive())
+			{
+				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);
+				if (drawTime < std::chrono::milliseconds(1))
+				{
+					if (++fastSwapCount >= 10)
+					{
+						vsyncFallbackActive = true;
+					}
+				}
+				else
+				{
+					fastSwapCount = 0;
+					vsyncFallbackActive = false;
+				}
+			}
+		}
+
+		const TimePoint postNow = Clock::now();
+		if (renderInterval > Duration::zero())
+		{
+			nextRenderTime += renderInterval;
+			// Prevent burst of catch-up draws if a frame took longer than renderInterval
+			if (nextRenderTime < postNow - renderInterval)
+			{
+				nextRenderTime = postNow;
+			}
+		}
+		else
+		{
+			nextRenderTime = postNow;
+		}
+	}
+#ifdef _WIN32
+	ArmWaitableTimer(ComputeWaitDuration());
+#endif
+	return true;
+}
+
+bool C4ApplicationGameTimer::IsLowPriority() { return true; }
+
+#endif

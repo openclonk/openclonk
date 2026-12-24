@@ -16,6 +16,7 @@
 #include "C4Include.h"
 #include "gui/C4UpperBoard.h"
 
+#include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 
@@ -53,7 +54,7 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// FPS
 	if (Config.General.FPS)
 	{
-		sprintf(cTimeString, "%d FPS", Game.FPS);
+		sprintf(cTimeString, "%d FPS", GraphicsSystem.GetRenderFPS());
 		pDraw->TextOut(cTimeString, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	}
 	// Scenario title

@@ -30,6 +30,8 @@
 
 #define C4ENGINEID            "@C4ENGINEID@"
 
+#define C4RELEASE1            @C4RELEASE1@
+#define C4RELEASE2            @C4RELEASE2@
 #define C4XVER1               @C4XVER1@
 #define C4XVER2               @C4XVER2@
 #cmakedefine01 C4REVISION_DIRTY

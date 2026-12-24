@@ -597,6 +597,7 @@ void C4Game::Clear()
 
 	// exit gui
 	pGUI->Clear();
+	SavedScriptGuiValue.reset();
 	ScriptGuiRoot.reset();
 
 	// Clear landscape
@@ -722,6 +723,9 @@ bool C4Game::Execute() // Returns true if the game is over
 
 	// Halt
 	if (HaltCount) return false;
+#ifndef USE_CONSOLE
+	PrepareRenderInterpolation();
+#endif
 
 	if (Config.General.DebugRec)
 		Landscape.DoRelights();
@@ -1318,6 +1322,22 @@ void C4Game::ObjectRemovalCheck() // Every ::Game.iTick255 by ExecObjects
 	}
 }
 
+void C4Game::PrepareRenderInterpolation()
+{
+	// Render-only snapshot; never affects simulation state, serialization, or network sync.
+	for (C4Object *obj : Objects)
+	{
+		if (obj && obj->Status)
+		{
+			obj->SaveRenderInterpolationState();
+		}
+	}
+	for (C4Player *plr = Players.First; plr; plr = plr->Next)
+	{
+		plr->SaveRenderInterpolationState();
+	}
+}
+
 void C4Game::ExecObjects() // Every Tick1 by Execute
 {
 	if (Config.General.DebugRec)
@@ -1439,6 +1459,7 @@ void C4GameSec1Timer::OnSec1Timer()
 	// updates the game clock
 	if (Game.TimeGo) { Game.Time++; Game.TimeGo = false; }
 	Game.FPS=Game.cFPS; Game.cFPS=0;
+	GraphicsSystem.OnSec1Timer();
 }
 
 void C4Game::Default()
@@ -1561,7 +1582,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t iPlayer)
 		float drawX, drawY, drawZoom;
 		auto calculateObjectTextPosition = [&](C4Object *obj)
 		{
-			obj->GetDrawPosition(cgo, fixtof(obj->fix_x), fixtof(obj->fix_y), 1.0, drawX, drawY, drawZoom);
+			obj->GetDrawPosition(cgo, obj->GetRenderX(), obj->GetRenderY(), 1.0, drawX, drawY, drawZoom);
 			drawX = drawX * cgo.Zoom + fixedOffsetX;
 			drawY = drawY * cgo.Zoom - static_cast<float>(obj->Def->Shape.Hgt) / 2.0 + fixedOffsetY;
 		};
@@ -1724,8 +1745,8 @@ void C4Game::CompileFunc(StdCompiler *pComp, CompileSettings comp, C4ValueNumber
 			}
 			else
 			{
-				C4Value *val = new C4Value(ScriptGuiRoot->ToC4Value());
-				pComp->Value(mkNamingAdapt(mkParAdapt(*val, numbers), "ScriptGUIs", C4VNull));
+				SavedScriptGuiValue = std::make_unique<C4Value>(ScriptGuiRoot->ToC4Value());
+				pComp->Value(mkNamingAdapt(mkParAdapt(*SavedScriptGuiValue, numbers), "ScriptGUIs", C4VNull));
 			}
 			pComp->NameEnd();
 		}

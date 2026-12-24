@@ -132,6 +132,8 @@ void C4ConfigGraphics::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(MaxRefreshDelay,       "MaxRefreshDelay",      30            ));
 	pComp->Value(mkNamingAdapt(NoOffscreenBlits,      "NoOffscreenBlits",     1             ));
 	pComp->Value(mkNamingAdapt(MultiSampling,         "MultiSampling",        4             ));
+	pComp->Value(mkNamingAdapt(VSync,                 "VSync",                1          ));
+	pComp->Value(mkNamingAdapt(MaxFPS,                "MaxFPS",               0          ));
 	pComp->Value(mkNamingAdapt(AutoFrameSkip,         "AutoFrameSkip",        1          ));
 	pComp->Value(mkNamingAdapt(MouseCursorSize,       "MouseCursorSize",      50            ));
 }

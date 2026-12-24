@@ -1,13 +1,7 @@
 Requirements
 ============
-You should be able to build OpenClonk with any C++ compiler that supports
-ISO C++14. That said, on Windows, we recommend using Microsoft Visual C++
-2015 or higher; the Express edition will be sufficient. On Linux, you will
-be fine with GNU g++ 4.9 or later. Apple users should use a clang-based
-XCode version.
-
-To generate project files for your chosen build system, you will also have to
-install CMake from http://www.cmake.org/.
+Use a C++17 compiler and CMake 3.16 or later. For build and compatibility
+checks, see RELEASE-8.2.md.
 
 Additionally, OpenClonk depends on a number of third-party libraries:
   - zlib (http://zlib.net/)
@@ -15,28 +9,28 @@ Additionally, OpenClonk depends on a number of third-party libraries:
   - libjpeg-turbo (http://sourceforge.net/projects/libjpeg-turbo/files/)
   - FreeType (http://www.freetype.org/)
   - The OpenGL Extension Wrangler Library (http://glew.sourceforge.net/)
-  - FreeALUT (https://github.com/vancegroup/freealut)
   - libogg and libvorbis (https://www.xiph.org/downloads/)
-  - Qt >= 5.7 (https://www.qt.io/download-open-source/)
+  - TinyXML-2 (a bundled copy is available)
+  - OpenAL Soft and Vorbis for sound
+  - Qt >= 6.2 for the optional editor (https://www.qt.io/download-open-source/)
 
 OS X Specific
 =============
-OpenClonk supports OS X versions 10.8 "Mountain Lion" and later.
 If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
-    libjpeg, libpng, freetype, glew, libogg, libvorbis
+    libjpeg, libpng, freetype, glew, libogg, libvorbis, openal-soft
 
 Linux Specific
 ==============
 For building OpenClonk on Linux, you need the following libraries in addition
 to the ones listed above:
-  - SDL 2.0 (https://www.libsdl.org/download-2.0.php)
+  - SDL 3.2 or newer (https://www.libsdl.org/)
   - libGL (http://www.mesa3d.org/)
   - OpenAL Soft >= 1.13 (https://github.com/kcat/openal-soft)
   - miniupnpc (http://miniupnp.free.fr/)
   - libxrandr
 Most distributions should provide these dependencies via their packaging
-system. At least gcc-4.9 is required.
+system.
 
 Windows Specific
 ================

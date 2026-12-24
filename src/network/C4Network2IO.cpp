@@ -176,13 +176,13 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 
 void C4Network2IO::Clear() // by main thread
 {
-	// process remaining events
+	// Stop producers before closing peers. Close() can itself enqueue events.
 	C4InteractiveThread &Thread = Application.InteractiveThread;
-	Thread.ProcessEvents();
-	// clear event callbacks
-	Thread.ClearCallback(Ev_Net_Conn, this);
-	Thread.ClearCallback(Ev_Net_Disconn, this);
-	Thread.ClearCallback(Ev_Net_Packet, this);
+	Thread.RemoveProc(this);
+	if (pNetIODiscover) Thread.RemoveProc(pNetIODiscover);
+	if (pNetIO_TCP) Thread.RemoveProc(pNetIO_TCP);
+	if (pNetIO_UDP) Thread.RemoveProc(pNetIO_UDP);
+	if (pRefServer) Thread.RemoveProc(pRefServer);
 	// close all connections
 	CStdLock ConnListLock(&ConnListCSec);
 	for (C4Network2IOConnection *pConn = pConnList, *pNext; pConn; pConn = pNext)
@@ -195,12 +195,17 @@ void C4Network2IO::Clear() // by main thread
 	// reset list
 	pConnList = nullptr;
 	ConnListLock.Clear();
-	// close net i/o classes
-	Thread.RemoveProc(this);
-	if (pNetIODiscover) { Thread.RemoveProc(pNetIODiscover); delete pNetIODiscover; pNetIODiscover = nullptr; }
-	if (pNetIO_TCP) { Thread.RemoveProc(pNetIO_TCP); delete pNetIO_TCP; pNetIO_TCP = nullptr; }
-	if (pNetIO_UDP) { Thread.RemoveProc(pNetIO_UDP); delete pNetIO_UDP; pNetIO_UDP = nullptr; }
-	if (pRefServer) { Thread.RemoveProc(pRefServer); delete pRefServer; pRefServer = nullptr; }
+	delete pNetIODiscover; pNetIODiscover = nullptr;
+	delete pNetIO_TCP; pNetIO_TCP = nullptr;
+	delete pNetIO_UDP; pNetIO_UDP = nullptr;
+	delete pRefServer; pRefServer = nullptr;
+	// Release event references without dispatching callbacks into a closing game.
+	fDiscardEvents = true;
+	Thread.ProcessEvents();
+	fDiscardEvents = false;
+	Thread.ClearCallback(Ev_Net_Conn, this);
+	Thread.ClearCallback(Ev_Net_Disconn, this);
+	Thread.ClearCallback(Ev_Net_Packet, this);
 	if (UPnPMgr) { delete UPnPMgr; UPnPMgr = nullptr; }
 	// remove auto-accepts
 	ClearAutoAccept();
@@ -667,7 +672,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 	{
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		// do callback
-		::Network.OnConn(pConn);
+		if (!fDiscardEvents) ::Network.OnConn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -678,7 +683,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		assert(pConn->isClosed());
 		// do callback
-		::Network.OnDisconn(pConn);
+		if (!fDiscardEvents) ::Network.OnDisconn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -688,7 +693,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 	{
 		NetEvPacketData *pData = reinterpret_cast<NetEvPacketData *>(pEventData);
 		// handle
-		HandlePacket(pData->Packet, pData->Conn, false);
+		if (!fDiscardEvents) HandlePacket(pData->Packet, pData->Conn, false);
 		// clear up
 		pData->Conn->DelRef();
 		delete pData;

@@ -54,6 +54,8 @@ public:
 	C4Shader ShaderLight;     // shader to draw sky with dynamic light (player viewport)
 	C4Real xdir,ydir;  // sky movement speed
 	C4Real x,y;        // sky movement pos
+	float prev_x{0.0f}, prev_y{0.0f}; // render-only previous tick pos (NoSave)
+	bool interp_valid{false};         // render-only (NoSave)
 	int32_t ParX, ParY; // parallax movement in xdir/ydir
 	uint32_t FadeClr1, FadeClr2;
 	int32_t ParallaxMode;     // sky scrolling mode

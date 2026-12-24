@@ -185,6 +185,6 @@
 	<key>CFBundleShortVersionString</key>
 	<string>${C4VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>${C4XVER1}.${C4XVER2}</string>
+	<string>${C4RELEASE1}.${C4RELEASE2}</string>
 </dict>
 </plist>

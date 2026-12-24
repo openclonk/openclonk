@@ -17,6 +17,7 @@
 #include "C4Include.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "network/C4Network2.h"
+#include "network/C4NetworkRevision.h"
 
 #include "C4Version.h"
 #include "control/C4GameControl.h"
@@ -240,7 +241,7 @@ C4Network2::InitResult C4Network2::InitClient(const C4Network2Reference &Ref, bo
 	// Get host core
 	const C4ClientCore &HostCore = Ref.Parameters.Clients.getHost()->getCore();
 	// host core revision check
-	if (!SEqualNoCase(HostCore.getRevision(), Application.GetRevision()))
+	if (!C4CompatibleRevision(HostCore.getRevision(), Application.GetRevision()))
 	{
 		StdStrBuf msg;
 		msg.Format(LoadResStr("IDS_NET_ERR_VERSIONMISMATCH"), HostCore.getRevision(), Application.GetRevision());
@@ -1375,7 +1376,7 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStr
 	C4Network2Client *pClient = Clients.GetClient(CCore);
 	if (pClient) pClient->SetStatus(NCS_Joining);
 	// warn if client revision doesn't match our host revision
-	if (!SEqualNoCase(CCore.getRevision(), Application.GetRevision()))
+	if (!C4CompatibleRevision(CCore.getRevision(), Application.GetRevision()))
 	{
 		LogF("[!]WARNING! Client %s engine revision (%s) differs from local revision (%s). Client might run out of sync.", CCore.getName(), CCore.getRevision(), Application.GetRevision());
 	}

@@ -104,6 +104,9 @@ public:
 	// View
 	int32_t ViewMode;
 	C4Real ViewX,ViewY; // FIXED because this is saved/synchronized
+	// Render-only previous tick view position for sub-tick camera interpolation (NoSave)
+	float prevViewX{0.0f}, prevViewY{0.0f};
+	bool prevViewValid{false};
 	bool ViewLock; // if set, no scrolling is allowed
 	C4Object *ViewTarget; // NoSave //
 	bool ShowStartup;
@@ -209,6 +212,22 @@ protected:
 	void ClearControl();
 	void InitControl();
 	void UpdateView();
+public:
+	void SaveRenderInterpolationState()
+	{
+		prevViewX = fixtof(ViewX);
+		prevViewY = fixtof(ViewY);
+		prevViewValid = true;
+	}
+	void ResetRenderInterpolation()
+	{
+		prevViewX = fixtof(ViewX);
+		prevViewY = fixtof(ViewY);
+		prevViewValid = false;
+	}
+	float GetRenderViewX() const;
+	float GetRenderViewY() const;
+protected:
 	void CheckElimination();
 	void ExecBaseProduction();
 	void PlaceReadyBase(int32_t &tx, int32_t &ty, C4Object **pFirstBase);
