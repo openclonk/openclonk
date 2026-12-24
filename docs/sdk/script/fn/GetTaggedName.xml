@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetTaggedName</title>
+    <category>Player</category>
+    <version>1.0 OC</version>
+    <syntax>
+      <rtype>string</rtype>
+      <params/>
+    </syntax>
+    <desc>Call <code>player-&gt;GetTaggedName()</code> to format the name in the player color.</desc>
+    <related>
+      <funclink>GetPlayer</funclink>
+    </related>
+  </func>
+  <author>Sven2</author><date>2006-03</date>
+</funcs>

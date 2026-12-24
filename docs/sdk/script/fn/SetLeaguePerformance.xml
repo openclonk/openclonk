@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -17,15 +17,15 @@
           <desc>New player or scenario score</desc>
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player_id</name>
-          <desc>ID of player whose score shall be set. If not given, global performance for all players is set.</desc>
+          <desc>Player or ID whose score shall be set. If not given, global performance for all players is set.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Sets the league score. This function can be used for custom scenario scoring in competition or adventure leagues.</desc>
-    <remark>Use <funclink>GetPlayerID</funclink>() to get the ID of a joined player.</remark>
+    <remark>Pass a player reference or its ID.</remark>
     <examples>
       <example>
         <code>#appendto Rock
@@ -37,7 +37,7 @@ func Entrance(clonk)
 	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; plr != NO_OWNER)
 	{
 		++g_rocks_collected;
-		<funclink>Log</funclink>("%s found a rock! Score: %d", <funclink>GetTaggedPlayerName</funclink>(plr), g_rocks_collected);
+		<funclink>Log</funclink>("%s found a rock! Score: %d", GetPlayer(plr)-><funclink>GetTaggedName</funclink>(), g_rocks_collected);
 		SetLeaguePerformance(g_rocks_collected);
 		return <funclink>RemoveObject</funclink>();
 	}

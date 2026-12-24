@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE doc
   SYSTEM '../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../clonk.xsl"?>
@@ -24,7 +24,7 @@
 		
         <row id="InitializePlayer">
           <literal_col>InitializePlayer</literal_col>
-          <col>proplist player, int x, int y, object base, proplist team, id extra_data</col>
+          <col>proplist player, int x, int y, proplist team, id extra_data</col>
           <col>Called after placing the starting crew and equipment from <code>PlayerStarts</code>. The team argument may be nil. <code>x</code> and <code>y</code> specify the starting position of the player, <code>base</code> is the player's base (if any), <code>team</code> denotes the team of the player. For <code>extra_data</code>, see <funclink>CreateScriptPlayer</funclink></col>
         </row>
         <row id="InitializePlayers">

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -28,9 +28,9 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
-          <desc>Player number of the player for which the sound is to be played. In network games, the sound will thus not be audible for the other players. If <code>nil</code> (or not specified), the sound will be played for all players.</desc>
+          <desc>Player reference or ID of the player for which the sound is to be played. In network games, the sound will thus not be audible for the other players. If <code>nil</code> (or not specified), the sound will be played for all players.</desc>
           <optional />
         </param>
         <param>
@@ -67,9 +67,11 @@
         <text>Plays a 'Fanfare' sound next to the first found wind generator at half volume.</text>
       </example>
     </examples>
-    <related><funclink>SoundAt</funclink></related>
-    <related><funclink>Music</funclink></related>
-    <related><emlink href="script/SoundModifiers.html">Sound modifiers</emlink></related>
+    <related>
+      <funclink>SoundAt</funclink>
+      <funclink>Music</funclink>
+      <emlink href="script/SoundModifiers.html">Sound modifiers</emlink>
+    </related>
   </func>
   <author>Sven2</author><date>2002-08</date>
 </funcs>

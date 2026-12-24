@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -13,12 +13,12 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>ID of the joined player.</desc>
+          <desc>ID of the joined player. If omitted or nil, selects the first player.</desc>
+          <optional />
         </param>
       </params>
     </syntax>
-    <desc>Returns the player proplist. If the specified player ID is invalid, <code>nil</code> is returned.</desc>
-    <text>
+    <desc>Returns the player proplist. If the specified player ID is invalid, <code>nil</code> is returned.
       <table>
         <caption id="PropertiesTable">Player Properties</caption>
         <rowh>
@@ -27,9 +27,14 @@
           <col>Description</col>
         </rowh>
         <row>
+          <col><code>RequireCrew</code></col>
+          <col>bool</col>
+          <col>Whether the player is automatically eliminated when the crew is empty. Writable and saved.</col>
+        </row>
+        <row>
           <col><code>ID</code></col>
           <col>int</col>
-          <col>The player ID, see <funclink>GetPlayerID</funclink>, read-only.</col>
+          <col>The read-only round ID.</col>
         </row>
         <row>
           <col><code>Name</code></col>
@@ -97,8 +102,6 @@
           <col>Minimum zoom if set as a direct pixel-to-landscape correspondance value using <funclink>SetPlayerZoom</funclink> function. Zero if a direct zoom value is not specified. See <funclink>GetPlayerZoomLimits</funclink>.</col>
         </row>
       </table>
-    </text>
-    <text>
       <table>
         <caption id="FunctionsTable">Player Functions</caption>
         <rowh>
@@ -206,8 +209,6 @@
           <col>-</col>
         </row>
       </table>
-    </text>
-    <text>
       <table>
         <caption id="PlayerTypesTable">Player Types</caption>
         <rowh>
@@ -226,7 +227,7 @@
           <col>Script-controlled player; i.e. AI player.</col>
         </row>
       </table>
-    </text>
+    </desc>
     <examples>
       <example>
         <code>protected func InitializePlayer(proplist player)

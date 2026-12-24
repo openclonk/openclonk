@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -17,9 +17,9 @@
           <desc>New data string for this player in this scenario.</desc>
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player_id</name>
-          <desc>ID of player whose progress data shall be set. Use <funclink>GetPlayerID</funclink>() to get the ID of a joined player.</desc>
+          <desc>Player or ID whose progress data shall be set. Pass a player reference or its ID.</desc>
         </param>
       </params>
     </syntax>
@@ -30,7 +30,7 @@
         <code>func SetLeagueProgressScore(int plr, int new_progress)
 {
 	// Safety: Valid players only
-	var plrid = <funclink>GetPlayerID</funclink>(plr);
+	var plrid = <funclink>GetPlayer</funclink>(plr);
 	if (!plrid) return;
 	// Progress must be between 0 and 25
 	new_progress = <funclink>BoundBy</funclink>(new_progress, 0, 25);

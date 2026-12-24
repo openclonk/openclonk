@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -15,8 +15,6 @@
     <remark>As players may join and leave a game at runtime, there can be "gaps" in player indexing, meaning player numbers may skip certain values. GetPlayerCount returns the actual number of players, not the index of the last player plus one. To process all joined players you need special handling (see example) - you cannot simply run from index 0 to GetPlayerCount() - 1. See the example for <funclink>GetTeamByIndex</funclink>.</remark>
     <related>
       <emlink href="scenario/Teams.html">Teams</emlink>
-      <funclink>GetTeamColor</funclink>
-      <funclink>GetTeamName</funclink>
       <funclink>GetPlayerTeam</funclink>
       <funclink>GetTeamByIndex</funclink>
     </related>

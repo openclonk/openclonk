@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -12,17 +12,13 @@
       <params>
         <param>
           <type>int</type>
-          <name>player</name>
-          <desc>Player number of the player whose wealth you want to change.</desc>
-        </param>
-        <param>
-          <type>int</type>
           <name>value</name>
           <desc>The change in wealth value.</desc>
         </param>
       </params>
     </syntax>
     <desc>Changes the wealth value of a player.</desc>
+    <remark>Call this method on a player proplist.</remark>
     <related>
       <funclink>GetWealth</funclink>
       <funclink>SetWealth</funclink>

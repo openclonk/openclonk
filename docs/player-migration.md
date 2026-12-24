@@ -19,7 +19,7 @@ The second tool converts player sections, vegetation, buried objects, animals an
 
 | Need | Expression |
 | --- | --- |
-| Current participant | `GetPlayerByIndex(i)`, `GetPlayerByID(id)`, `GetPlayers()` |
+| Current participant | `GetPlayerByIndex(i)`, `GetPlayer(id)`, `GetPlayers()` |
 | Round history or a legacy integer parameter | `player.ID` |
 | Owner, controller or last attacker | `obj->GetOwner()`, `obj->GetController()`, `obj->GetKiller()` |
 | Stored integer even after a participant leaves | `obj->GetOwnerID()`, `obj->GetControllerID()`, `obj->GetKillerID()` |
@@ -29,7 +29,7 @@ The second tool converts player sections, vegetation, buried objects, animals an
 Player IDs start at one, may have gaps and are unique within a round. Indices start at zero and can change. A player reference becomes nil on removal. Save the ID, name and score separately for a historical scoreboard. Use `GetPlayerIDByIndex`, `GetPlayerIDs`, `GetTeamIDByIndex` or `player->GetTeamID()` when calling code that still requires integers. Team ID -1 means choosing a team, and 0 means no team. Both yield nil from `GetTeam()`.
 
 ```c
-protected func InitializePlayer(proplist player, int x, int y, object base, proplist team)
+protected func InitializePlayer(proplist player, int x, int y, proplist team)
 {
     player->SetZoomByViewRange(500);
     player->GiveKnowledge([Hammer, Axe]);
@@ -42,9 +42,32 @@ protected func InitializePlayer(proplist player, int x, int y, object base, prop
 
 Initialization, removal, control, mouse, recruitment, ownership, relaunch, hostility, wealth, damage (including effects), energy change, death, value calculation and team-switch callbacks now receive references for the relevant player and team arguments. Forward those references through inherited calls. Check for nil when a player or team is optional. Object creation accepts a player or ID. Omitting the owner or passing nil inherits the creator's controller. Explicit `NO_OWNER` creates an unowned object. Calling `SetOwner(nil)` clears ownership.
 
+## Removed globals and callback arguments
+
+The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops if it finds a use beyond simple forwarding.
+
+Use `--finish` for scripts already using ID-based accessors. It converts simple global calls. Review optional players, computed or nested arguments, side effects, the old zoom limits object, broadcasts to all players and scheduled scoreboard strings by hand. A player reference may become nil after a departure. Check it before calling a method. Calling `GetPlayer()` with an omitted or nil argument selects the first joined player. Passing zero returns nil.
+
+| Old call | Current expression |
+| --- | --- |
+| `GetPlayerID(plr)` | `player.ID` or the ID already held in `plr` |
+| `GetPlayerByID(id)` | `GetPlayer(id)` |
+| `GetPlayerName(plr)`, `GetTaggedPlayerName(plr)` | `player->GetName()`, `player->GetTaggedName()` |
+| `GetCrew(plr, i)` | `player->GetCrew(i)` |
+| `SetWealth(plr, value)`, `DoWealth(plr, change)` | `player->SetWealth(value)`, `player->DoWealth(change)` |
+| `GetPlayerZoomLimits(plr).MaxWidth` | `player.ZoomLimit_MaxWidth` |
+| `GetTeamName(id)`, `GetTeamColor(id)` | `team.Name`, `team->GetColor()` |
+| `DoScoreboardShow(1, plr + 1)` | `DoScoreboardShow(1, player)` |
+
+Teams expose read-only `ID`, `Name` and `Color`. Store per-team scenario state in `team.Data`. The engine restores team references by ID when loading a save or changing sections.
+
+Automatic elimination for empty crews stays enabled by default. Set `player.RequireCrew = false` before removing the last crew member to allow a spectator or a delayed respawn. Restore it after recruitment. The setting is saved with the player.
+
+Player arguments to sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
+
 ## Scenario startup
 
-A constant proplist supplies the same equipment to everyone. A four-element array supplies different configurations by team start slot or `(player.ID - 1) % 4`. A nil slot uses the defaults. Specify `Crew = []` for no crew. The default is one Clonk. Placement still uses the engine's crew profiles and construction-site search.
+A constant proplist supplies the same equipment to everyone. A four-element array supplies different configurations by team start slot or `(player.ID - 1) % 4`. A nil slot uses the defaults. Specify `Crew = []` for no crew. The default is one Clonk. Override `player->PlaceStartingEquipment(start, x, y, default_crew)` to customize placement. Return the final [x, y] for InitializePlayer. The engine still supplies crew profiles and terrain searches.
 
 ```c
 static const PlayerStarts = {

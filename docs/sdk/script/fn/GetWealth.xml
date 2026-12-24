@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -10,14 +10,10 @@
     <syntax>
       <rtype>int</rtype>
       <params>
-        <param>
-          <type>int</type>
-          <name>owner</name>
-          <desc>Player number</desc>
-        </param>
       </params>
     </syntax>
     <desc>Returns the wealth of a player.</desc>
+    <remark>Call this method on a player proplist.</remark>
     <related>
       <funclink>SetWealth</funclink>
       <funclink>DoWealth</funclink>
