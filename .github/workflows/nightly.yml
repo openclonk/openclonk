@@ -49,8 +49,10 @@ jobs:
           LD_LIBRARY_PATH="$PWD/sdl3/lib" ctest --test-dir build --output-on-failure
       - name: Package the tested binaries and packed groups
         run: |
-          mkdir -p dist/lib
-          cp build/{openclonk,openclonk-server,c4group,*.oc?} dist/
+          mkdir -p dist/lib dist/planet
+          cp build/{openclonk,openclonk-server,c4group} dist/
+          cp build/*.oc? dist/planet/
+          test -s dist/planet/System.ocg
           cp -L sdl3/lib/libSDL3.so.0 /usr/lib/x86_64-linux-gnu/libGLEW.so.2.2 dist/lib/
           ldd dist/openclonk | tee /tmp/openclonk-libs
           grep -q libQt6Widgets /tmp/openclonk-libs
