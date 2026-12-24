@@ -19,7 +19,7 @@
       </params>
     </syntax>
     <desc>Returns the number of players currently in the game.</desc>
-    <remark>As players may join and leave a game at runtime, there can be "gaps" in player indexing, meaning player numbers may skip certain values. GetPlayerCount returns the actual number of players, not the index of the last player plus one. To process all joined players you need special handling (see example) - you cannot simply run from index 0 to GetPlayerCount() - 1. See the example for <funclink>GetPlayerByIndex</funclink>.</remark>
+    <remark>Player IDs can have gaps. Iterate over <code>GetPlayers()</code> or use <funclink>GetPlayerByIndex</funclink> with an index from zero to the count minus one.</remark>
     <examples>
       <example>
         <text>See <funclink>GetPlayerByIndex</funclink>.</text>

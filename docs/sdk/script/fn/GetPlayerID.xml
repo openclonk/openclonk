@@ -17,7 +17,7 @@
         </param>
       </params>
     </syntax>
-    <desc>Returns the player-ID of a joined player. Player-IDs are being counted upwards starting at 1. Other than player numbers, they won't be used again after a player has been eliminated. Each newly joined player has a unique ID.</desc>
+    <desc>Validates a player ID and returns it for a joined player, or zero. Use <code>player.ID</code> in new scripts. IDs start at one and are never reused within a round.</desc>
     <remark>In network games, player IDs are being assigned in the lobby phase. Because lobby players might be removed before the game start (either manually or by disconnecting clients), you cannot assume that all player-IDs from 1 to <funclink>GetPlayerCount</funclink>() are set.</remark>
     <examples>
       <example>
@@ -29,11 +29,11 @@ protected func Initialize()
 	if(!player_scores) player_scores = CreateArray();
 }
 				
-protected func RemovePlayer(int player)
+protected func RemovePlayer(proplist player)
  {
-  var player_id = GetPlayerID(player);
-	player_names[player_id] = <funclink>GetPlayerName</funclink>(player);
-	player_scores[player_id] = <funclink>GetScore</funclink>(player);
+  var player_id = player.ID;
+	player_names[player_id] = player-&gt;GetName();
+	player_scores[player_id] = player.Score;
  }
   
 protected func OnGameOver()
@@ -43,7 +43,7 @@ protected func OnGameOver()
     if (player_names[i])
       <funclink>Log</funclink>(<funclink>Format</funclink>(&quot;%s - %d&quot;, player_names[i], player_scores[i]));
 }</code>
-        <text>Saves the scores and names of all players in a list when they are eliminated. Once the round is over, this list is displayed in the log. Using player-IDs instead of player numbers as list indices guarantuees that rejoining players will not overwrite scores of previous players.</text>
+        <text>Saves the scores and names of all players in a list when they are eliminated. Once the round is over, this list is displayed in the log. Indexing by player ID guarantees that rejoining players will not overwrite scores of previous players.</text>
       </example>
     </examples>
     <related><funclink>GetPlayerTeam</funclink></related>

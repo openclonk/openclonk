@@ -1,0 +1,57 @@
+"""Run with python3 tools/test_player_migration.py."""
+import unittest
+
+from migrate_player_callbacks import migrate
+from migrate_scenario_starts import convert
+
+
+class MigrationTests(unittest.TestCase):
+    def test_lifecycle(self):
+        source = '''func InitializePlayer(int plr, int x, int y, object base, int team)
+{
+    // GetPlayer(plr) and GetOwner()
+    Log("GetPlayerByIndex(0) and }");
+    var nested = { Crew = GetPlayer(plr)->GetCrew(0) };
+    if (nested.Crew->GetOwner() == plr) awards[team]++;
+    return _inherited(plr, x, y, base, team, ...);
+}'''
+        result = migrate(source)
+        self.assertIn('InitializePlayer(proplist plr_ref, int x, int y, object base, proplist team_ref)', result)
+        self.assertIn('// GetPlayer(plr) and GetOwner()', result)
+        self.assertIn('Log("GetPlayerByIndex(0) and }")', result)
+        self.assertIn('Crew = plr_ref->GetCrew(0)', result)
+        self.assertIn('nested.Crew->GetOwnerID() == plr', result)
+        self.assertIn('_inherited(plr_ref, x, y, base, team_ref, ...)', result)
+        self.assertEqual(migrate(result), result)
+
+    def test_nullable_owners(self):
+        result = migrate('func OnOwnerChanged(int owner, int old) { SetOwner(owner); }')
+        self.assertIn('proplist owner_ref, proplist old_ref', result)
+        self.assertIn('?? NO_OWNER', result)
+
+    def test_non_player_team(self):
+        self.assertEqual(migrate('flag->GetTeam()'), 'flag->GetTeam()')
+        self.assertEqual(migrate('GetPlayer(plr)->GetTeam()'), 'GetPlayer(plr)->GetTeamID()')
+
+    def test_distinct_loadouts(self):
+        text, script = convert('[Head]\nTitle=Test\n[Player1]\nCrew=Clonk=2\nKnowledge=Axe=1;CustomPlan=1;\n'
+                               '[Player2]\nCrew=Clonk=1\n[Landscape]\nMapZoom=8\n')
+        self.assertEqual(text, '[Head]\nTitle=Test\n[Landscape]\nMapZoom=8\n')
+        self.assertIn('PlayerStarts = [PlayerStart1, nil, nil, nil]', script)
+        self.assertIn('Crew = [[Clonk, 2]]', script)
+        self.assertIn('Knowledge = [Axe, CustomPlan]', script)
+
+    def test_placement(self):
+        text, script = convert('[Landscape]\nInEarth=Rock=2;Loam=1\nInEarthLevel=60\n[Animals]\nNest=Rock=4\n')
+        self.assertIn('[Rock, Rock, Loam]', script)
+        self.assertIn('5000 * 60 / 100', script)
+        self.assertIn('i < 4; ++i) PlaceInEarth(Rock)', script)
+        self.assertNotIn('Nest', text)
+
+    def test_unknown_setting(self):
+        with self.assertRaises(ValueError):
+            convert('[Player1]\nUnrecognized=7\n')
+
+
+if __name__ == '__main__':
+    unittest.main()

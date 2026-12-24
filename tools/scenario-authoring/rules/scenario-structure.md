@@ -35,10 +35,10 @@ Authoritative format: [scenario components](../../../docs/sdk/scenario/index.xml
 ## Initialization and player readiness
 
 - Use `[Definitions] Definition1=Objects.ocd` when relying on native objects. Include other packs only when needed. Verify local definition dependencies.
-- `NoInitialize=true` skips automatic vegetation, buried objects, animals, environment, rules/goals and `PostInitMap`. It does **not** skip `Objects.c` / `InitializeObjects()` or scenario `Initialize()`. Explicitly create the intended crew, tools and structures or configure `[Player1] Crew=Clonk=1` for a joined player.
+- `NoInitialize=true` skips automatic vegetation, buried objects, animals, environment, rules/goals and `PostInitMap`. It does **not** skip `Objects.c` / `InitializeObjects()` or scenario `Initialize()`. Explicitly create the intended crew, tools and structures or define `static const PlayerStarts = { Crew = [[Clonk, 1]] };` in Script.c.
 - `InitializeMap` is map context, not a normal scenario object-placement callback.
 - Keep fixed placement in `InitializeObjects()` and orchestration in `Initialize()`. The engine handles their lifecycle; do not call `InitializeObjects()` again yourself. See [C4Game.cpp](../../../src/game/C4Game.cpp) and [callbacks](callbacks.md).
-- Put per-player logic in `InitializePlayer(plr)`. Obtain actual player/crew references; don't assume player 0, a user player, or a crew member exists. Script players may also initialize.
+- Put per-player logic in `InitializePlayer(proplist player)`. Obtain actual player/crew references; don't assume player 0, a user player, or a crew member exists. Script players may also initialize.
 - Launch via `tools/oc_ctl.py` or `tools/oc_run.py` (handles dummy `.ocp` player creation, relative paths, and live unpacked `planet/` loading even on macOS). An empty viewport with no player is not a successful playtest.
 - Scenario and `planet/` script changes need no engine rebuild—use `oc_ctl.py reload <ID> --kind def` or `reload --kind scenario`.
 

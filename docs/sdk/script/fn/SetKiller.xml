@@ -12,7 +12,7 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>new_killer</name>
           <desc>Player number of the new killer. <code>NO_OWNER</code> for no owner.</desc>
         </param>

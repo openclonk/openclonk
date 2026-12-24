@@ -8,7 +8,7 @@
     <category>Teams</category>
     <version>1.0 OC</version>
     <syntax>
-      <rtype>int</rtype>
+      <rtype>proplist</rtype>
       <params>
         <param>
           <type>int</type>
@@ -17,11 +17,11 @@
         </param>
       </params>
     </syntax>
-    <desc>Returns the indicated team number. This function guarantees that for values from 0 to GetTeamCount()-1 a valid team number will be returned (notice that there may be "gaps" between team numbers in case some team have been removed from the game). This makes it easier to process all teams in a loop.</desc>
+    <desc>Returns the team proplist at the zero-based index, or <code>nil</code> if the index is out of range. Use <code>.ID</code> for stable identity within the round.</desc>
     <examples>
       <example>
         <code><funclink>for</funclink>(var i = 0; i &lt; <funclink>GetTeamCount</funclink>(); i++)
-  <funclink>Log</funclink>(&quot;Welcome in the game, players from team %s&quot;, <funclink>GetTeamName</funclink>(GetTeamByIndex(i)));</code>
+  <funclink>Log</funclink>(&quot;Welcome in the game, players from team %s&quot;, GetTeamByIndex(i).Name);</code>
         <text>Welcomes all players in the log file.</text>
       </example>
     </examples>

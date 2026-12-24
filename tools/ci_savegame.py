@@ -36,6 +36,7 @@ import time
 from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
+PLAYER_API = os.path.join(SRC, 'planet', 'Tests.ocf', 'PlayerAPI.ocs')
 TIMEOUT = 300 * TIMEOUT_SCALE
 # The server keeps running after the game is over, so every run is ended
 # with --quit-after-frames. That shuts the engine down properly, which
@@ -108,7 +109,7 @@ def sync_values(text):
 	return re.sub(r' Ctrl \d+', '', match.group(1)) if match else None
 
 
-def run(server, seed, length, frame, end=None):
+def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 	"""Save at the given frame and resume, return (ok, message, logs)."""
 	userdata = make_userdata()
 	player = make_player(userdata)
@@ -116,7 +117,7 @@ def run(server, seed, length, frame, end=None):
 		save = os.path.join(userdata, 'Save.ocs')
 		quit = '--quit-after-frames=%d' % (end or end_frame(length))
 		saving = run_server(server, userdata, ['--seed=%d' % seed, '--scenpar=Length=%d' % length, quit,
-		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO, player], 'saving')
+		                                       '--save-at-frame=%d:%s' % (frame, save), scenario, player], 'saving')
 		logs = [('saving run', saving)]
 		problems = []
 		if 'Saved game at frame %d' % frame not in saving:
@@ -125,9 +126,14 @@ def run(server, seed, length, frame, end=None):
 			# Same seed: loading reseeds the random number generator with it.
 			# The player file is saved when the player is removed. After that
 			# the player would join the resumed game as a new one.
-			removed = 'Saving player file' in saving[:saving.index('Saved game at frame')]
+			# Saving the game itself also synchronizes live player files. Only
+			# ProfileSlice deliberately eliminates the local participant.
+			before_save = saving[:saving.index('Saved game at frame')].split('Synchronizing local player files')[0]
+			removed = scenario == SCENARIO and 'Saving player file' in before_save
 			resumed = run_server(server, userdata, ['--seed=%d' % seed, quit, save] + ([] if removed else [player]), 'resumed')
 			logs.append(('resumed run', resumed))
+			if scenario == PLAYER_API and any('PlayerAPI: verified' not in log for _, log in logs):
+				problems.append('player and team reference check did not finish')
 			if 'Game resumed' not in resumed or 'ProfileSlice: start' in resumed:
 				problems.append('savegame did not resume')
 			# A run that ends early ends before ProfileSlice logs its checksum.
@@ -164,6 +170,13 @@ def main():
 	with concurrent.futures.ThreadPoolExecutor(jobs[-1] if jobs else len(cases)) as pool:
 		results = list(pool.map(lambda case: run(server, *case), cases))
 	failed = False
+	if cases is CASES:
+		ok, message, logs = run(server, 42, 1, 15, 55, PLAYER_API)
+		print('PlayerAPI: %s - %s' % (message, 'ok' if ok else 'FAILED'))
+		if not ok:
+			failed = True
+			for label, text in logs:
+				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
 	for case, (ok, message, logs) in zip(cases, results):
 		seed, length, frame = case[:3]
 		ending = ', ended at frame %d' % case[3] if len(case) > 3 else ''

@@ -12,7 +12,7 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
           <desc>Player number of the new controller. <code>NO_OWNER</code> for no controller.</desc>
         </param>

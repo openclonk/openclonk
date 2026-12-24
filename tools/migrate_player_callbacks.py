@@ -28,7 +28,9 @@ def migrate(source):
     for match in IDENT.finditer(code):
         name = match[0]
         prefix = code[:match.start()].rstrip()
-        if name == "GetTeam" and (not prefix.endswith("->") or prefix.endswith("this->")):
+        if prefix.endswith("func") or prefix.endswith("."):
+            continue
+        if name == "GetTeam" and not re.search(r"(?:GetPlayer\([^;{}]*\)|\b(?:\w*player|plr|victim))->$", prefix):
             continue
         changes.append((*match.span(), IDS[name]))
     for func in FUNC.finditer(code):
@@ -72,7 +74,11 @@ def migrate(source):
                     pos = func.end() + call.start(1) + word.start()
                     changes.append((pos, pos + len(word[0]), params[word[0]]))
         changes.append((func.end(), func.end(), ''.join('\n\t'+line for line in aliases)))
+    limit = len(source)
     for start, end, text in sorted(changes, reverse=True):
+        if end > limit:
+            raise ValueError("Overlapping edits require manual review")
+        limit = start
         source = source[:start] + text + source[end:]
     return source
 

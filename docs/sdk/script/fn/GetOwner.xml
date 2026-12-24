@@ -8,9 +8,9 @@
     <category>Objects</category>
     <subcat>Status</subcat>
     <version>1.0 OC<extversion>9.0 OC</extversion></version>
-    <syntax><rtype>int</rtype></syntax>
+    <syntax><rtype>proplist</rtype></syntax>
     <desc>Determines the owner of the calling object.</desc>
-    <remark>Before 9.0 OC this function returned the player number, since 9.0 it returns the player proplist.</remark>
+    <remark>Returns nil if the player is absent. Use <code>GetOwnerID()</code> for the numeric ID or NO_OWNER.</remark>
     <examples>
       <example>
         <code><funclink>Message</funclink>(&quot;I am owned by %s!&quot;, <funclink>GetOwner</funclink>()-&gt;<funclink>GetName</funclink>())</code>

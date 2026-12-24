@@ -12,9 +12,9 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>new_owner</name>
-          <desc>Player number of the new owner. <code>NO_OWNER</code> for no owner.</desc>
+          <desc>Player proplist or ID of the new owner. <code>NO_OWNER</code> for no owner.</desc>
         </param>
       </params>
     </syntax>
