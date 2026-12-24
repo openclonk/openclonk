@@ -7,6 +7,16 @@ static const PlayerStarts = {
 
 static participant, participant_team;
 
+static const CheckDamage = new Effect
+{
+	Damage = func(int amount, int cause, proplist player)
+	{
+		if (player != participant) FatalError("Damage attribution");
+		this.checked = true;
+		return 0;
+	}
+};
+
 func InitializePlayer(proplist player, int x, int y, object base, proplist team)
 {
 	if (GetType(player) != C4V_Player || !player.ID) FatalError("Missing player");
@@ -23,6 +33,10 @@ func InitializePlayer(proplist player, int x, int y, object base, proplist team)
 	if (rock->GetOwner() != nil) FatalError("Explicit NO_OWNER");
 	if (!rock->SetOwner(player) || rock->GetOwner() != player) FatalError("SetOwner");
 	if (!rock->SetOwner(nil) || rock->GetOwnerID() != NO_OWNER) FatalError("Clear owner");
+	var check = rock->CreateEffect(CheckDamage, 1, 0);
+	rock->DoDamage(1, nil, player);
+	if (!check.checked) FatalError("Missing damage callback");
+	rock->RemoveObject();
 	if (!player->HasKnowledge(Hammer) || player->GetKnowledge(0, C4D_Object) != Hammer) FatalError("Starting plans");
 	player->GiveKnowledge([Hammer, Axe]);
 	if (!player->RemoveKnowledge(Hammer) || player->HasKnowledge(Hammer)) FatalError("Duplicate plans");

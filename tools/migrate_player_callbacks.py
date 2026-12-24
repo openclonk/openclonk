@@ -16,9 +16,11 @@ PLAYERS = {"PlayerControl": (0,), "Recruitment": (0,), "DeRecruitment": (0,),
            "MouseHover": (0,), "MouseDragDrop": (0,), "MouseSelection": (0,),
            "MouseSelectionAlt": (0,), "RelaunchPlayer": (0, 1), "OnOwnerChanged": (0, 1),
            "OnOwnerRemoved": (0,), "RejectHostilityChange": (0, 1),
-           "OnHostilityChange": (0, 1), "OnWealthChanged": (0,)}
+           "OnHostilityChange": (0, 1), "OnWealthChanged": (0,),
+           "Death": (0,), "Damage": (2,), "OnEnergyChange": (2,),
+           "CalcValue": (1,), "CalcDefValue": (1,)}
 MASK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
-FUNC = re.compile(r'\bfunc\s+(\w+)\s*\(([^()]*)\)\s*\{')
+FUNC = re.compile(r'\b(?:func\s+(\w+)|(Damage)\s*=\s*func)\s*\(([^()]*)\)\s*\{')
 IDENT = re.compile(r'\b(?:' + '|'.join(IDS) + r')\b(?=\s*\()')
 
 
@@ -34,10 +36,12 @@ def migrate(source):
             continue
         changes.append((*match.span(), IDS[name]))
     for func in FUNC.finditer(code):
-        if func[1] not in TEAMS and func[1] not in PLAYERS:
+        name = func[1] or func[2]
+        player_args = (4,) if re.fullmatch(r'Fx\w+Damage', name) else PLAYERS.get(name)
+        if name not in TEAMS and player_args is None:
             continue
-        args = func[2].split(',')
-        if not args[0].strip() or 'proplist' in args[0]:
+        args = func[3].split(',')
+        if not args[0].strip():
             continue
         end = func.end()
         depth = 1
@@ -45,14 +49,14 @@ def migrate(source):
             depth += (code[end] == '{') - (code[end] == '}')
             end += 1
         if depth:
-            raise ValueError(f"Unclosed {func[1]}")
+            raise ValueError(f"Unclosed {name}")
         body = code[func.end():end]
-        aliases = []
+        aliases = {}
         params = {}
-        offset = func.start(2)
+        offset = func.start(3)
         for i, arg in enumerate(args):
             param = re.fullmatch(r'\s*(?:int\s+)?(\w+)\s*', arg)
-            if param and (i in PLAYERS.get(func[1], (0,)) or i in TEAMS.get(func[1], ())):
+            if param and (i in (player_args or (0,)) or i in TEAMS.get(name, ())):
                 old = param[1]
                 new = old + '_ref'
                 while re.search(r'\b' + new + r'\b', code[func.start():end]):
@@ -62,18 +66,25 @@ def migrate(source):
                                 'proplist ' + new))
             offset += len(arg) + 1
         for old, new in params.items():
-            if func[1] in PLAYERS or old == args[0].split()[-1]:
+            if player_args or old == args[0].split()[-1]:
                 for call in re.finditer(r'\bGetPlayer\(\s*' + old + r'\s*\)', body):
                     changes.append((func.end()+call.start(), func.end()+call.end(), new))
-                aliases.append(f'var {old} = ({new} && {new}.ID) ?? NO_OWNER;')
+                aliases[old] = f'var {old} = ({new} && {new}.ID) ?? NO_OWNER;'
             else:
-                aliases.append(f'var {old} = ({new} && {new}.ID) ?? 0;')
+                aliases[old] = f'var {old} = ({new} && {new}.ID) ?? 0;'
         for call in re.finditer(r'\b_?inherited\(([^()]*)\)', body):
             for word in re.finditer(r'\b\w+\b', call[1]):
                 if word[0] in params:
                     pos = func.end() + call.start(1) + word.start()
                     changes.append((pos, pos + len(word[0]), params[word[0]]))
-        changes.append((func.end(), func.end(), ''.join('\n\t'+line for line in aliases)))
+        # Only introduce a numeric alias when the body still uses the old name.
+        indent = re.match(r'[ \t]*', code[code.rfind('\n', 0, func.start())+1:])[0] + '\t'
+        for old, alias in reversed(aliases.items()):
+            for use in re.finditer(r'\b' + old + r'\b', body):
+                pos = func.end() + use.start()
+                if not any(start <= pos < stop for start, stop, _ in changes):
+                    changes.append((func.end(), func.end(), '\n' + indent + alias))
+                    break
     limit = len(source)
     for start, end, text in sorted(changes, reverse=True):
         if end > limit:

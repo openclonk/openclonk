@@ -18,9 +18,9 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>for_player</name>
-          <desc>Player to whom the value applies. If the CalcValue function is defined in this object, the return value of CalcValue is used in this case also.</desc>
+          <desc>Player to whom the value applies. A player ID is also accepted. If the CalcValue function is defined in this object, the return value of CalcValue is used in this case also.</desc>
           <optional />
         </param>
       </params>

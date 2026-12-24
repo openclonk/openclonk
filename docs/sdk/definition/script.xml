@@ -105,8 +105,13 @@
         </row>
         <row id="Damage">
           <literal_col>Damage</literal_col>
-          <col>int change, int cause, int by_player</col>
-          <col>When the object is damaged. See <emlink href="script/Effects.html#damagecause">Fx*Damage</emlink>for <code>cause</code> values.</col>
+          <col>int change, int cause, proplist by_player</col>
+          <col>When the object is damaged. See <emlink href="script/Effects.html#damagecause">Fx*Damage</emlink> for <code>cause</code> values.</col>
+        </row>
+        <row id="OnEnergyChange">
+          <literal_col>OnEnergyChange</literal_col>
+          <col>int change, int cause, proplist by_player</col>
+          <col>Called after energy changes. The player is nil if there is no active participant responsible for the change.</col>
         </row>
         <row id="DeepBreath">
           <literal_col>DeepBreath</literal_col>
@@ -125,7 +130,7 @@
         </row>
         <row id="Death">
           <literal_col>Death</literal_col>
-          <col></col>
+          <col>proplist killed_by</col>
           <col>When a living being dies.</col>
         </row>
         <row id="Activate">
@@ -230,12 +235,12 @@
         </row>
         <row id="CalcValue">
           <literal_col>CalcValue</literal_col>
-          <col>object in_base, int for_player</col>
+          <col>object in_base, proplist for_player</col>
           <col>Calculates the value of an object. Also see <emlink href="script/fn/GetValue.html">GetValue</emlink>().</col>
         </row>
         <row id="CalcDefValue">
           <literal_col>CalcDefValue</literal_col>
-          <col>object in_base, int for_player</col>
+          <col>object in_base, proplist for_player</col>
           <col>Calculates the value of an object type available to buy. Also see <emlink href="script/fn/GetValue.html">GetValue</emlink>().</col>
         </row>
         <row id="CalcBuyValue">

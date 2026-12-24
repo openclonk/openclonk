@@ -81,11 +81,12 @@ public func ContactRight()
 		SetRDir(RandomX(-7, +7));
 }
 
-public func Damage(int change, int cause, int by_player)
+public func Damage(int change, int cause, proplist by_player_ref)
 {
+	var by_player = (by_player_ref && by_player_ref.ID) ?? NO_OWNER;
 	// Only explode the lorry on blast damage.
 	if (cause != FX_Call_DmgBlast)
-		return _inherited(change, cause, by_player, ...);
+		return _inherited(change, cause, by_player_ref, ...);
 	// Explode the lorry when it has taken to much damage.
 	if (GetDamage() > 100)
 	{
@@ -125,7 +126,7 @@ public func Damage(int change, int cause, int by_player)
 		// Or let the engine eject the contents if it is inside a container.
 		return RemoveObject(true);
 	}
-	return _inherited(change, cause, by_player, ...);
+	return _inherited(change, cause, by_player_ref, ...);
 }
 
 /*-- Callbacks --*/

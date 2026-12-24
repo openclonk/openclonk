@@ -29,9 +29,9 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>caused_by</name>
-          <desc>Number of the player who has caused the damage.</desc>
+          <desc>Player who caused the damage. A player ID is also accepted.</desc>
           <optional />
         </param>
       </params>

@@ -40,7 +40,7 @@ protected func InitializePlayer(proplist player, int x, int y, object base, prop
 }
 ```
 
-Initialization, removal, control, mouse, recruitment, ownership, relaunch, hostility, wealth and team-switch callbacks now receive references for the relevant player and team arguments. Forward those references through inherited calls. Check for nil when a player or team is optional. Object creation accepts a player or ID. Omitting the owner or passing nil inherits the creator's controller. Explicit `NO_OWNER` creates an unowned object. Calling `SetOwner(nil)` clears ownership.
+Initialization, removal, control, mouse, recruitment, ownership, relaunch, hostility, wealth, damage (including effects), energy change, death, value calculation and team-switch callbacks now receive references for the relevant player and team arguments. Forward those references through inherited calls. Check for nil when a player or team is optional. Object creation accepts a player or ID. Omitting the owner or passing nil inherits the creator's controller. Explicit `NO_OWNER` creates an unowned object. Calling `SetOwner(nil)` clears ownership.
 
 ## Scenario startup
 

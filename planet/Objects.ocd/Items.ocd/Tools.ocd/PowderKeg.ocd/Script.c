@@ -146,8 +146,9 @@ public func IsProjectileTarget()
 	return true;
 }
 
-public func Damage(int change, int cause, int by_player)
+public func Damage(int change, int cause, proplist by_player_ref)
 {
+	var by_player = (by_player_ref && by_player_ref.ID) ?? NO_OWNER;
 	Incinerate(100, by_player);
 }
 

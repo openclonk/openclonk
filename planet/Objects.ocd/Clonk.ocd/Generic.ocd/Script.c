@@ -41,10 +41,11 @@ protected func DeRecruitment(proplist iPlr_ref) {
 
 /* --- Events --- */
 
-protected func Death(int killed_by)
+protected func Death(proplist killed_by_ref)
 {
+	var killed_by = (killed_by_ref && killed_by_ref.ID) ?? NO_OWNER;
 	// this must be done first, before any goals do funny stuff with the clonk
-	_inherited(killed_by,...);
+	_inherited(killed_by_ref,...);
 	
 	// Info-broadcasts for dying clonks.
 	GameCallEx("OnClonkDeath", this, killed_by);
@@ -203,7 +204,7 @@ func SetMaxEnergy(int new_max_energy)
 	return true;
 }
 
-protected func OnEnergyChange(int change, int cause, int caused_by)
+protected func OnEnergyChange(int change, int cause, proplist caused_by_ref)
 {
 	if (change < 0)
 	{
@@ -212,7 +213,7 @@ protected func OnEnergyChange(int change, int cause, int caused_by)
 		if (player && player->GetCursor() == this)
 			PlayRumble(owner, Min(300 + 1000 * -change / this.MaxEnergy, 1000), 150);
 	}
-	return _inherited(change, cause, caused_by, ...);
+	return _inherited(change, cause, caused_by_ref, ...);
 }
 
 

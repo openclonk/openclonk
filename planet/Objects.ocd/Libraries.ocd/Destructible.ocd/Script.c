@@ -17,9 +17,10 @@ local HitPoints = 0;
 // Don't override!
 local lib_destructible_is_damaged = false;
 
-public func Damage(int change, int cause, int by_player)
+public func Damage(int change, int cause, proplist by_player_ref)
 {
-	_inherited(change, cause, by_player, ...);
+	var by_player = (by_player_ref && by_player_ref.ID) ?? NO_OWNER;
+	_inherited(change, cause, by_player_ref, ...);
 
 	// You shouldn't remove the object in Damage when using this library, but better check
 	if (!this) return;

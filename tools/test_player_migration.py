@@ -29,6 +29,15 @@ class MigrationTests(unittest.TestCase):
         self.assertIn('proplist owner_ref, proplist old_ref', result)
         self.assertIn('?? NO_OWNER', result)
 
+    def test_damage(self):
+        for signature in ('func Damage(int change, int cause, int who)',
+                          'Damage = func(int change, int cause, int who)',
+                          'func FxTestDamage(object obj, proplist fx, int dmg, int cause, int who)'):
+            result = migrate(signature + ' { return GetPlayer(who); }')
+            self.assertIn('proplist who_ref)', result)
+            self.assertIn('return who_ref;', result)
+            self.assertEqual(migrate(result), result)
+
     def test_non_player_team(self):
         self.assertEqual(migrate('flag->GetTeam()'), 'flag->GetTeam()')
         self.assertEqual(migrate('GetPlayer(plr)->GetTeam()'), 'GetPlayer(plr)->GetTeamID()')

@@ -75,8 +75,9 @@ protected func Initialize()
 	};
 	return;
 }
-global func FxLifestealDamage(object target, effect, int damage, int cause, int from)
+global func FxLifestealDamage(object target, effect, int damage, int cause, proplist from_ref)
 {
+	var from = (from_ref && from_ref.ID) ?? NO_OWNER;
 	var goal = FindObject(Find_ID(KingOfTheHill_Location));
 	if (!goal) return damage;
 	var king = goal->GetKing();

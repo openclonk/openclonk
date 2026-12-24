@@ -77,11 +77,12 @@ private func DeRecruitment(proplist plr_ref)
 	return _inherited(plr_ref, ...);
 }
 
-private func Death(int killed_by)
+private func Death(proplist killed_by_ref)
 {
+	var killed_by = (killed_by_ref && killed_by_ref.ID) ?? NO_OWNER;
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewDeath(this, killed_by, ...);
-	return _inherited(killed_by, ...);
+	return _inherited(killed_by_ref, ...);
 }
 
 private func Destruction()
@@ -104,11 +105,12 @@ private func OnPromotion()
 	return _inherited(...); 
 }
 
-private func OnEnergyChange(int change, int cause, int caused_by)
+private func OnEnergyChange(int change, int cause, proplist caused_by_ref)
 {
+	var caused_by = (caused_by_ref && caused_by_ref.ID) ?? NO_OWNER;
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewHealthChange(this, change, cause, caused_by);
-	return _inherited(change, cause, caused_by, ...);
+	return _inherited(change, cause, caused_by_ref, ...);
 
 }
 private func OnBreathChange(int change)
