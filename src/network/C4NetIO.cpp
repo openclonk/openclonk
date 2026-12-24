@@ -2853,9 +2853,10 @@ void C4NetIOUDP::OnAddAddress(const addr_t &FromAddr, const AddAddrPacket &Packe
 	if (!pPeer || pPeer == pPeer2) return;
 	// Save alternate address
 	pPeer->SetAltAddr(Packet.NewAddr);
-	// Close superflous connection
-	// (this will generate a close-packet, which will be ignored by the peer)
-	pPeer2->Close("address equivalence detected");
+	// The redundant peer may already have disconnected before the
+	// alternate address arrived. GetPeer skips closed peers.
+	if (pPeer2)
+		pPeer2->Close("address equivalence detected");
 }
 
 // * C4NetIOUDP::Packet
