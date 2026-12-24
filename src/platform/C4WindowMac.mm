@@ -57,17 +57,26 @@ static NSString* windowXibNameForWindowKind(C4Window::WindowKind kind)
 C4Window * C4Window::Init(C4Window::WindowKind windowKind, C4AbstractApp * pApp, const char * Title, const C4Rect * size)
 {
 	Active = true;
-    
+	eKind = windowKind;
 #ifdef WITH_QT_EDITOR
-    // embed into editor: Viewport widget creation handled by C4ConsoleQt
-    ::Console.AddViewport(static_cast<C4ViewportWindow *>(this));
-    return this;
-#else
+	// Only editor viewports are embedded in Qt. The game needs its Cocoa window.
+	if (windowKind == W_Viewport)
+	{
+		::Console.AddViewport(static_cast<C4ViewportWindow *>(this));
+		return this;
+	}
+#endif
 
-	// Create window
 	C4WindowController* controller = [C4WindowController new];
+	NSString* nibName = windowXibNameForWindowKind(windowKind);
+	if (!nibName || ![[NSBundle mainBundle] loadNibNamed:nibName owner:controller topLevelObjects:nullptr] ||
+	    !controller.window || (windowKind == W_Fullscreen && !controller.openGLView))
+	{
+		LogF("Failed to load Cocoa window for window kind %d", static_cast<int>(windowKind));
+		Active = false;
+		return nullptr;
+	}
 	setObjectiveCObject(controller);
-	[NSBundle loadNibNamed:windowXibNameForWindowKind(windowKind) owner:controller];
 	[controller setStdWindow:this];
 	if (windowKind != W_GuiWindow && windowKind != W_Console)
 	{
@@ -75,9 +84,7 @@ C4Window * C4Window::Init(C4Window::WindowKind windowKind, C4AbstractApp * pApp,
 			[controller.window setCollectionBehavior:[controller.window collectionBehavior] | NSWindowCollectionBehaviorFullScreenPrimary];
 	}
 	SetTitle(Title);
-	eKind = windowKind;
 	return this;
-#endif
 }
 
 void C4Window::Clear()
