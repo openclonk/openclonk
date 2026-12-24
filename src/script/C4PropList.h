@@ -276,6 +276,7 @@ private:
 	bool constant{false}; // if true, this proplist is not changeable
 	size_t GetRefCount() const { return Refs.GetSize(); }
 	friend class C4Value;
+	friend class C4ValueNumbers;
 	friend class C4ScriptHost;
 	friend class C4PropListScript;
 public:

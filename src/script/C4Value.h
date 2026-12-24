@@ -261,6 +261,7 @@ public:
 	uint32_t GetNumberForValue(const C4Value &value);
 	const C4Value & GetValue(uint32_t);
 	void Denumerate();
+	void ResolvePlayers(C4PropList *(*lookup)(int32_t));
 	void CompileFunc(StdCompiler *);
 	void CompileValue(StdCompiler *, C4Value *);
 private:

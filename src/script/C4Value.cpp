@@ -460,6 +460,30 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	}
 }
 
+// The value graph is read before players are recreated. Keep all aliases
+// together until the saved player ID can be resolved against the joined list.
+namespace
+{
+	class SavedPlayerRef final : public C4PropListScript
+	{
+	public:
+		int32_t id{};
+	};
+}
+
+void C4ValueNumbers::ResolvePlayers(C4PropList *(*lookup)(int32_t))
+{
+	for (auto &value : LoadedValues)
+	{
+		auto *saved = dynamic_cast<SavedPlayerRef *>(value.getPropList());
+		if (!saved) continue;
+		C4Value keep_alive(value);
+		auto *player = lookup(saved->id);
+		for (auto *ref : saved->Refs.ToVector())
+			if (ref != &keep_alive) ref->SetPropList(player);
+	}
+}
+
 void C4ValueNumbers::CompileValue(StdCompiler * pComp, C4Value * v)
 {
 	// Type
@@ -467,7 +491,13 @@ void C4ValueNumbers::CompileValue(StdCompiler * pComp, C4Value * v)
 	char cC4VID;
 	switch(v->GetType())
 	{
-	case C4V_PropList: cC4VID = 'p'; break;
+	case C4V_PropList:
+	{
+		auto *props = v->getPropList();
+		auto *prototype = props->GetPrototype();
+		cC4VID = props->GetPlayer() && !(prototype && prototype->GetPlayer()) ? 'P' : 'p';
+		break;
+	}
 	case C4V_Array:    cC4VID = 'a'; break;
 	default: assert(deserializing); break;
 	}
@@ -475,6 +505,21 @@ void C4ValueNumbers::CompileValue(StdCompiler * pComp, C4Value * v)
 	pComp->Separator(StdCompiler::SEP_START);
 	switch(cC4VID)
 	{
+	case 'P':
+		if (deserializing)
+		{
+			auto *saved = new SavedPlayerRef();
+			v->SetPropList(saved);
+			pComp->Value(saved->id);
+		}
+		else
+		{
+			C4Value identity;
+			v->getPropList()->GetProperty(P_ID, &identity);
+			int32_t id = identity.getInt();
+			pComp->Value(id);
+		}
+		break;
 	case 'p':
 		{
 			C4PropList * p = v->_getPropList();
