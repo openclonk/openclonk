@@ -1384,6 +1384,13 @@ endif()
 ############################################################################
 
 if(NOT MSVC AND NOT XCODE)
+	if(APPLE)
+		# CMake treats .mm as CXX in this project, but Clang compiles those
+		# files as Objective-C++. A plain C++ PCH is incompatible.
+		set(objc_sources ${OC_SYSTEM_SOURCES} ${OC_GUI_SOURCES})
+		list(FILTER objc_sources INCLUDE REGEX "[.]mm$")
+		set_source_files_properties(${objc_sources} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+	endif()
 	foreach(target libmisc libc4script libopenclonk openclonk openclonk-server)
 		if(TARGET ${target})
 			target_precompile_headers(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h>")
