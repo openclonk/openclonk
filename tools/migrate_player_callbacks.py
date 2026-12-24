@@ -114,25 +114,93 @@ def player_expression(expr):
     return 'GetPlayer(' + expr + ')'
 
 
+# Shared with the legacy-call checker so retired names remain detectable.
+METHODS = {
+    'GetCrew': 'GetCrew', 'GetCrewCount': 'GetCrewCount', 'GetCursor': 'GetCursor',
+    'GetHiRank': 'GetHiRank', 'GetPlayerColor': 'GetColor', 'GetPlayerName': 'GetName',
+    'GetPlayerTeam': 'GetTeamID', 'GetPlayerControlAssignment': 'GetControlAssignment',
+    'GetPlayerControlEnabled': 'GetControlEnabled', 'GetPlayerControlState': 'GetControlState',
+    'GetPlrExtraData': 'GetExtraData', 'GetPlrView': 'GetViewTarget',
+    'GetPlrViewMode': 'GetViewMode', 'GetViewCursor': 'GetViewCursor',
+    'SetViewCursor': 'SetViewCursor', 'ResetCursorView': 'ResetCursorView',
+    'SetCursor': 'SetCursor', 'SetPlrExtraData': 'SetExtraData', 'SetPlrView': 'SetViewTarget',
+    'SetPlayerControlEnabled': 'SetControlEnabled', 'SetPlayerTeam': 'SetTeam',
+    'SetPlayerViewLock': 'SetViewLocked', 'EliminatePlayer': 'Eliminate',
+    'SurrenderPlayer': 'Surrender', 'GetWealth': 'GetWealth', 'GetTaggedPlayerName': 'GetTaggedName',
+    'DoWealth': 'DoWealth', 'SetWealth': 'SetWealth',
+}
+PROPERTIES = {'GetPlayerType': 'Type', 'GetPlrClonkSkin': 'CrewSkin',
+              'GetPlayerScore': 'Score', 'GetScriptPlayerExtraID': 'ExtraID'}
+SPECIAL = {'GetPlayerID', 'GetPlayerByID', 'GetPlayerScoreGain', 'GetPlayerZoomLimits',
+           'DoPlayerScore', 'SetFoW', 'GetTeamColor', 'GetTeamName'}
+
+
+def simplify_aliases(source):
+    """Reuse callback references, dropping numeric aliases that become unused."""
+    code = MASK.sub(lambda m: ' ' * len(m[0]), source)
+    changes = []
+    for func in FUNC.finditer(code):
+        if func[1] not in TEAMS and func[1] not in PLAYERS:
+            continue
+        end, depth = func.end(), 1
+        while depth and end < len(code):
+            depth += (code[end] == '{') - (code[end] == '}')
+            end += 1
+        body = code[func.end():end]
+        for alias in re.finditer(r'\bvar (\w+) = (?:(\w+)\.ID|\((\w+) && \3\.ID\) \?\? NO_OWNER);', body):
+            old, plain, optional = alias.groups()
+            ref = plain or optional
+            if not re.search(r'\bproplist\s+' + ref + r'\b', func[3]):
+                continue
+            tail = body[alias.end():]
+            if re.search(r'\b(?:' + old + '|' + ref + r')\s*(?:=(?!=)|\+\+|--|[-+*/]=)', tail):
+                continue
+            uses = list(re.finditer(r'\bGetPlayer\(' + old + r'\)', tail))
+            start = func.end() + alias.end()
+            for use in uses:
+                changes.append((start + use.start(), start + use.end(), ref))
+            if len(uses) == len(re.findall(r'\b' + old + r'\b', tail)):
+                pos = func.end() + alias.start()
+                line = source.rfind('\n', 0, pos)
+                if line >= 0 and not source[line:pos].strip():
+                    pos = line
+                changes.append((pos, start, ''))
+    for start, stop, replacement in sorted(changes, reverse=True):
+        source = source[:start] + replacement + source[stop:]
+    return source
+
+
 def finish(source):
     """Convert the remaining global calls in scripts already using round IDs."""
     code = MASK.sub(lambda m: ' ' * len(m[0]), source)
     changes = []
     expr = r'(?:\w+(?:\.\w+)*|(?:\w+->)?GetOwnerID\(\)|GetPlayerIDByIndex\(\w+(?:,\s*\w+)?\)|EvaluatePlayer\([\w., ]+\))'
-    methods = {'GetWealth': 'GetWealth', 'GetTaggedPlayerName': 'GetTaggedName',
-               'DoWealth': 'DoWealth', 'SetWealth': 'SetWealth',
-               'SetPlayerZoomByViewRange': 'SetZoomByViewRange', 'SetPlayerZoom': 'SetZoom'}
-    pattern = r'(?<!->)\b(' + '|'.join(methods) + r')\((' + expr + r')(\)|,\s*)'
+    methods = dict(METHODS, SetPlayerZoomByViewRange='SetZoomByViewRange', SetPlayerZoom='SetZoom')
+    pattern = r'(?<!->)(?<!~)(?<!\.)\b(' + '|'.join(methods) + r')\((' + expr + r')(\)|,\s*)'
     for match in re.finditer(pattern, code):
         name, arg, sep = match.groups()
-        if arg in ('NO_OWNER', 'this.ID') or code[:match.start()].rstrip().endswith('func'):
+        if (arg == 'NO_OWNER' or code[:match.start()].rstrip().endswith('func')
+                or (arg == 'this.ID' and name in ('SetPlayerZoom', 'SetPlayerZoomByViewRange'))):
             continue
         ref = player_expression(arg)
         replacement = ref + '->' + methods[name] + '('
         if sep == ')':
             replacement += ')'
         changes.append((*match.span(), replacement))
-    for match in re.finditer(r'\bGetPlayerID\((\w+)\)', code):
+    for match in re.finditer(r'(?<!->)\b(' + '|'.join(PROPERTIES) + r')\((' + expr + r')\)', code):
+        changes.append((*match.span(), player_expression(match[2]) + '.' + PROPERTIES[match[1]]))
+    for match in re.finditer(r'(?<!->)\bGetPlayerZoomLimits\((\w+)\)\.((?:Min|Max)(?:Width|Height|Value))\b', code):
+        changes.append((*match.span(), f'GetPlayer({match[1]}).ZoomLimit_{match[2]}'))
+    for match in re.finditer(r'(?<!->)\bSetFoW\((\w+),\s*(\w+)\)', code):
+        changes.append((*match.span(), f'GetPlayer({match[2]})->SetFoW({match[1]})'))
+    for match in re.finditer(r'(?<!->)\bGetTeam(Name|Color)\((\w+)\)', code):
+        changes.append((*match.span(), f'GetTeamByID({match[2]}).{match[1]}'))
+    for match in re.finditer(r'\bDoPlayerScore\((\w+),\s*(-?\w+)\)', code):
+        changes.append((*match.span(), f'(GetPlayer({match[1]}).Score += {match[2]})'))
+    for match in re.finditer(r'\bGetPlayerScoreGain\((\w+)\)', code):
+        ref = player_expression(match[1])
+        changes.append((*match.span(), f'({ref}.Score - {ref}.InitialScore)'))
+    for match in re.finditer(r'(?<!->)\bGetPlayerID\((\w+)\)', code):
         changes.append((*match.span(), match[1]))
     for match in re.finditer(r'\bGetPlayerByID(?=\()', code):
         changes.append((*match.span(), 'GetPlayer'))
@@ -147,9 +215,13 @@ def finish(source):
         changes.append((*match.span(), 'GetPlayerInTeamCount(GetTeamByIndex('))
     for match in re.finditer(r'\bDoScoreboardShow\([^,()]+,\s*(\w+\s*\+\s*1)\s*\)', code):
         changes.append((*match.span(1), player_expression(match[1].split('+')[0].strip())))
+    limit = len(source)
     for start, stop, replacement in sorted(changes, reverse=True):
+        if stop > limit:
+            raise ValueError("Nested legacy calls require manual review")
+        limit = start
         source = source[:start] + replacement + source[stop:]
-    return source
+    return simplify_aliases(source)
 
 
 def main():

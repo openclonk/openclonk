@@ -35,6 +35,21 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(finish(result), result)
         self.assertEqual(finish('Log("GetWealth(plr)");'), 'Log("GetWealth(plr)");')
 
+    def test_removed_wrappers(self):
+        self.assertEqual(finish('GetPlayerZoomLimits(plr).MinHeight'), 'GetPlayer(plr).ZoomLimit_MinHeight')
+        self.assertEqual(finish('GetPlayerTeam(plr)'), 'GetPlayer(plr)->GetTeamID()')
+        self.assertEqual(finish('GetTeamColor(team)'), 'GetTeamByID(team).Color')
+        self.assertEqual(finish('GetPlayerName(plr)'), 'GetPlayer(plr)->GetName()')
+        self.assertEqual(finish('SetFoW(true, plr)'), 'GetPlayer(plr)->SetFoW(true)')
+        self.assertEqual(finish('target->GetTeamColor(team)'), 'target->GetTeamColor(team)')
+
+    def test_callback_uses_reference(self):
+        old = 'func InitializePlayer(int plr) { SetWealth(plr, 5); GetCrew(plr, 0); }'
+        new = finish(migrate(old))
+        self.assertIn('plr_ref->SetWealth(5)', new)
+        self.assertIn('plr_ref->GetCrew(0)', new)
+        self.assertNotIn('var plr =', new)
+
     def test_nullable_owners(self):
         result = migrate('func OnOwnerChanged(int owner, int old) { SetOwner(owner); }')
         self.assertIn('proplist owner_ref, proplist old_ref', result)

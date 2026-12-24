@@ -407,7 +407,6 @@ protected func OnHostilityChange(proplist player1, proplist player2, bool hostil
 // Engine callback: a player has switched its team.
 protected func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist old_team_ref)
 {
-	var player = player_ref.ID;
 	var new_team = (new_team_ref && new_team_ref.ID) ?? 0;
 	var old_team = (old_team_ref && old_team_ref.ID) ?? 0;
 	// Debugging logs.

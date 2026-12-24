@@ -9,7 +9,6 @@
 
 func InitializePlayer(proplist player_ref)
 {
-	var player = player_ref.ID;
 	// Set zoom to full map size.
 	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
 	

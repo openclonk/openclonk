@@ -1,5 +1,7 @@
 static const PlayerStarts = {
 	Crew = [[Clonk, 2]],
+	Material = [[Hammer, 1]],
+	Vehicles = [[Lorry, 1]],
 	Knowledge = [Hammer, Shovel],
 	BaseMaterial = [[Bread, 3]],
 	BaseProduction = [[Bread, 2]]
@@ -32,7 +34,13 @@ func InitializePlayer(proplist player, int x, int y, proplist team)
 	participant = player;
 	participant_team = team;
 	if (player->GetCrewCount() != 2) FatalError("Starting crew");
+	if (!FindObject(Find_ID(Hammer), Find_Owner(player))) FatalError("Starting material");
+	if (!FindObject(Find_ID(Lorry), Find_Owner(player))) FatalError("Starting vehicle");
 	var crew = player->GetCrew(0);
+	if (!crew->SetCrewStatus(player, false) || player->GetCrewCount() != 1) FatalError("Remove crew");
+	if (!crew->SetCrewStatus(player, true) || player->GetCrewCount() != 2) FatalError("Restore crew");
+	DoScoreboardShow(1, player);
+	DoScoreboardShow(-1, player);
 	if (crew->GetOwner() != player || crew->GetController() != player) FatalError("Crew ownership");
 	var rock = crew->CreateObject(Rock, 0, 0, NO_OWNER);
 	if (rock->GetOwner() != nil) FatalError("Explicit NO_OWNER");

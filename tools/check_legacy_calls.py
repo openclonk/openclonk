@@ -7,6 +7,8 @@ This is a source check, not name resolution. Computed names need runtime tests.
 from pathlib import Path
 import re
 
+from migrate_player_callbacks import METHODS, PROPERTIES, SPECIAL
+
 PLANET = Path(__file__).resolve().parents[1] / "planet"
 LEGACY = PLANET / "System.ocg/Legacy.c"
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|->~?|\w+|[^\s]', re.S)
@@ -16,9 +18,10 @@ MEMBER = {"->", "->~", "."}
 ESCAPES = {r'\n': '\n', r'\r': '\r', r'\t': '\t', r'\"': '"', r'\\': '\\'}
 
 
+
 def legacy_names():
     declarations = re.findall(r'^global func (\w+)\(', LEGACY.read_text(encoding="utf-8"), re.M)
-    return {name for name in declarations if not name.startswith("LogLegacyWarning")}
+    return set(METHODS) | set(PROPERTIES) | SPECIAL | {name for name in declarations if not name.startswith("LogLegacyWarning")}
 
 
 def references(source, names):

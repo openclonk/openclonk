@@ -433,7 +433,7 @@ protected func InitializePlayer(proplist player_ref, int x, int y, proplist team
 	// Scoreboard.
 	Scoreboard->NewPlayerEntry(plr);
 	UpdateScoreboard(plr);
-	DoScoreboardShow(1, GetPlayer(plr));
+	DoScoreboardShow(1, player_ref);
 	JoinPlayer(plr);
 	// Scenario script callback.
 	GameCall("OnPlayerRespawn", plr, FindRespawnCP(plr));

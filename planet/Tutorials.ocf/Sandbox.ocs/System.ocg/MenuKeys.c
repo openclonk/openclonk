@@ -2,7 +2,6 @@
 
 global func PlayerControl(proplist plr_ref, int ctrl, id spec_id, int x, int y, int strength, bool repeat, int status)
 {
-	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var cursor = plr_ref->GetCursor();
 	if (ctrl == CON_TutorialGuide)
 	{
