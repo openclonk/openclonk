@@ -60,11 +60,12 @@ private func InitBase(int owner)
 	return true;
 }
 
-public func RelaunchPlayer(int plr)
+public func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var clonk = CreateObjectAbove(Clonk, 50, 1000, plr);
 	clonk->MakeCrewMember(plr);
-	GetPlayer(plr)->SetCursor(clonk);
+	plr_ref->SetCursor(clonk);
 	return true;
 }
 

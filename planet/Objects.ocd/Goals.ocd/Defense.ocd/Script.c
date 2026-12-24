@@ -97,11 +97,12 @@ public func InitializeScriptPlayer(proplist player_ref)
 	return;
 }
 
-public func RelaunchPlayer(int plr)
+public func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	// The player has not been relaunched by external scripts and is eliminated.
 	// Move the player into the observer container and let the player spectate.
-	var player = GetPlayer(plr);
+	var player = plr_ref;
 	if (player && player.Type == C4PT_User)
 	{
 		var crew = CreateObject(Clonk, 0, 0, plr);
@@ -188,7 +189,7 @@ public func NotifyFailedSurvival()
 {
 	// Relaunch all players so that the goal is correctly fulfilled.
 	for (var plr in GetPlayerIDs(C4PT_User))
-		RelaunchPlayer(plr);	
+		RelaunchPlayer(GetPlayer(plr));
 	return;
 }
 

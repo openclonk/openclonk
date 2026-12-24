@@ -76,7 +76,7 @@ protected func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist
 	return;
 }
 
-protected func OnHostilityChange(int plr, int plr2, bool hostility, bool old_hostility)
+protected func OnHostilityChange(proplist plr, proplist plr2, bool hostility, bool old_hostility)
 {
 	// TODO: Implement
 	return;

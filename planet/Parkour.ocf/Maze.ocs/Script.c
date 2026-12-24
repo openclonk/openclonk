@@ -39,12 +39,13 @@ func LaunchPlayer(int plr)
 	return true;
 }
 
-func RelaunchPlayer(int plr)
+func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	if (!clonk) return false;
 	clonk->MakeCrewMember(plr);
-	GetPlayer(plr)->SetCursor(clonk);
+	plr_ref->SetCursor(clonk);
 	return LaunchPlayer(plr);
 }
 

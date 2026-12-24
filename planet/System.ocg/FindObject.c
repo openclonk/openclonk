@@ -145,19 +145,22 @@ global func Find_AnyContainer()
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Owner(int owner)
+global func Find_Owner(owner)
 {
+	if (GetType(owner) == C4V_Player) owner = owner.ID;
 	return [C4FO_Owner, owner];
 }
 
-global func Find_Controller(int controller)
+global func Find_Controller(controller)
 {
+	if (GetType(controller) == C4V_Player) controller = controller.ID;
 	return [C4FO_Controller, controller];
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Hostile(int plr)
+global func Find_Hostile(plr)
 {
+	if (GetType(plr) == C4V_Player) plr = plr.ID;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 		if (Hostile(plr, GetPlayerIDByIndex(i)))
@@ -176,8 +179,9 @@ global func Find_AnimalHostile(int plr)
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Allied(int plr)
+global func Find_Allied(plr)
 {
+	if (GetType(plr) == C4V_Player) plr = plr.ID;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 		if (!Hostile(plr, GetPlayerIDByIndex(i)))
@@ -186,8 +190,9 @@ global func Find_Allied(int plr)
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Team(int team)
+global func Find_Team(team)
 {
+	if (GetType(team) == C4V_PropList) team = team.ID;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 	{

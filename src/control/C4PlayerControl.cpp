@@ -1359,7 +1359,7 @@ bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtra
 	C4Value vx = (x == C4KeyEventData::KeyPos_None) ? C4VNull : C4VInt(x);
 	C4Value vy = (y == C4KeyEventData::KeyPos_None) ? C4VNull : C4VInt(y);
 	// exec control function
-	C4AulParSet Pars(iPlr, iControl, C4Id2Def(idControlExtraData), vx, vy, rKeyExtraData.iStrength, fRepeated, C4VInt(state), centerX, centerY);
+	C4AulParSet Pars(C4VPropList(C4Game::Active().Players.Get(iPlr)), iControl, C4Id2Def(idControlExtraData), vx, vy, rKeyExtraData.iStrength, fRepeated, C4VInt(state), centerX, centerY);
 	return C4AulScriptEngine::Active().GetPropList()->Call(PSF_PlayerControl, &Pars).getBool();
 }
 

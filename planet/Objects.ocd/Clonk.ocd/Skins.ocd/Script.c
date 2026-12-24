@@ -13,20 +13,19 @@ func Construction()
 
 /* When adding to the crew of a player */
 
-protected func Recruitment(int player)
+protected func Recruitment(proplist player_ref)
 {
 	//The clonk's appearance
 	//Player settings can be overwritten for individual Clonks. In your clonk file: "ExtraData = 1;Skin = iX" (X = chosen skin)
 	var skin_setting = GetCrewExtraData("Skin");
 	if (skin_setting == nil)
 	{
-		var owner = GetPlayer(player);
-		if (owner) skin_setting = owner.CrewSkin;
+		if (player_ref) skin_setting = player_ref.CrewSkin;
 	}
 	if (skin_setting != nil) SetSkin(skin_setting);
 	else SetSkin(Random(GetSkinCount()));
 
-	return _inherited(player, ...);
+	return _inherited(player_ref, ...);
 }
 
 

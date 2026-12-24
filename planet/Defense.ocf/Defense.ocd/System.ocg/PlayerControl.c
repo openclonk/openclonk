@@ -2,8 +2,9 @@
 		QuickBuy
 --*/
 
-global func PlayerControl(int plr, int ctrl)
+global func PlayerControl(proplist plr_ref, int ctrl)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	if (ctrl >= CON_QuickBuy0 && ctrl <= CON_QuickBuy9)
 	{
 		if (!g_homebases || plr < 0) return false;
@@ -18,5 +19,5 @@ global func PlayerControl(int plr, int ctrl)
 		if (!buy_menu) return false;
 		return buy_menu->ToggleVisibility(plr);
 	}
-	return _inherited(plr, ctrl, ...);
+	return _inherited(plr_ref, ctrl, ...);
 }

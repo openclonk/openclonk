@@ -2,8 +2,9 @@
 		Override screenshot functionality
 --*/
 
-global func PlayerControl(int plr, int ctrl, ...)
+global func PlayerControl(proplist plr_ref, int ctrl, ...)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	if (ctrl == CON_TryScreenshot)
 	{
 		CustomMessage(Format("$MsgCheater$", GetTaggedPlayerName(plr)));
@@ -12,5 +13,5 @@ global func PlayerControl(int plr, int ctrl, ...)
 		//if (crew) crew->Punch(crew, 50);
 		return true;
 	}
-	return _inherited(plr, ctrl, ...);
+	return _inherited(plr_ref, ctrl, ...);
 }

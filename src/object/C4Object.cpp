@@ -515,7 +515,7 @@ void C4Object::AssignDeath(bool fForced)
 	if(pPlr)
 		if(!pPlr->Crew.ObjectCount())
 			C4Game::Active().GRBroadcast(PSF_RelaunchPlayer,
-			                   &C4AulParSet(Owner, iDeathCausingPlayer, Status ? this : nullptr));
+			                   &C4AulParSet(C4VPropList(C4Game::Active().Players.Get(Owner)), C4VPropList(C4Game::Active().Players.Get(iDeathCausingPlayer)), Status ? this : nullptr));
 	if (pInfo)
 		pInfo->HasDied = false;
 }
@@ -1152,7 +1152,7 @@ bool C4Object::SetOwner(int32_t iOwner)
 	// this automatically updates controller
 	Controller = Owner;
 	// script callback
-	Call(PSF_OnOwnerChanged, &C4AulParSet(Owner, iOldOwner));
+	Call(PSF_OnOwnerChanged, &C4AulParSet(C4VPropList(C4Game::Active().Players.Get(Owner)), C4VPropList(C4Game::Active().Players.Get(iOldOwner))));
 	// done
 	return true;
 }

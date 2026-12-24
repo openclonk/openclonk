@@ -105,8 +105,9 @@ private func Destruction()
 
 /* Callbacks */
 
-public func OnWealthChanged(int plr)
+public func OnWealthChanged(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	// Only update wealth when it is the right player.
 	if (plr == GetOwnerID())
 	{
@@ -116,7 +117,7 @@ public func OnWealthChanged(int plr)
 		GuiUpdate(wealth_gui_menu, wealth_gui_id);
 	}
 
-	return _inherited(plr, ...);
+	return _inherited(plr_ref, ...);
 }
 
 // Graphics changes in accordance to accumulated wealth

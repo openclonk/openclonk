@@ -12,6 +12,11 @@ IDS.update(GetPlayerByIndex="GetPlayerIDByIndex", GetTeamByIndex="GetTeamIDByInd
 TEAMS = {"InitializePlayer": (4,), "RemovePlayer": (1,), "InitializeScriptPlayer": (1,),
          "PreInitializePlayer": (), "InitializePlayerControl": (),
          "OnTeamSwitch": (1, 2), "RejectTeamSwitch": (1,)}
+PLAYERS = {"PlayerControl": (0,), "Recruitment": (0,), "DeRecruitment": (0,),
+           "MouseHover": (0,), "MouseDragDrop": (0,), "MouseSelection": (0,),
+           "MouseSelectionAlt": (0,), "RelaunchPlayer": (0, 1), "OnOwnerChanged": (0, 1),
+           "OnOwnerRemoved": (0,), "RejectHostilityChange": (0, 1),
+           "OnHostilityChange": (0, 1), "OnWealthChanged": (0,)}
 MASK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
 FUNC = re.compile(r'\bfunc\s+(\w+)\s*\(([^()]*)\)\s*\{')
 IDENT = re.compile(r'\b(?:' + '|'.join(IDS) + r')\b(?=\s*\()')
@@ -27,7 +32,7 @@ def migrate(source):
             continue
         changes.append((*match.span(), IDS[name]))
     for func in FUNC.finditer(code):
-        if func[1] not in TEAMS:
+        if func[1] not in TEAMS and func[1] not in PLAYERS:
             continue
         args = func[2].split(',')
         if not args[0].strip() or 'proplist' in args[0]:
@@ -45,9 +50,9 @@ def migrate(source):
         offset = func.start(2)
         for i, arg in enumerate(args):
             param = re.fullmatch(r'\s*(?:int\s+)?(\w+)\s*', arg)
-            if param and (not i or i in TEAMS[func[1]]):
+            if param and (i in PLAYERS.get(func[1], (0,)) or i in TEAMS.get(func[1], ())):
                 old = param[1]
-                new = 'joining_player' if not i else old + '_ref'
+                new = old + '_ref'
                 while re.search(r'\b' + new + r'\b', code[func.start():end]):
                     new += '_ref'
                 params[old] = new
@@ -55,10 +60,10 @@ def migrate(source):
                                 'proplist ' + new))
             offset += len(arg) + 1
         for old, new in params.items():
-            if old == args[0].split()[-1]:
+            if func[1] in PLAYERS or old == args[0].split()[-1]:
                 for call in re.finditer(r'\bGetPlayer\(\s*' + old + r'\s*\)', body):
                     changes.append((func.end()+call.start(), func.end()+call.end(), new))
-                aliases.append(f'var {old} = {new}.ID;')
+                aliases.append(f'var {old} = ({new} && {new}.ID) ?? NO_OWNER;')
             else:
                 aliases.append(f'var {old} = ({new} && {new}.ID) ?? 0;')
         for call in re.finditer(r'\b_?inherited\(([^()]*)\)', body):

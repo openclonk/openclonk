@@ -23,10 +23,11 @@ private func InitializePlayer(proplist player)
 	crew->CreateContents(Rock, 3);
 }
 
-func RelaunchPlayer(int iPlr)
+func RelaunchPlayer(proplist iPlr_ref)
 {
+	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
 	var pclonk = CreateObject(Clonk, 10, 300, iPlr);
 	pclonk->MakeCrewMember(iPlr);
-	GetPlayer(iPlr)->SetCursor(pclonk);
+	iPlr_ref->SetCursor(pclonk);
 	pclonk->CreateContents(Shovel);
 }

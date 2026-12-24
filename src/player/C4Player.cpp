@@ -616,7 +616,7 @@ void C4Player::PlaceReadyCrew(C4PlayerStart &start, int32_t tx1, int32_t tx2, in
 				// OnJoinCrew callback
 				{
 					C4DebugRecOff DbgRecOff{ !DEBUGREC_RECRUITMENT };
-					C4AulParSet parset(ID);
+					C4AulParSet parset(C4VPropList(this));
 					nobj->Call(PSF_OnJoinCrew, &parset);
 				}
 			}
@@ -1107,7 +1107,7 @@ bool C4Player::MakeCrewMember(C4Object *pObj, bool fForceInfo, bool fDoCalls)
 	// OnJoinCrew callback
 	if (fDoCalls)
 	{
-		C4AulParSet parset(ID);
+		C4AulParSet parset(C4VPropList(this));
 		pObj->Call(PSF_OnJoinCrew, &parset);
 	}
 
@@ -1427,7 +1427,7 @@ void C4Player::NotifyOwnedObjects()
 				C4AulFunc *pFn = cobj->GetFunc(PSF_OnOwnerRemoved);
 				if (pFn)
 				{
-					C4AulParSet pars(iNewOwner);
+					C4AulParSet pars(C4VPropList(C4Game::Active().Players.Get(iNewOwner)));
 					pFn->Exec(cobj, &pars);
 				}
 				else
@@ -1701,7 +1701,7 @@ bool C4Player::SetObjectCrewStatus(C4Object *pCrew, bool fNewStatus)
 		if (!Crew.IsContained(pCrew)) return true;
 		// ...or remove
 		Crew.Remove(pCrew);
-		C4AulParSet parset(ID);
+		C4AulParSet parset(C4VPropList(this));
 		pCrew->Call(PSF_OnRemoveCrew, &parset);
 		// remove info, if assigned to this player
 		// theoretically, info objects could remain when the player is deleted

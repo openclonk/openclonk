@@ -34,7 +34,7 @@ static const Player = new PlayerKnowledge
 		value = BoundBy(value, 0, 1000000000);
 		if (value == this->GetWealth()) return true;
 		this.Data.Wealth = value;
-		GameCallEx("OnWealthChanged", this.ID);
+		GameCallEx("OnWealthChanged", this);
 		return true;
 	},
 
@@ -73,12 +73,12 @@ global func GetPlayerByName(string player_name)
 	var i = GetPlayerCount();
 	while (i--)
 	{
-		var player = GetPlayerIDByIndex(i);
+		var player = GetPlayerByIndex(i);
 		// Does the player's name match the one searched for?
-		if (WildcardMatch(GetPlayer(player)->GetName(), player_name))
+		if (WildcardMatch(player->GetName(), player_name))
 		{
 			// Return the matching player.
-			return GetPlayer(player);
+			return player;
 		}
 	}
 	// There is no player with that name.
@@ -92,12 +92,12 @@ global func GetTeamByName(string team_name)
 	var i = GetTeamCount();
 	while (i--)
 	{
-		var team = GetTeamIDByIndex(i);
+		var team = GetTeamByIndex(i);
 		// Does the team's name match the one searched for?
-		if (WildcardMatch(GetTeamName(team), team_name))
+		if (WildcardMatch(team.Name, team_name))
 		{
 			// Return the matching team.
-			return GetTeamByID(team);
+			return team;
 		}
 	}
 	// There is no team with that name.
@@ -188,7 +188,7 @@ static const TeamPrototype = {
 global func GetTeamByID(int team_id)
 {
 	var name = GetTeamName(team_id);
-	if (name == nil) return nil;
+	if (team_id <= 0 || name == nil) return nil;
 	if (!script_teams) script_teams = [];
 	if (!script_teams[team_id])
 		script_teams[team_id] = new TeamPrototype { ID = team_id, Data = {} };

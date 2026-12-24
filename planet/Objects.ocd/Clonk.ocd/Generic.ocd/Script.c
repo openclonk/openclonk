@@ -22,19 +22,21 @@ func Construction()
 
 /* --- When adding to the crew of a player --- */
 
-protected func Recruitment(int iPlr)
+protected func Recruitment(proplist iPlr_ref)
 {
+	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
 	// Broadcast for crew
 	GameCallEx("OnClonkRecruitment", this, iPlr);
 	
-	return _inherited(iPlr,...);
+	return _inherited(iPlr_ref,...);
 }
 
-protected func DeRecruitment(int iPlr) {
+protected func DeRecruitment(proplist iPlr_ref) {
+	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
 	// Broadcast for crew
 	GameCallEx("OnClonkDeRecruitment", this, iPlr);
 	
-	return _inherited(iPlr,...);
+	return _inherited(iPlr_ref,...);
 }
 
 /* --- Events --- */

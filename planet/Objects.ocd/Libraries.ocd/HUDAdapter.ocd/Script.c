@@ -50,14 +50,15 @@ public func SetHUDController(object new_controller)
 /*-- Engine callbacks --*/
 
 // Bootstrap the HUD on the recruitement of a crew member.
-private func Recruitment(int plr)
+private func Recruitment(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	if (GetHUDController())
 	{
 		HUDcontroller->~OnCrewRecruitment(this, plr, ...);
 		HUDcontroller->~ScheduleUpdateInventory();
 	}
-	return _inherited(plr, ...);
+	return _inherited(plr_ref, ...);
 }
 
 // On savegame load or after section change, ensure that there's a HUD adapter
@@ -68,11 +69,12 @@ public func OnSynchronized(...)
 	return _inherited(...);
 }
 
-private func DeRecruitment(int plr)
+private func DeRecruitment(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewDeRecruitment(this, plr, ...);
-	return _inherited(plr, ...);
+	return _inherited(plr_ref, ...);
 }
 
 private func Death(int killed_by)

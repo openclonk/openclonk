@@ -961,7 +961,7 @@ static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2,
 	// do rejection test first
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(player_nr1, player_nr2, hostile), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_nr2)), hostile), true, true))
 		{
 			return false;
 		}
@@ -973,7 +973,7 @@ static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2,
 		return false;
 	}
 	// calls afterwards
-	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VInt(player_nr1), C4VInt(player_nr2), C4VBool(hostile), C4VBool(old_hostility)), true);
+	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_nr2)), C4VBool(hostile), C4VBool(old_hostility)), true);
 	return true;
 }
 // flags for SetPlayerZoom* calls

@@ -242,8 +242,16 @@ static void FnSetFoW(C4Player *player, bool enabled)
 	player->SetFoW(!!enabled);
 }
 
-static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
+static bool FnSetTeam(C4Player *player, const C4Value &team, bool no_calls)
 {
+	C4Value identity = team;
+	if (auto *props = team.getPropList())
+	{
+		if (!props->GetProperty(P_ID, &identity) || ScriptTeam(identity.getInt()).getPropList() != props)
+			return false;
+	}
+	else if (team.GetType() != C4V_Int && team.GetType() != C4V_Nil) return false;
+	int32_t idNewTeam = identity.getInt();
 	// no team changing in league games
 	if (C4Game::Active().Parameters.isLeague()) return false;
 	C4PlayerInfo *playerinfo = player->GetInfo();

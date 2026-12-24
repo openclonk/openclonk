@@ -399,9 +399,9 @@ void C4ControlPlayerSelect::Execute() const
 			if (pObj->Category & C4D_MouseSelect)
 			{
 				if (fIsAlt)
-					pObj->Call(PSF_MouseSelectionAlt, &C4AulParSet(iPlr));
+					pObj->Call(PSF_MouseSelectionAlt, &C4AulParSet(C4VPropList(pPlr)));
 				else
-					pObj->Call(PSF_MouseSelection, &C4AulParSet(iPlr));
+					pObj->Call(PSF_MouseSelection, &C4AulParSet(C4VPropList(pPlr)));
 			}
 		}
 	// count
@@ -489,7 +489,7 @@ std::unique_ptr<C4ControlPlayerMouse> C4ControlPlayerMouse::DragDrop(const C4Pla
 void C4ControlPlayerMouse::Execute() const
 {
 	const char *callback_name = nullptr;
-	C4AulParSet pars(player);
+	C4AulParSet pars(C4VPropList(C4Game::Active().Players.Get(player)));
 
 	switch (action)
 	{
