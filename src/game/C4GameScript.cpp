@@ -132,7 +132,6 @@ C4Value ScriptTeam(int32_t teamID)
 
 static C4PropList *FnGetPlayer(C4PropList * _this, const C4Value &player_id)
 {
-	if (player_id.GetType() == C4V_Nil) return C4Game::Active().Players.GetByIndex(0);
 	return C4Game::Active().Players.Get(ScriptPlayerID(player_id));
 }
 

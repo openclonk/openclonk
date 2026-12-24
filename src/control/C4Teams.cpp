@@ -51,19 +51,27 @@ namespace
 	{
 		const C4Team &team;
 	public:
-		C4TeamProperties(const C4Team &team, C4PropList *prototype, const C4Value &data)
+		C4TeamProperties(const C4Team &team, C4PropList *prototype)
 			: C4PropList(prototype), team(team)
 		{
 			SetProperty(P_ID, C4VInt(team.GetID()));
 			SetProperty(P_Name, C4VString(team.GetName()));
 			SetProperty(P_Color, C4VInt(team.GetColor()));
-			SetPropertyByS(C4StringTable::Active().RegString("Data"), data);
+			SetPropertyByS(C4StringTable::Active().RegString("Data"), C4VNull);
 			Freeze();
 		}
 		bool IsTeam() const override { return true; }
 		const char *GetName() const override { return team.GetName(); }
 		bool GetPropertyByS(const C4String *key, C4Value *result) const override
 		{
+			// Definitions can access a team before saved statics have been
+			// restored. Never cache a reference to the pre-load data table.
+			if (std::strcmp(key->GetCStr(), "Data") == 0)
+			{
+				C4AulParSet args(team.GetID());
+				*result = C4AulScriptEngine::Active().Call("~GetTeamData", &args);
+				return true;
+			}
 			if (key == &C4StringTable::Active().P[P_Color])
 			{
 				*result = C4VInt(team.GetColor());
@@ -86,9 +94,7 @@ C4PropList *C4Team::GetScriptProperties()
 		auto &engine = C4AulScriptEngine::Active();
 		C4Value prototype;
 		engine.GetGlobalConstant("TeamPrototype", &prototype);
-		C4AulParSet args(iID);
-		auto data = engine.Call("~GetTeamData", &args);
-		script_properties = std::make_unique<C4TeamProperties>(*this, prototype.getPropList(), data);
+		script_properties = std::make_unique<C4TeamProperties>(*this, prototype.getPropList());
 	}
 	return script_properties.get();
 }

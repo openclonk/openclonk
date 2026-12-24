@@ -132,6 +132,8 @@ def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 			removed = scenario == SCENARIO and 'Saving player file' in before_save
 			resumed = run_server(server, userdata, ['--seed=%d' % seed, quit, save] + ([] if removed else [player]), 'resumed')
 			logs.append(('resumed run', resumed))
+			if scenario == PLAYER_API and 'PlayerAPI: early team access' not in resumed:
+				problems.append('team was not accessed before restoring script state')
 			if scenario == PLAYER_API and any('PlayerAPI: verified' not in log for _, log in logs):
 				problems.append('player and team reference check did not finish')
 			if 'Game resumed' not in resumed or 'ProfileSlice: start' in resumed:

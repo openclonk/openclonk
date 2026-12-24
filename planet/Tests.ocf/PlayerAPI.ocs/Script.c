@@ -22,14 +22,14 @@ static const CheckDamage = new Effect
 func InitializePlayer(proplist player, int x, int y, proplist team)
 {
 	if (GetType(player) != C4V_Player || !player.ID) FatalError("Missing player");
-	if (GetPlayer() != player || GetPlayerByIndex(0) != player || GetPlayer(player.ID) != player) FatalError("Player identity");
+	if (GetPlayer() != nil || GetPlayer(nil) != nil || GetPlayerByIndex(0) != player || GetPlayer(player.ID) != player) FatalError("Player identity");
 	if (!team || team != player->GetTeam() || team != GetTeamByID(team.ID)) FatalError("Team identity");
 	if (GetIndexOf(team->GetPlayers(), player) < 0) FatalError("Team members");
 	if (!player.RequireCrew) FatalError("Crew requirement default");
 	player.RequireCrew = false;
 	if (player.RequireCrew) FatalError("Cannot disable crew requirement");
 	if (!team.Name || !team.ID || team.Color != team->GetColor() || GetPlayer(0) != nil) FatalError("Missing native team properties");
-	if (!GetPlayerInTeamCount(team)) FatalError("Empty team");
+	if (!GetPlayerInTeamCount(team) || GetPlayerInTeamCount(team.ID) != GetPlayerInTeamCount(team)) FatalError("Empty team");
 	team.Data.Marker = 42;
 	participant = player;
 	participant_team = team;
