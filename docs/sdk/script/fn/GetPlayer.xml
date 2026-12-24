@@ -13,7 +13,7 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>ID of the joined player. If omitted or nil, selects the first player.</desc>
+          <desc>ID of the joined player. An omitted or nil argument returns nil. Use <funclink>GetPlayerByIndex</funclink>(0) for the first player.</desc>
           <optional />
         </param>
       </params>

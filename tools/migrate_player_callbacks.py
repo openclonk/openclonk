@@ -55,6 +55,9 @@ def migrate(source):
         # forwarding arguments, but never guess how to replace a used base.
         if name == 'InitializePlayer' and len(args) >= 4:
             base = re.fullmatch(r'\s*(?:object\s+)?(\w+)\s*', args[3])
+            if (len(args) >= 5 and not re.match(r'\s*proplist\b', args[3])
+                    and not (base and ('object' in args[3] or base[1].lower() in ('base', 'pbase')))):
+                raise ValueError("Ambiguous fourth InitializePlayer argument. Identify the old base explicitly.")
             if base and ('object' in args[3] or base[1].lower() in ('base', 'pbase')):
                 start = func.start(3) + len(','.join(args[:3]))
                 changes.append((start, start + len(args[3]) + 1, ''))
@@ -170,6 +173,11 @@ def simplify_aliases(source):
     return source
 
 
+def shifted_scoreboard(source):
+    code = MASK.sub(lambda m: ' ' * len(m[0]), source)
+    return re.search(r'\bDoScoreboardShow\s*\([^,;]+,\s*[^;]+?\+\s*1\s*\)', code)
+
+
 def finish(source):
     """Convert the remaining global calls in scripts already using round IDs."""
     code = MASK.sub(lambda m: ' ' * len(m[0]), source)
@@ -200,27 +208,27 @@ def finish(source):
     for match in re.finditer(r'\bGetPlayerScoreGain\((\w+)\)', code):
         ref = player_expression(match[1])
         changes.append((*match.span(), f'({ref}.Score - {ref}.InitialScore)'))
+    # The old lookup returned zero for missing players. A raw NO_OWNER
+    # would address the last array entry. Keep the guard even outside indices.
     for match in re.finditer(r'(?<!->)\bGetPlayerID\((\w+)\)', code):
-        changes.append((*match.span(), match[1]))
+        ref = player_expression(match[1])
+        changes.append((*match.span(), f'(({ref} && {ref}.ID) ?? 0)'))
     for match in re.finditer(r'\bGetPlayerByID(?=\()', code):
         changes.append((*match.span(), 'GetPlayer'))
-    for match in re.finditer(r'\bMessageWindow\([^;\n]*?,\s*(byplr|by_plr|plr)\s*\)', code):
-        changes.append((*match.span(1), player_expression(match[1])))
-    for match in re.finditer(r'\bIsAllied\(([^,]+),\s*((?:\w+->)?GetOwnerID\(\)|owner)\)', code):
-        if 'proplist' not in match[1]:
-            changes.extend((*match.span(i), player_expression(match[i])) for i in (1, 2))
-    for match in re.finditer(r'\bFindBase\(GetOwnerID\(\),', code):
-        changes.append((*match.span(), 'FindBase(GetOwner(),'))
-    for match in re.finditer(r'\bGetPlayerInTeamCount\(GetTeamIDByIndex\(', code):
-        changes.append((*match.span(), 'GetPlayerInTeamCount(GetTeamByIndex('))
-    for match in re.finditer(r'\bDoScoreboardShow\([^,()]+,\s*(\w+\s*\+\s*1)\s*\)', code):
-        changes.append((*match.span(1), player_expression(match[1].split('+')[0].strip())))
+    # Helper functions accept IDs as well as references. In particular,
+    # turning a departed player's ID into nil would broadcast a message.
+    for match in re.finditer(r'\bDoScoreboardShow\([^,()]+,\s*((' + expr + r')\s*\+\s*1)\s*\)', code):
+        changes.append((*match.span(1), match[2]))
     limit = len(source)
     for start, stop, replacement in sorted(changes, reverse=True):
         if stop > limit:
             raise ValueError("Nested legacy calls require manual review")
         limit = start
         source = source[:start] + replacement + source[stop:]
+    if re.search(r'(?<!->)\bGetPlayerID\s*\(', MASK.sub('', source)):
+        raise ValueError("Complex GetPlayerID call. Guard missing players before indexing arrays.")
+    if shifted_scoreboard(source):
+        raise ValueError("DoScoreboardShow uses an unconverted +1 target. Pass the unshifted player ID.")
     return simplify_aliases(source)
 
 
@@ -232,7 +240,10 @@ def main():
     args = parser.parse_args()
     for path in sorted(args.path.rglob('*.c')) if args.path.is_dir() else [args.path]:
         source = path.read_bytes().decode('utf-8', 'surrogateescape')
-        result = finish(source if args.finish else migrate(source))
+        try:
+            result = finish(source if args.finish else migrate(source))
+        except ValueError as exc:
+            parser.error(f"{path}: {exc}")
         if result != source:
             print(path)
             if args.write:

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -12,9 +12,9 @@
       <rtype>object</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
-          <desc>Player whose home base you are looking for.</desc>
+          <desc>Player reference or ID. A missing player has no base and returns nil.</desc>
         </param>
         <param>
           <type>int</type>
@@ -27,7 +27,8 @@
     <desc>Searches for the home base of a player. The home base is usually the building with the flag.</desc>
     <examples>
       <example>
-        <code><funclink>SetCommand</funclink>(<funclink>GetCursor</funclink>(0), &quot;Enter&quot;, FindBase(0));</code>
+        <code>var player = GetPlayerByIndex(0);
+if (player) player->GetCursor()->SetCommand(&quot;Enter&quot;, FindBase(player));</code>
         <text>Gives the selected clonk the order to enter his home base.</text>
       </example>
     </examples>

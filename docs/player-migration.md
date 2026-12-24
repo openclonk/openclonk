@@ -44,9 +44,9 @@ Initialization, removal, control, mouse, recruitment, ownership, relaunch, hosti
 
 ## Removed globals and callback arguments
 
-The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops if it finds a use beyond simple forwarding.
+The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops for an ambiguous fourth argument or a use beyond simple forwarding.
 
-Use `--finish` for scripts already using ID-based accessors. It converts simple global calls. Review optional players, computed or nested arguments, side effects, the old zoom limits object, broadcasts to all players and scheduled scoreboard strings by hand. A player reference may become nil after a departure. Check it before calling a method. Calling `GetPlayer()` with an omitted or nil argument selects the first joined player. Passing zero returns nil.
+Use `--finish` for scripts already using ID-based accessors. It converts simple global calls. Review optional players, computed or nested arguments, side effects, the old zoom limits object, broadcasts to all players and scheduled scoreboard strings by hand. A player reference may become nil after a departure. Check it before calling a method. An omitted, nil, zero or invalid argument to `GetPlayer` returns nil. Use `GetPlayerByIndex(0)` to select the first joined player.
 
 | Old call | Current expression |
 | --- | --- |
@@ -64,6 +64,14 @@ Teams expose read-only `ID`, `Name` and `Color`. Store per-team scenario state i
 Automatic elimination for empty crews stays enabled by default. Set `player.RequireCrew = false` before removing the last crew member to allow a spectator or a delayed respawn. Restore it after recruitment. The setting is saved with the player.
 
 Player arguments to sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
+
+## Missing players and compatibility
+
+The old `GetPlayerID(plr)` returned zero for an absent player. A raw `NO_OWNER` is -1, which indexes the last element of a C4Script array. Skip updates without a player or reserve slot zero for anonymous actions. The converter preserves the zero fallback for simple lookups and requests review for complex arguments.
+
+`MessageWindow(msg, player, icon, caption)`, `IsAllied(a, b)` and `FindBase(player, index)` accept player references or round IDs. Missing players have no base or allies. A nil message recipient broadcasts to everyone. Check the recipient before sending private messages. `GetPlayerInTeamCount(team)` accepts a team reference or ID. Numeric -1 counts players choosing a team, and zero counts unassigned players.
+
+For a temporary scoreboard, check that the recipient is present before showing it. Schedule the hide using the same unshifted ID. An unowned vendor offers no purchases. A sale without an account leaves the item and its contents intact.
 
 ## Scenario startup
 

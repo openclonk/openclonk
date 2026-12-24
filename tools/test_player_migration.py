@@ -31,9 +31,28 @@ class MigrationTests(unittest.TestCase):
     def test_global_methods(self):
         code = 'SetWealth(GetOwnerID(), 1); DoScoreboardShow(1, plr + 1); GetPlayerID(plr);'
         result = finish(code)
-        self.assertEqual(result, 'GetOwner()->SetWealth(1); DoScoreboardShow(1, GetPlayer(plr)); plr;')
+        self.assertEqual(result, 'GetOwner()->SetWealth(1); DoScoreboardShow(1, plr); ((GetPlayer(plr) && GetPlayer(plr).ID) ?? 0);')
         self.assertEqual(finish(result), result)
         self.assertEqual(finish('Log("GetWealth(plr)");'), 'Log("GetWealth(plr)");')
+
+    def test_ambiguous_base(self):
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            migrate('func InitializePlayer(int p, x, y, b, int team) {}')
+
+    def test_missing_player_index(self):
+        self.assertEqual(finish('list[GetPlayerID(plr)]++;'),
+                         'list[((GetPlayer(plr) && GetPlayer(plr).ID) ?? 0)]++;')
+
+        with self.assertRaisesRegex(ValueError, "indexing arrays"):
+            finish('list[GetPlayerID(GetOwnerID())]++;')
+
+    def test_owner_scoreboard(self):
+        from check_legacy_calls import references
+        old = 'DoScoreboardShow(1, GetOwnerID() + 1)'
+        self.assertTrue(list(references(old, set())))
+        self.assertEqual(finish(old), 'DoScoreboardShow(1, GetOwnerID())')
+        with self.assertRaisesRegex(ValueError, 'unconverted'):
+            finish('DoScoreboardShow(1, Lookup(a, b) + 1)')
 
     def test_removed_wrappers(self):
         self.assertEqual(finish('GetPlayerZoomLimits(plr).MinHeight'), 'GetPlayer(plr).ZoomLimit_MinHeight')

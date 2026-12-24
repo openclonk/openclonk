@@ -7,7 +7,7 @@ This is a source check, not name resolution. Computed names need runtime tests.
 from pathlib import Path
 import re
 
-from migrate_player_callbacks import METHODS, PROPERTIES, SPECIAL
+from migrate_player_callbacks import METHODS, PROPERTIES, SPECIAL, shifted_scoreboard
 
 PLANET = Path(__file__).resolve().parents[1] / "planet"
 LEGACY = PLANET / "System.ocg/Legacy.c"
@@ -25,6 +25,9 @@ def legacy_names():
 
 
 def references(source, names):
+    shifted = shifted_scoreboard(source)
+    if shifted:
+        yield shifted.start(), 'DoScoreboardShow with a shifted target'
     tokens = [m for m in TOKEN.finditer(source) if not m[0].startswith(("//", "/*"))]
     # Track the enclosing call and argument, including nested expressions.
     stack = []
