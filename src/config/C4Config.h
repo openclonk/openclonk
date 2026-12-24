@@ -117,6 +117,7 @@ public:
 	int32_t VSync; // 0: off, 1: vertical sync enabled
 	int32_t MaxFPS; // render FPS cap (0 = unlimited / VSync paced)
 	int32_t DebugOpenGL; // if true, enables OpenGL debugging
+	int LegacyPixelFormat{0}; // command-line only, never persisted
 	int32_t MouseCursorSize; // size in pixels
 
 	void CompileFunc(StdCompiler *pComp);

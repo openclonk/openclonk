@@ -257,6 +257,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"lobby", optional_argument, nullptr, 'l'},
 
 			{"debug-opengl", no_argument, &Config.Graphics.DebugOpenGL, 1},
+			{"legacy-pixel-format", no_argument, &Config.Graphics.LegacyPixelFormat, 1},
 			{"config", required_argument, nullptr, 0},
 			{nullptr, 0, nullptr, 0}
 		};

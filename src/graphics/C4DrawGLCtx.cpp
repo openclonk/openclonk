@@ -62,85 +62,59 @@ void CStdGLCtx::SelectCommon()
 #ifdef USE_WGL
 
 #include <GL/wglew.h>
+#include <iterator>
 
 static PIXELFORMATDESCRIPTOR pfd;  // desired pixel format
 static HGLRC hrc = nullptr;
 
-// Enumerate available pixel formats. Choose the best pixel format in
-// terms of color and depth buffer bits and then return all formats with
-// different multisampling settings. If there are more then one, then choose
-// the one with highest depth buffer size and lowest stencil and auxiliary
-// buffer sizes since we don't use them in Clonk.
+#include "graphics/C4PixelFormat.h"
+
 static std::vector<int> EnumeratePixelFormats(HDC hdc)
 {
-	std::vector<int> result;
-	if(!wglGetPixelFormatAttribivARB) return result;
+	if (!wglGetPixelFormatAttribivARB) return {};
+	int count;
+	const int number = WGL_NUMBER_PIXEL_FORMATS_ARB;
+	if (!wglGetPixelFormatAttribivARB(hdc, 0, 0, 1, &number, &count)) return {};
 
-	int n_formats;
-	int attributes = WGL_NUMBER_PIXEL_FORMATS_ARB;
-	if(!wglGetPixelFormatAttribivARB(hdc, 0, 0, 1, &attributes, &n_formats)) return result;
-
-	for(int i = 1; i < n_formats+1; ++i)
+	std::vector<C4PixelFormat> formats;
+	const int attributes[] = {
+		WGL_DRAW_TO_WINDOW_ARB, WGL_SUPPORT_OPENGL_ARB, WGL_DOUBLE_BUFFER_ARB,
+		WGL_COLOR_BITS_ARB, WGL_DEPTH_BITS_ARB, WGL_STENCIL_BITS_ARB, WGL_AUX_BUFFERS_ARB,
+		WGL_SAMPLE_BUFFERS_ARB, WGL_SAMPLES_ARB, WGL_PIXEL_TYPE_ARB, WGL_ACCELERATION_ARB,
+		WGL_RED_BITS_ARB, WGL_GREEN_BITS_ARB, WGL_BLUE_BITS_ARB, WGL_ALPHA_BITS_ARB
+	};
+	for (int i = 1; i <= count; ++i)
 	{
-		int new_attributes[] = { WGL_DRAW_TO_WINDOW_ARB, WGL_SUPPORT_OPENGL_ARB, WGL_DOUBLE_BUFFER_ARB, WGL_COLOR_BITS_ARB, WGL_DEPTH_BITS_ARB, WGL_STENCIL_BITS_ARB, WGL_AUX_BUFFERS_ARB, WGL_SAMPLE_BUFFERS_ARB, WGL_SAMPLES_ARB };
-		const unsigned int nnew_attributes = sizeof(new_attributes)/sizeof(int);
-
-		int new_results[nnew_attributes];
-		if(!wglGetPixelFormatAttribivARB(hdc, i, 0, nnew_attributes, new_attributes, new_results)) continue;
-		if(!new_results[0] || !new_results[1] || !new_results[2]) continue;
-		if(new_results[3] < 16 || new_results[4] < 16) continue; // require at least 16 bits per pixel in color and depth
-
-		// For no MS we do find a pixel format with depth 32 on my (ck's) computer,
-		// however, when choosing it then texturing does not work anymore. I am not
-		// exactly sure what the cause of that is, so let's not choose that one for now.
-		if(new_results[4] > 24) continue;
-
-		// Multisampling with just one sample is equivalent to no-multisampling,
-		// so don't include that in the result.
-		if(new_results[7] == 1 && new_results[8] == 1)
-			continue;
-
-		if(result.empty())
-		{
-			result.push_back(i);
-		}
-		else
-		{
-			int old_attributes[] = { WGL_COLOR_BITS_ARB };
-			const unsigned int nold_attributes = sizeof(old_attributes)/sizeof(int);
-			int old_results[nold_attributes];
-
-			if(!wglGetPixelFormatAttribivARB(hdc, result[0], 0, nold_attributes, old_attributes, old_results)) continue;
-
-			if(new_results[3] > old_results[0])
-			{
-				result.clear();
-				result.push_back(i);
-			}
-			else if(new_results[3] == old_results[0])
-			{
-				unsigned int j;
-				for(j = 0; j < result.size(); ++j)
-				{
-					int equiv_attributes[] = { WGL_DEPTH_BITS_ARB, WGL_STENCIL_BITS_ARB, WGL_AUX_BUFFERS_ARB, WGL_SAMPLE_BUFFERS_ARB, WGL_SAMPLES_ARB };
-					const unsigned int nequiv_attributes = sizeof(equiv_attributes)/sizeof(int);
-					int equiv_results[nequiv_attributes];
-					if(!wglGetPixelFormatAttribivARB(hdc, result[j], 0, nequiv_attributes, equiv_attributes, equiv_results)) continue;
-
-					if(new_results[7] == equiv_results[3] && new_results[8] == equiv_results[4])
-					{
-						if(new_results[4] > equiv_results[0] || (new_results[4] == equiv_results[0] && (new_results[5] < equiv_results[1] || (new_results[5] == equiv_results[1] && new_results[6] < equiv_results[2]))))
-							result[j] = i;
-						break;
-					}
-				}
-
-				if(j == result.size()) result.push_back(i);
-			}
-		}
+		int v[std::size(attributes)];
+		if (!wglGetPixelFormatAttribivARB(hdc, i, 0, std::size(attributes), attributes, v)) continue;
+		if (!v[0] || !v[1] || !v[2]) continue;
+		formats.push_back({i, v[3], v[4], v[5], v[6], v[7], v[8],
+		                   v[9] == WGL_TYPE_RGBA_ARB, v[10] == WGL_FULL_ACCELERATION_ARB,
+		                   v[11], v[12], v[13], v[14]});
 	}
+	return ChoosePixelFormats(formats, Config.Graphics.LegacyPixelFormat != 0);
+}
 
-	return result;
+static void LogPixelFormat(HDC dc)
+{
+	const int id = GetPixelFormat(dc);
+	const int attributes[] = {
+		WGL_PIXEL_TYPE_ARB, WGL_ACCELERATION_ARB, WGL_RED_BITS_ARB, WGL_GREEN_BITS_ARB,
+		WGL_BLUE_BITS_ARB, WGL_ALPHA_BITS_ARB, WGL_DEPTH_BITS_ARB, WGL_SAMPLES_ARB
+	};
+	int v[std::size(attributes)];
+	LogSilentF("WGL selector=%s format=%d", Config.Graphics.LegacyPixelFormat ? "legacy" : "SDR", id);
+	if (!wglGetPixelFormatAttribivARB || !wglGetPixelFormatAttribivARB(dc, id, 0, std::size(attributes), attributes, v))
+		return;
+	LogSilentF("WGL type=%s (0x%x) acceleration=0x%x RGBA=%d/%d/%d/%d depth=%d samples=%d",
+	           v[0] == WGL_TYPE_RGBA_ARB ? "fixed" : v[0] == WGL_TYPE_RGBA_FLOAT_ARB ? "float" : "other",
+	           v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+	const int attr = WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB;
+	int capable = -1;
+	if (WGLEW_ARB_framebuffer_sRGB || WGLEW_EXT_framebuffer_sRGB)
+		if (!wglGetPixelFormatAttribivARB(dc, id, 0, 1, &attr, &capable)) capable = -1;
+	LogSilentF("WGL sRGB-capable=%d sRGB-enabled=%d startup-gamma=%.3f/%.3f/%.3f",
+	           capable, glIsEnabled(GL_FRAMEBUFFER_SRGB), pGL->gammaOut[0], pGL->gammaOut[1], pGL->gammaOut[2]);
 }
 
 static int GetPixelFormatForMS(HDC hDC, int samples)
@@ -385,6 +359,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *pApp)
 			return false;
 		}
 
+		LogPixelFormat(hDC);
 		if (WGLEW_EXT_swap_control)
 			pGL->VSyncActive = wglSwapIntervalEXT(Config.Graphics.VSync ? 1 : 0) && Config.Graphics.VSync;
 		this_context = contexts.insert(contexts.end(), this);
