@@ -107,9 +107,8 @@ private func Destruction()
 
 public func OnWealthChanged(proplist plr_ref)
 {
-	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	// Only update wealth when it is the right player.
-	if (plr == GetOwnerID())
+	if (plr_ref && plr_ref == GetOwner())
 	{
 		var wealth = GetOwner()->GetWealth();
 		wealth_gui_menu.GraphicsName = GetGraphicsName(wealth);

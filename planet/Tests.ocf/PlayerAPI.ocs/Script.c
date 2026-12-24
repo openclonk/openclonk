@@ -26,7 +26,7 @@ func InitializePlayer(proplist player, int x, int y, proplist team)
 	if (!player.RequireCrew) FatalError("Crew requirement default");
 	player.RequireCrew = false;
 	if (player.RequireCrew) FatalError("Cannot disable crew requirement");
-	if (!team.Name || !team.ID) FatalError("Missing native team properties");
+	if (!team.Name || !team.ID || team.Color != team->GetColor() || GetPlayer(0) != nil) FatalError("Missing native team properties");
 	if (!GetPlayerInTeamCount(team)) FatalError("Empty team");
 	team.Data.Marker = 42;
 	participant = player;
