@@ -3,6 +3,11 @@ name: Nightly 8.2
 # Keep the maintenance artifacts independent of master's public nightly tag.
 on:
   workflow_dispatch:
+    inputs:
+      sign_prerelease_1:
+        description: Sign the original tested 8.2 prerelease 1 Mac artifact
+        type: boolean
+        default: false
   push:
     branches: ['8.2']
 
@@ -15,6 +20,7 @@ concurrency:
 
 jobs:
   linux:
+    if: inputs.sign_prerelease_1 != true
     runs-on: ubuntu-24.04
     env:
       SDL3_VERSION: release-3.4.22
@@ -68,6 +74,7 @@ jobs:
           retention-days: 14
 
   windows:
+    if: inputs.sign_prerelease_1 != true
     runs-on: windows-latest
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
@@ -132,28 +139,95 @@ jobs:
     # Apple Silicon. The app needs at least the macOS version of the runner,
     # like the Homebrew libraries it bundles.
     runs-on: macos-15
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
+        if: inputs.sign_prerelease_1 != true
       - name: Install dependencies
+        if: inputs.sign_prerelease_1 != true
         # qtbase for the editor
         run: brew install ninja libpng jpeg-turbo freetype harfbuzz glew openal-soft libogg libvorbis sdl3 qtbase
       - name: Build
+        if: inputs.sign_prerelease_1 != true
         # Building the app bundles the Homebrew libraries and packs the game
         # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build --target openclonk openclonk-server c4group
       - name: Package
+        if: inputs.sign_prerelease_1 != true
         run: |
           mkdir dist
           ditto build/openclonk.app dist/OpenClonk.app
-          # Seal the final bundle after all game data has been packed.
-          codesign --force --sign - dist/OpenClonk.app
-          codesign --verify --deep --strict dist/OpenClonk.app
           cp planet/AUTHORS planet/COPYING TRADEMARK Credits.txt licenses/LGPL.txt dist/
           cp thirdparty/tinyxml2/LICENSE.txt dist/TinyXML2.txt
           echo "$GITHUB_SHA" >dist/REVISION
-          ditto -c -k --sequesterRsrc dist OpenClonk-8.2-macOS-arm64.zip
+      - name: Recover tested 8.2 prerelease 1 from upstream run 51613145535
+        if: inputs.sign_prerelease_1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/openclonk/openclonk/actions/artifacts/17780033039/zip > artifact.zip
+          echo "d4dd2589919d18c57320a1af10133a3ee81b2b3a2fb033def01a1e93acd97668  artifact.zip" | shasum -a 256 -c -
+          unzip -p artifact.zip OpenClonk-8.2-macOS-arm64.zip > original.zip
+          echo "37791595520ae3d3d9f58bf5d4e68ca76bb65dfc8666c2f425174aca12bb5f34  original.zip" | shasum -a 256 -c -
+          ditto -x -k original.zip dist
+          test "$(cat dist/REVISION)" = ef5342f3871d5d5431f2a5a61347b0aa9bbcd19b
+      - name: Sign and notarize
+        env:
+          TEAM_ID: WLCA6C349S
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          app=dist/OpenClonk.app
+          # Every binary inside the app: bundled libraries, Qt frameworks
+          # (files without extension) and Qt plugins
+          nested() { find "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f -print0 2>/dev/null; }
+          if [ "$GITHUB_REPOSITORY" != openclonk/openclonk ] && [ -z "$MACOS_CERTIFICATE" ]; then
+            # Copying libraries and game data into the app broke the linker's
+            # ad-hoc signature, which makes macOS call the app "damaged".
+            # Sign it ad hoc again, so it is only "from an unidentified developer".
+            echo "No signing certificate configured, signing ad hoc."
+            nested | xargs -0 codesign --force --sign -
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            exit 0
+          fi
+          # A temporary keychain with the Developer ID certificate
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          trap 'rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/api_key.p8"; security delete-keychain "$keychain" || true' EXIT
+          keychain_password=$(uuidgen)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application" | grep "($TEAM_ID)" | head -1 | awk '{print $2}')
+          [ -n "$identity" ] || { echo "No Developer ID Application certificate of team $TEAM_ID"; exit 1; }
+          # Sign the bundled binaries first, then the app (hardened runtime, as notarization requires)
+          nested | xargs -0 codesign --force --timestamp --options runtime --sign "$identity"
+          codesign --force --timestamp --options runtime --sign "$identity" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          # Notarize with Apple and attach the ticket to the app
+          printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/api_key.p8"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$RUNNER_TEMP/api_key.p8" \
+            --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait
+          rm "$RUNNER_TEMP/api_key.p8"
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+      - name: Zip
+        run: ditto -c -k --sequesterRsrc dist OpenClonk-8.2-macOS-arm64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: macos-8.2
