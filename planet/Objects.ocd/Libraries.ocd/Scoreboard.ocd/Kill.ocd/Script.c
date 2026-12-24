@@ -41,7 +41,7 @@ protected func OnClonkDeath(object clonk, int killer)
 	var plr = clonk->GetOwnerID();
 	var plrid = killer;
 	// Only if killer exists and has not committed suicide.
-	if (killer == plr || killer == NO_OWNER)
+	if (killer == plr || killer <= 0)
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
 	var killer_player = GetPlayer(killer);
@@ -64,6 +64,7 @@ protected func RemovePlayer(proplist player)
 
 public func SetKillCount(int plr, int value)
 {
+	if (plr <= 0) return;
 	var plrid = plr;
 	score_kill_list[plrid] = value;
 	Scoreboard->SetPlayerData(plr, "kills", score_kill_list[plrid]);
@@ -72,12 +73,14 @@ public func SetKillCount(int plr, int value)
 
 public func GetKillCount(int plr)
 {
+	if (plr <= 0) return 0;
 	var plrid = plr;
 	return score_kill_list[plrid];
 }
 
 public func DoKillCount(int plr, int value)
 {
+	if (plr <= 0) return;
 	var plrid = plr;
 	score_kill_list[plrid] += value;
 	Scoreboard->SetPlayerData(plr, "kills", score_kill_list[plrid]);

@@ -42,8 +42,11 @@ protected func OnClonkDeath(object clonk, int killer)
 	var plrid = plr;
 	var killerid = killer;
 	// reset scoreboard kill streak count entry for killed player.
-	score_killstreak_list[plrid] = 0;
-	Scoreboard->SetPlayerData(plr, "killstreaks", nil);
+	if (plrid > 0)
+	{
+		score_killstreak_list[plrid] = 0;
+		Scoreboard->SetPlayerData(plr, "killstreaks", nil);
+	}
 	// Only if killer exists and has not committed suicide.
 	var killer_player = GetPlayer(killer);
 	if (plr == killer || !killer_player || !killer_player->GetName())
@@ -68,6 +71,7 @@ protected func RemovePlayer(proplist player)
 
 public func SetKillStreakCount(int plr, int value)
 {
+	if (plr <= 0) return;
 	var plrid = plr;
 	score_killstreak_list[plrid] = value;
 	Scoreboard->SetPlayerData(plr, "killstreaks", score_killstreak_list[plrid]);
@@ -76,12 +80,14 @@ public func SetKillStreakCount(int plr, int value)
 
 public func GetKillStreakCount(int plr)
 {
+	if (plr <= 0) return 0;
 	var plrid = plr;
 	return score_killstreak_list[plrid];
 }
 
 public func DoKillStreakCount(int plr, int value)
 {
+	if (plr <= 0) return;
 	var plrid = plr;
 	score_killstreak_list[plrid] += value;
 	Scoreboard->SetPlayerData(plr, "killstreaks", score_killstreak_list[plrid]);

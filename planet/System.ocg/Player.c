@@ -141,15 +141,16 @@ global func MakeColorReadable(int color)
 }
 
 // Returns the number of players in the specified team.
-global func GetPlayerInTeamCount(proplist team)
+global func GetPlayerInTeamCount(team)
 {
 	var count = 0;
-	for (var index = 0; index < GetPlayerCount(); index++)
+	for (var player in GetPlayers())
 	{
-		if (GetPlayerByIndex(index)->GetTeam() == team)
+		if (GetType(team) == C4V_Int)
 		{
-			count++;
+			if (player->GetTeamID() == team) ++count;
 		}
+		else if (player->GetTeam() == team) ++count;
 	}
 	return count;
 }
@@ -205,8 +206,10 @@ global func SetPlayerAccount(proplist player, int value)
 }
 
 // checks whether two players are allied - that means they are not hostile and neither of them is NO_OWNER
-global func IsAllied(proplist player1, proplist player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
+global func IsAllied(player1, player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
 {
+	player1 = GetPlayer(player1);
+	player2 = GetPlayer(player2);
 	if (!player1 || !player2)
 	{
 		return false;
@@ -215,7 +218,7 @@ global func IsAllied(proplist player1, proplist player2, bool check_one_way_only
 }
 
 // Shows a message window to player for_player.
-global func MessageWindow(string msg, proplist for_player, id icon, string caption)
+global func MessageWindow(string msg, for_player, id icon, string caption)
 {
 	// Get icon.
 	icon = icon ?? GetID();
@@ -235,7 +238,9 @@ global func GetDefaultMenuDecoration()
 
 // Find a base of the given player. Use index to search through all bases.
 // documented in /docs/sdk/script/fn
-global func FindBase(proplist player, int index)
+global func FindBase(player, int index)
 {
+	player = GetPlayer(player);
+	if (!player) return nil;
 	return FindObjects(Find_Owner(player.ID), Find_Func("IsBase"))[index];
 }

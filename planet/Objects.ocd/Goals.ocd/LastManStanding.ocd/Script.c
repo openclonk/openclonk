@@ -68,8 +68,9 @@ protected func OnClonkDeath(object clonk, int killer)
 	}
 
 	// Show scoreboard for a while.
-	DoScoreboardShow(1, GetPlayer(plr));
-	Schedule(this, Format("DoScoreboardShow(-1, %d)", plr), 35 * ShowBoardTime);
+	var recipient = GetPlayer(plr);
+	if (recipient && DoScoreboardShow(1, recipient))
+		Schedule(this, Format("DoScoreboardShow(-1, %d)", recipient.ID), 35 * ShowBoardTime);
 	return;
 }
 protected func RemovePlayer(proplist player)

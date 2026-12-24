@@ -616,7 +616,8 @@ public func EvaluateAction(proplist props, object action_object, object triggeri
 	else if (progress_mode == "player")
 	{
 		if (!props._contexts) props._contexts = [];
-		var plr_id = triggering_player;
+		// Slot zero is reserved for triggers without a player.
+		var plr_id = Max(0, triggering_player ?? 0);
 		if (!(context = props._contexts[plr_id]))
 			props._contexts[plr_id] = context = CreateObject(UserAction);
 	}

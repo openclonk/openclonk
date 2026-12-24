@@ -1,0 +1,28 @@
+func InitializePlayer(proplist player)
+{
+	var goal = CreateObject(Goal_DeathMatch);
+	goal->InitializePlayer(player);
+	goal->SetKillStreakCount(player.ID, 3);
+	var victim = CreateObject(Clonk, 10, 10, NO_OWNER);
+	goal->OnClonkDeath(victim, NO_OWNER);
+	goal->SetKillStreakCount(NO_OWNER, 9);
+	goal->DoKillCount(NO_OWNER, 1);
+	if (goal->GetDeathCount(player.ID) || goal->GetKillStreakCount(player.ID) != 3 || goal->GetKillCount(player.ID))
+		FatalError("Unowned victim changed the last player's scores");
+	goal->OnClonkDeath(victim, player.ID);
+	if (goal->GetKillCount(player.ID) != 1) FatalError("Valid killer lost credit");
+
+	var flag = CreateObject(Flagpole, 30, 30, NO_OWNER);
+	var gold = CreateObject(GoldBar, 20, 20, NO_OWNER);
+	if (FindBase(nil, 0) || FindBase(NO_OWNER, 0)) FatalError("Missing player has a base");
+	if (GetLength(flag->GetBuyMenuEntries(victim)) || flag->DoBuy(Bread, player.ID, NO_OWNER, victim))
+		FatalError("Missing account purchased goods");
+	if (flag->DoSell(gold, NO_OWNER) || !gold) FatalError("Uncredited sale consumed goods");
+
+	var action = {Function = "wait", Time = 5};
+	UserAction->EvaluateAction(action, flag, nil, NO_OWNER, "player");
+	UserAction->EvaluateAction(action, flag, nil, player.ID, "player");
+	if (!action._contexts[0] || !action._contexts[player.ID] || action._contexts[0] == action._contexts[player.ID])
+		FatalError("Unowned action shares player progress");
+	Log("UnownedPlayer: verified");
+}

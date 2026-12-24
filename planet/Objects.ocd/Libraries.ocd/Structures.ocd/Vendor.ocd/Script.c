@@ -62,6 +62,8 @@ public func GetSellValue(object item)
 // Returns the last bought object.
 public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool buy_all_available, bool error_sound)
 {
+	var account = GetPlayer(wealth_player);
+	if (!account) return nil;
 	var num_available = this->GetBuyableAmount(wealth_player, item);
 	if (!num_available)
 		return;
@@ -73,14 +75,14 @@ public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool
 	{
 		var price = this->GetBuyValue(item);
 		// Does the player have enough money?
-		if (price > GetPlayer(wealth_player)->GetWealth())
+		if (!account || price > account->GetWealth())
 		{
 			if (error_sound)
 				Sound("UI::Error", {player = for_player});
 			break;
 		}
 		// Take the cash.
-		GetPlayer(wealth_player)->DoWealth(-price);
+		account->DoWealth(-price);
 		Sound("UI::UnCash?", {player = for_player});
 		// Decrease the base material, allow runtime overload.
 		this->ChangeBuyableAmount(wealth_player, item, -1);
@@ -98,6 +100,9 @@ public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool
 // Sells the object and transfers the wealth to the selling player.
 public func DoSell(object obj, int wealth_player)
 {
+	// Reject uncredited sales before touching the item or its contents.
+	var account = GetPlayer(wealth_player);
+	if (!account) return false;
 	if (obj->~QueryRejectSell(wealth_player, this))
 	{
 		return false;
@@ -110,7 +115,8 @@ public func DoSell(object obj, int wealth_player)
 	}
 
 	// Give the player the cash.
-	GetPlayer(wealth_player)->DoWealth(this->GetSellValue(obj));
+	if (!account) return false;
+	account->DoWealth(this->GetSellValue(obj));
 	Sound("UI::Cash", {player = wealth_player});
 	
 	// Add the item to the homebase material.
@@ -214,7 +220,9 @@ public func GetBuyMenuEntries(object clonk)
 	var wealth_player = GetOwnerID();
 	var for_player = GetOwnerID();
 
-	var wealth = GetPlayer(wealth_player)->GetWealth();
+	var account = GetPlayer(wealth_player);
+	if (!account) return [];
+	var wealth = account->GetWealth();
 	var menu_entries = [];
 	var index = 0, item, amount;
 	
