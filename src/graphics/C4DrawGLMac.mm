@@ -133,7 +133,14 @@
 		return;
 
 	C4Window* stdWindow = self.controller.stdWindow;
-	
+
+	// Layer-backed views (the default since macOS 10.14) don't go through
+	// lockFocus, so attach and select the context here
+	NSOpenGLContext* ctx = [self context];
+	if (ctx && [ctx view] != self)
+		[ctx setView:self];
+	[ctx makeCurrentContext];
+
 	if (stdWindow)
 		stdWindow->PerformUpdate();
 	else
@@ -209,8 +216,10 @@ int32_t mouseButtonFromEvent(NSEvent* event, DWORD* modifierFlags)
 	int y = actualSizeY - mouse.y;
 
 	C4Viewport* viewport = self.controller.viewport;
-	if (::MouseControl.IsViewport(viewport) && Console.EditCursor.GetMode() == C4CNS_ModePlay)
-	{	
+	// Outside the editor, all mouse input belongs to the game GUI / mouse control
+	// (the edit cursor defaults to edit mode even when no editor is running)
+	if (!Application.isEditor || (::MouseControl.IsViewport(viewport) && Console.EditCursor.GetMode() == C4CNS_ModePlay))
+	{
 		DWORD keyMask = flags;
 		if ([event type] == NSScrollWheel)
 		{
@@ -497,7 +506,7 @@ static NSOpenGLContext* MainContext;
 		}
 	}
 	attribs.push_back(NSOpenGLPFANoRecovery);
-	//attribs.push_back(NSOpenGLPFADoubleBuffer);
+	attribs.push_back(NSOpenGLPFADoubleBuffer); // required on layer-backed views (macOS 10.14+)
 	//attribs.push_back(NSOpenGLPFAWindow); // cannot create a core profile with this
 	attribs.push_back(0);
 	NSOpenGLPixelFormat* format = [[NSOpenGLPixelFormat alloc] initWithAttributes:&attribs[0]];
@@ -606,6 +615,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	if (controller && controller.openGLView)
 	{
 		[controller.openGLView setContext:ctx];
+		[ctx setView:controller.openGLView];
 	}
 
 	this_context = contexts.insert(contexts.end(), this);
@@ -639,10 +649,9 @@ void CStdGLCtx::Deselect()
 
 bool CStdGLCtx::PageFlip()
 {
-	// flush GL buffer
-	glFlush();
 	if (!pWindow) return false;
-	//SDL_GL_SwapBuffers();
+	// present the back buffer
+	[objectiveCObject<NSOpenGLContext>() flushBuffer];
 	return true;
 }
 
