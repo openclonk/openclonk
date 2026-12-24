@@ -160,6 +160,7 @@ protected:
 	C4GameControlPacket *getCtrl(int32_t iClientID, int32_t iCtrlTick); // by both
 	void AddCtrl(C4GameControlPacket *pCtrl);
 	void ClearCtrl(int32_t iBeforeTick = -1);
+	void ResendRecentControls(int32_t missingTick);
 	void CheckCompleteCtrl(bool fSetEvent); // by both
 	C4GameControlPacket *PackCompleteCtrl(int32_t iTick); // by main thread
 

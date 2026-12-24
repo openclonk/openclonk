@@ -344,6 +344,8 @@ void C4GameControlNetwork::SetRunning(bool fnRunning, int32_t inTargetTick) // b
 	// run?
 	if (fRunning)
 	{
+		// control may be missing for a while from now on before it is lost
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
 		// refresh client list
 		CopyClientList(Game.Clients);
 		// check for complete ctrl
@@ -704,6 +706,7 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 			if (iStopTick < 0 || iStopTick > pSyncCtrlQueue->getCtrlTick())
 				iStopTick = pSyncCtrlQueue->getCtrlTick();
 		// pack control?
+		const bool receivedComplete = pComplete != nullptr;
 		if (!pComplete)
 		{
 			// own control not ready?
@@ -723,6 +726,16 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 			break;
 		// ok, control for this tick is ready
 		iControlReady++;
+		// Got the complete control from another client (the host, or in
+		// decentral mode as the answer to a control request)? It contains the
+		// control of all clients up to this tick, which must not be packed
+		// again into the control of the next tick.
+		if (receivedComplete)
+			for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
+				if (pClient->getNextControl() <= iControlReady)
+					pClient->SetNextControl(iControlReady + 1);
+		// request missing control only once it has been missing for a while
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
 		// tell the main thread to move on
 		if (fSetEvent && Game.GameGo && iControlReady >= ::Control.ControlTick)
 			Application.NextTick();
@@ -730,21 +743,50 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 	// clear old ctrl
 	if (::Control.ControlTick >= C4ControlBacklog)
 		ClearCtrl(::Control.ControlTick - C4ControlBacklog);
-	// target ctrl tick to reach?
-	if (iControlReady < iTargetTick &&
+	// A lost input can also block normal play when there is no status change.
+	const int32_t iNeededTick = std::max<int32_t>(iTargetTick, ::Control.ControlTick);
+	if (iControlReady < iNeededTick &&
 	    (!fActivated || iControlSent > iControlReady) &&
 	    C4TimeMilliseconds::Now() >= tNextControlRequest)
 	{
 		Application.InteractiveThread.ThreadLogS("Network: Recovering: Requesting control for tick %d...", iControlReady + 1);
 		// make request
 		C4NetIOPacket Pkt = MkC4NetIOPacket(PID_ControlReq, C4PacketControlReq(iControlReady + 1));
-		// send control requests
-		if (eMode == CNM_Central)
+		// send control requests: clients that get their control from the host
+		// ask the host, everybody else asks all clients (the host in central
+		// mode needs the clients' own control)
+		if (eMode != CNM_Decentral && !fHost)
 			::Network.Clients.SendMsgToHost(Pkt);
 		else
 			::Network.Clients.BroadcastMsgToConnClients(Pkt);
-		// set time for next request
 		tNextControlRequest = C4TimeMilliseconds::Now() + C4ControlRequestInterval;
+		if (fHost && eMode != CNM_Async)
+			ResendRecentControls(iControlReady + 1);
+	}
+}
+
+// Stock 8.1 clients only request missing input during status changes. A
+// stalled peer may have sent several ticks ahead before it stopped. Replay
+// that bounded window to the peer whose next input we are waiting for.
+// Called with both the control and client lists locked.
+void C4GameControlNetwork::ResendRecentControls(int32_t missingTick)
+{
+	const int32_t firstTick = std::max(0, missingTick - C4MaxPreSend);
+	for (auto *client = pClients; client; client = client->pNext)
+	{
+		const int32_t id = client->getClientID();
+		if (id == iClientID || getCtrl(id, missingTick)) continue;
+
+		// In decentralized mode resend individual inputs. The receiving peer
+		// deduplicates by client and tick and packs each tick in client order.
+		for (auto *packet = pCtrlStack; packet; packet = packet->pNext)
+		{
+			if (packet->getCtrlTick() < firstTick || packet->getCtrlTick() > missingTick) continue;
+			if (packet->getClientID() == id) continue;
+			const bool complete = packet->getClientID() == C4ClientIDAll;
+			if (complete != (eMode == CNM_Central)) continue;
+			::Network.Clients.SendMsgToClient(id, MkC4NetIOPacket(PID_Control, *packet));
+		}
 	}
 }
 
@@ -791,9 +833,6 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 	// host: send to clients (central and async mode)
 	if (eMode != CNM_Decentral)
 		::Network.Clients.BroadcastMsgToConnClients(MkC4NetIOPacket(PID_Control, *pComplete));
-
-	// advance control request time
-	tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
 
 	// return
 	return pComplete;
