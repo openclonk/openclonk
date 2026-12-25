@@ -1678,6 +1678,12 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 			if ((withMultipleFlag == 1) && !(style & C4ScriptGuiWindowStyleFlag::Multiple)) continue;
 		}
 		
+		// Skip children that are scrolled out of view. The last one is always drawn,
+		// because the scroll bar below is drawn with the clipper that the last child leaves behind.
+		if (withMultipleFlag == -1 && element->GetNext() && !C4Application::Instance().GraphicsSystem.ShowMenuInfo
+			&& child->IsOutOfView(cgo.Y + cgo.TargetY + child->rcBounds.y, *currentClippingRect))
+			continue;
+
 		C4Application::Instance().pDraw->SetPrimaryClipper(currentClippingRect->x, currentClippingRect->y, currentClippingRect->Wdt, currentClippingRect->Hgt);
 
 		if (child->Draw(cgo, player, currentClippingRect))
@@ -1704,6 +1710,66 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 	cgo.TargetX = oldTargetX;
 	cgo.TargetY = oldTargetY;
 	return oneDrawn;
+}
+
+float C4ScriptGuiWindow::GetTextOffsetY(int32_t textHgt)
+{
+	const int32_t &style = props[C4ScriptGuiWindowPropertyName::style].GetInt();
+	if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
+		return float(rcBounds.Hgt) / 2.0f - float(textHgt) / 2.0f;
+	if (style & C4ScriptGuiWindowStyleFlag::TextBottom)
+		return float(rcBounds.Hgt) - float(textHgt);
+	return pScrollBar->IsVisible() ? static_cast<float>(-GetScrollY()) : 0.0f;
+}
+
+bool C4ScriptGuiWindow::IsTextOutOfView(int32_t drawY, const C4Rect &clippingRect)
+{
+	// The height is only known for the width that was used in the layout
+	const int32_t textWidth = rcBounds.Wdt - (pScrollBar->IsVisible() ? pScrollBar->rcBounds.Wdt : 0);
+	if (layoutTextWidth < 0 || layoutTextWidth != textWidth) return false;
+	// Text may be higher than its window; accents and shadows may be a bit higher than the text
+	const float top = drawY + GetTextOffsetY(layoutTextHeight);
+	return top + layoutTextHeight + layoutTextOverhang < clippingRect.y || top - layoutTextOverhang > clippingRect.Hgt;
+}
+
+bool C4ScriptGuiWindow::IsOutOfView(int32_t drawY, const C4Rect &clippingRect)
+{
+	// The window area with background, picture and focus frame (one pixel tolerance for the frame lines)
+	int32_t top = std::min(drawY, drawY + rcBounds.Hgt) - 1;
+	int32_t bottom = std::max(drawY, drawY + rcBounds.Hgt) + 1;
+	if (pScrollBar->IsVisible())
+	{
+		// Held scroll buttons move the content when the scroll bar is drawn
+		if (pScrollBar->fTopDown || pScrollBar->fBottomDown) return false;
+		// The parts of a scroll bar do not shrink with a very low window
+		top -= 2 * C4GUI_ScrollArrowHgt;
+		bottom += 2 * C4GUI_ScrollArrowHgt;
+	}
+	if (bottom >= clippingRect.y && top <= clippingRect.Hgt) return false;
+
+	// Decorations, meshes and transformed overlays are not limited to the window area
+	if (props[C4ScriptGuiWindowPropertyName::frameDecoration].GetFrameDecoration()) return false;
+	if (C4Object *symbolObject = props[C4ScriptGuiWindowPropertyName::symbolObject].GetObject())
+	{
+		if (symbolObject->GetGraphicsOverlayList() || symbolObject->GetGraphics()->IsMesh()) return false;
+	}
+	else if (C4Def *symbolDef = props[C4ScriptGuiWindowPropertyName::symbolDef].GetDef())
+	{
+		C4DefGraphics *graphics = &symbolDef->Graphics;
+		if (std::string *graphicsName = props[C4ScriptGuiWindowPropertyName::symbolGraphicsName].GetStrBuf())
+			if (C4DefGraphics *namedGraphics = graphics->Get(graphicsName->c_str()))
+				graphics = namedGraphics;
+		if (graphics->IsMesh()) return false;
+	}
+	if (props[C4ScriptGuiWindowPropertyName::text].GetStrBuf() && !IsTextOutOfView(drawY, clippingRect)) return false;
+
+	// Children may reach out of their parent
+	for (C4GUI::Element *element : *this)
+	{
+		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(element);
+		if (!child->IsOutOfView(drawY - iScrollY + child->rcBounds.y, clippingRect)) return false;
+	}
+	return true;
 }
 
 void C4ScriptGuiWindow::RequestLayoutUpdate()
@@ -1853,10 +1919,14 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 	// but we only break text when the window /would/ crop it otherwise.
 	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 	int minRequiredTextHeight = 0;
+	layoutTextWidth = -1;
 	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3 * uiZoom;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
 		const int32_t rawTextHeight = std::get<1>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
+		layoutTextWidth = rcBounds.Wdt;
+		layoutTextHeight = rawTextHeight;
+		layoutTextOverhang = static_cast<int32_t>(std::ceil(C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight() * uiZoom));
 		// enable auto scroll (skip scrollbar on tiny icon/button controls too narrow to fit one)
 		if (allowTextScroll && rawTextHeight - 1 > rcBounds.Hgt)
 		{
@@ -1867,6 +1937,8 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
 			const int32_t actualTextHeight = std::get<1>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
 			minRequiredTextHeight = actualTextHeight;
+			layoutTextWidth = rcBounds.Wdt - C4GUI_ScrollBarWdt;
+			layoutTextHeight = actualTextHeight;
 		}
 		else if (allowTextScroll || (style & C4ScriptGuiWindowStyleFlag::FitChildren))
 		{
@@ -2025,14 +2097,13 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 
-	if (strBuf)
+	if (strBuf && !IsTextOutOfView(outDrawY, *currentClippingRect))
 	{
 		std::string sText;
 		int32_t textHgt;
 		int alignment = ALeft;
 		// If we are showing a scrollbar, we need to leave a bit of space for it so that it doesn't overlap the text.
 		const int scrollbarXOffset = pScrollBar->IsVisible() ? pScrollBar->rcBounds.Wdt : 0;
-		const int scrollbarScroll = pScrollBar->IsVisible() ? this->GetScrollY() : 0;
 		const int actualDrawingWidth = outDrawWdt - scrollbarXOffset;
 		
 		// If we are set to NoCrop, the message will be split by string-defined line breaks only.
@@ -2041,11 +2112,8 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (style & C4ScriptGuiWindowStyleFlag::NoCrop)
 			allowedTextWidth = std::numeric_limits<int>::max();
 		std::tie(sText, textHgt) = C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
-		float textYOffset = static_cast<float>(-scrollbarScroll), textXOffset = 0.0f;
-		if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
-			textYOffset = float(outDrawHgt) / 2.0f - float(textHgt) / 2.0f;
-		else if (style & C4ScriptGuiWindowStyleFlag::TextBottom)
-			textYOffset = float(outDrawHgt) - float(textHgt);
+		const float textYOffset = GetTextOffsetY(textHgt);
+		float textXOffset = 0.0f;
 		if (style & C4ScriptGuiWindowStyleFlag::TextHCenter)
 		{
 			int wdt, hgt;

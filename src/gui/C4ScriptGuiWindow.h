@@ -208,6 +208,8 @@ public:
 	// sets uiZoom for laying out and drawing a window and restores it afterwards
 	class ScopedWindowZoom;
 	bool mainWindowNeedsLayoutUpdate;
+	// Size of the broken text as of the last layout, used to skip text that is out of view. Width -1: unknown
+	int32_t layoutTextWidth{ -1 }, layoutTextHeight{ 0 }, layoutTextOverhang{ 0 };
 
 	bool wasRemovedFromParent{ false }; // to notify the window that it should not inform its parent on Close() a second time
 	bool wasClosed{ false }; // to prevent a window from cleaning up twice even if e.g. closed in the close-callback..
@@ -359,6 +361,12 @@ public:
 	bool DrawAll(C4TargetFacet &cgo, int32_t player);
 	// the clipping rectangle has already been set, but currentClippingRect must be passed to DrawChildren
 	bool Draw(C4TargetFacet &cgo, int32_t player, C4Rect *currentClippingRect);
+	// vertical position of the text in the window, for a given height of the broken text
+	float GetTextOffsetY(int32_t textHgt);
+	// Whether the text or the whole window including its children cannot touch any pixel row of the clipping rectangle
+	// (as passed to Draw), if the window is drawn at the vertical screen position drawY. In case of doubt, this is false.
+	bool IsTextOutOfView(int32_t drawY, const C4Rect &clippingRect);
+	bool IsOutOfView(int32_t drawY, const C4Rect &clippingRect);
 	bool GetClippingRect(int32_t &left, int32_t &top, int32_t &right, int32_t &bottom);
 
 	// withMultipleFlag is there to draw only the non-multiple or the multiple windows

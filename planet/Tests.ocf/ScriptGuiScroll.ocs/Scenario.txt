@@ -1,0 +1,10 @@
+[Head]
+Title=Script GUI Scrolling Test
+NoInitialize=true
+
+[Player1]
+Position=100,200
+
+[Landscape]
+MapWidth=60
+MapHeight=40
