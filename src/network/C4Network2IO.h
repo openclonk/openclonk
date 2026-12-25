@@ -20,6 +20,7 @@
 #include "network/C4Client.h"
 #include "network/C4InteractiveThread.h"
 #include "network/C4NetIO.h"
+#include "network/C4PeerProbe.h"
 
 #include <atomic>
 
@@ -165,6 +166,7 @@ protected:
 	// C4NetIO-Callbacks
 	bool OnConn(const C4NetIO::addr_t &addr, const C4NetIO::addr_t &AddrConnect, const C4NetIO::addr_t *pOwnAddr, C4NetIO *pNetIO) override;
 	void OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const char *szReason) override;
+	void OnPeerClosed(const C4NetIO::addr_t &addr, C4NetIO *pNetIO) override;
 	void OnPacket(const C4NetIOPacket &rPacket, C4NetIO *pNetIO) override;
 	// C4NetIOMan
 	virtual void OnError(const char *strError, C4NetIO *pNetIO);
@@ -238,6 +240,7 @@ protected:
 	int iPingTime{-1};                          // ping
 	C4TimeMilliseconds tLastPing;          // if > iLastPong, it's the first ping that hasn't been answered yet, nullptr if no ping received yet
 	C4TimeMilliseconds tLastPong;          // last pong received, nullptr if no pong received yet
+	C4PeerProbe Probe;                      // the peer closed another connection: is it still there? (network thread only)
 	C4ClientCore CCore;                     // client core (>= CS_HalfAccepted)
 	CStdCSec CCoreCSec;
 	int iIRate, iORate;                     // input/output rates (by C4NetIO, in b/s)
@@ -307,6 +310,7 @@ protected:
 	void SetPeerAddr(const C4NetIO::addr_t &nPeerAddr);
 	void OnPing();
 	void SetPingTime(int iPingTime);
+	void StartProbe();
 	void SetStatus(C4Network2IOConnStatus nStatus);
 	void SetAutoAccepted();
 	void OnPacketReceived(uint8_t iPacketType);

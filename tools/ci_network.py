@@ -32,6 +32,11 @@ Loading the game takes the joiner several seconds, more on a busy machine,
 and the other clients quit at a fixed frame, so the scenario runs its last
 phase slowly until the joiner's player has joined (--scenpar=WaitForJoin).
 
+Then a second, short game: one client is stopped for a while and has to stay
+in the game, another one is killed and has to be removed soon. Its TCP
+connections close, but UDP stays silent, and everybody else waits until the
+host gives it up (after 30 seconds if it had to wait for the ping timeout).
+
 The test must not use the internet: no masterserver or league signup, no
 netpuncher, no LAN discovery. All ports are picked at random among
 the free ones.
@@ -47,6 +52,7 @@ usage: ci_network.py <build dir>
 import os
 import random
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -79,6 +85,10 @@ HOST_END_FRAME = END_FRAME + 1000
 # this time, which takes a few seconds on a slow CI runner.
 LOBBY_SECONDS = int(10 * TIMEOUT_SCALE)
 TIMEOUT = 120 * TIMEOUT_SCALE
+# Seconds a client is stopped, and until a killed one must be removed: far
+# below the ping timeout of 30 seconds, far above what it takes (about 1.5).
+STOP_SECONDS = 5
+CRASH_REMOVE_SECONDS = 15
 
 DESYNC_LINES = ['Synchronization loss']
 SHUTDOWN_LINE = 'Engine shut down.'
@@ -258,6 +268,43 @@ def check(processes, host, lobby, leaver, joiner):
 	return problems, sums
 
 
+def crash_game(host, clients, refserver):
+	"""Play until everyone is in, stop one client for a while, kill another."""
+	stopped, killed = clients[0], clients[-1]
+	deadline = time.time() + TIMEOUT
+	removed = 'Client %s removed'
+	try:
+		host.start(['--lobby=%d' % LOBBY_SECONDS, '--seed=%d' % SEED,
+		            '--scenpar=Length=50', '--scenpar=Speed=36', SCENARIO])
+		if not host.wait_for('Awaiting participants', deadline):
+			return ['host did not open the lobby']
+		for p in clients:
+			p.start(['--join=127.0.0.1:%d' % refserver])
+		if not all(p.wait_for('ProfileSlice: start', deadline) for p in [host] + clients):
+			return ['crash game did not start']
+		time.sleep(3)
+		if not WINDOWS:
+			stopped.proc.send_signal(signal.SIGSTOP)
+			time.sleep(STOP_SECONDS)
+			stopped.proc.send_signal(signal.SIGCONT)
+			time.sleep(3)
+		if ' removed (' in host.text():
+			return ['a client was removed before one was killed']
+		start = time.time()
+		killed.proc.kill()
+		if not host.wait_for(removed % killed.name, start + CRASH_REMOVE_SECONDS):
+			return ['%s was not removed within %ds after it was killed' % (killed.name, CRASH_REMOVE_SECONDS)]
+		print('killed %s was removed after %.1fs' % (killed.name, time.time() - start))
+		time.sleep(2)
+		if removed % stopped.name in host.text() or host.proc.poll() is not None:
+			return ['the game did not go on after a client was killed']
+		return []
+	finally:
+		for p in [host] + clients:
+			p.kill()
+			keep_log(p.log_path, 'network-crash-' + p.name)
+
+
 def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	exe = '.exe' if WINDOWS else ''
@@ -301,6 +348,15 @@ def main():
 		for p in processes:
 			p.kill()
 			keep_log(p.log_path, 'network-' + p.name)
+	if not problems:
+		names = ['crashhost', 'stopped', 'player', 'killed']
+		ports = free_ports(2 * len(names) + 1)
+		refserver = ports.pop()
+		crash = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name != 'crashhost')
+		         for i, name in enumerate(names)]
+		problems = crash_game(crash[0], crash[1:], refserver)
+		if problems:
+			processes = crash
 	if problems:
 		for p in processes:
 			if p.proc:

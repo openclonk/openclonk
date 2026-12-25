@@ -147,7 +147,7 @@ namespace
 	// Records what a C4NetIO reports.
 	struct UDPEvents : public C4NetIO::CBClass
 	{
-		std::vector<C4NetIO::addr_t> Connected, Disconnected;
+		std::vector<C4NetIO::addr_t> Connected, Disconnected, PeerClosed;
 		std::vector<std::pair<C4NetIO::addr_t, std::string>> Packets;
 		bool OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO::addr_t &AddrConnect, const C4NetIO::addr_t *pOwnAddr, C4NetIO *pNetIO) override
 		{
@@ -157,6 +157,10 @@ namespace
 		void OnDisconn(const C4NetIO::addr_t &AddrPeer, C4NetIO *pNetIO, const char *szReason) override
 		{
 			Disconnected.push_back(AddrPeer);
+		}
+		void OnPeerClosed(const C4NetIO::addr_t &AddrPeer, C4NetIO *pNetIO) override
+		{
+			PeerClosed.push_back(AddrPeer);
 		}
 		void OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO) override
 		{
@@ -174,6 +178,45 @@ namespace
 		while (C4TimeMilliseconds::Now() < tEnd)
 			for (C4NetIO *pNetIO : NetIOs)
 				pNetIO->Execute(5);
+	}
+}
+
+// The end of a TCP connection tells that the peer closed it (or its process
+// ended) only on the side that did not close it itself.
+TEST_F(C4NetIOTest, TCPPeerClosed)
+{
+	for (bool fReset : {false, true})
+	{
+		UDPEvents HostEvents, ClientEvents;
+		C4NetIOTCP Host, Client;
+		Host.SetCallback(&HostEvents); Client.SetCallback(&ClientEvents);
+		uint16_t iPort = 0;
+		for (int i = 0; i < 20 && !iPort; i++)
+		{
+			iPort = 20000 + std::random_device()() % 20000;
+			if (!Host.Init(iPort)) iPort = 0;
+		}
+		ASSERT_NE(iPort, 0);
+		ASSERT_TRUE(Client.Init());
+		C4NetIO::addr_t HostAddr(std::string_view("127.0.0.1"));
+		HostAddr.SetPort(iPort);
+		ASSERT_TRUE(Client.Connect(HostAddr));
+		for (int i = 0; i < 100 && (HostEvents.Connected.empty() || ClientEvents.Connected.empty()); i++)
+			ExecuteFor({&Host, &Client}, 10);
+		ASSERT_EQ(HostEvents.Connected.size(), 1u);
+		// unread data makes the system reset the connection instead
+		if (fReset)
+		{
+			EXPECT_TRUE(Host.Send(C4NetIOPacket("unread", 6, true, HostEvents.Connected[0])));
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		}
+		EXPECT_TRUE(Client.Close(ClientEvents.Connected[0]));
+		for (int i = 0; i < 100 && HostEvents.Disconnected.empty(); i++)
+			ExecuteFor({&Host, &Client}, 10);
+		EXPECT_EQ(HostEvents.Disconnected.size(), 1u);
+		EXPECT_EQ(HostEvents.PeerClosed, HostEvents.Connected);
+		EXPECT_EQ(ClientEvents.Disconnected.size(), 1u);
+		EXPECT_TRUE(ClientEvents.PeerClosed.empty());
 	}
 }
 

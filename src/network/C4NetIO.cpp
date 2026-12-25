@@ -1125,8 +1125,10 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 						// Would block? Ok, let's try this again later
 						if (HaveWouldBlockError()) { ResetSocketError(); break; }
 						// So he's serious after all...
+						const bool fReset = HaveConnResetError();
 						pPeer->Close  ();
 						if (pCB) pCB->OnDisconn(pPeer->GetAddr(), this, GetSocketErrorMsg());
+						if (pCB && fReset) pCB->OnPeerClosed(pPeer->GetAddr(), this);
 						break;
 					}
 					// nothing? this means the conection was closed, if you trust in linux manpages.
@@ -1134,6 +1136,7 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 					{
 						pPeer->Close();
 						if (pCB) pCB->OnDisconn(pPeer->GetAddr(), this, "connection closed");
+						if (pCB) pCB->OnPeerClosed(pPeer->GetAddr(), this);
 						break;
 					}
 					// pass to Peer::OnRecv
@@ -1153,11 +1156,13 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 			// socket was closed?
 			if (wsaEvents.lNetworkEvents & FD_CLOSE)
 			{
-				const char *szReason = wsaEvents.iErrorCode[FD_CLOSE_BIT] ? GetSocketErrorMsg(wsaEvents.iErrorCode[FD_CLOSE_BIT]) : "closed by peer";
+				const int iErrCode = wsaEvents.iErrorCode[FD_CLOSE_BIT];
+				const char *szReason = iErrCode ? GetSocketErrorMsg(iErrCode) : "closed by peer";
 				// close socket
 				pPeer->Close();
 				// do callback
 				if (pCB) pCB->OnDisconn(pPeer->GetAddr(), this, szReason);
+				if (pCB && (!iErrCode || iErrCode == WSAECONNRESET)) pCB->OnPeerClosed(pPeer->GetAddr(), this);
 			}
 #endif
 		}
@@ -3119,6 +3124,13 @@ bool C4NetIOUDP::GetConnRTT(const addr_t &addr, int *pRTT) // (mt-safe)
 	return true;
 }
 
+C4TimeMilliseconds C4NetIOUDP::GetLastRecvTime(const addr_t &addr) // (by network thread)
+{
+	CStdShareLock PeerListLock(&PeerListCSec);
+	Peer *pPeer = GetPeer(addr);
+	return pPeer ? pPeer->GetLastRecvTime() : C4TimeMilliseconds(C4TimeMilliseconds::NegativeInfinity);
+}
+
 void C4NetIOUDP::ClearStatistic()
 {
 	CStdShareLock PeerListLock(&PeerListCSec);
@@ -3605,6 +3617,7 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 {
 	// statistics
 	{ CStdLock StatLock(&StatCSec); iIRate += rPacket.getSize() + iUDPHeaderSize; }
+	tLastRecv = C4TimeMilliseconds::Now();
 	// get packet header
 	if (rPacket.getSize()  < sizeof(PacketHdr)) return;
 	const PacketHdr *pHdr = getBufPtr<PacketHdr>(rPacket);

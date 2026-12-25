@@ -259,6 +259,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/network/C4Client.cpp
 	src/network/C4Client.h
 	src/network/C4ControlPreSend.h
+	src/network/C4PeerProbe.h
 	src/network/C4GameControlNetwork.cpp
 	src/network/C4GameControlNetwork.h
 	src/network/C4HTTP.cpp
