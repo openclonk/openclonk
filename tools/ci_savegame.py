@@ -33,6 +33,7 @@ import sys
 import tempfile
 import time
 
+from migrate_players import main as migrate_players
 from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
@@ -160,6 +161,19 @@ def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 		shutil.rmtree(userdata, ignore_errors=True)
 
 
+def check_migration(server):
+	"""Run the public CLI on a copy and check both sides of the save boundary."""
+	with tempfile.TemporaryDirectory(prefix='oc-migration-') as tmp:
+		scenario = os.path.join(tmp, 'Legacy.ocs')
+		shutil.copytree(os.path.join(SRC, 'tools', 'fixtures', 'player_migration', 'Legacy.ocs'), scenario)
+		if migrate_players([scenario, '--write']) or migrate_players([scenario, '--check']):
+			return False, 'conversion failed or left pending edits', []
+		ok, message, logs = run(server, 42, 1, 15, 55, scenario)
+		if ok and any('Migration verified' not in text for _, text in logs):
+			return False, 'converted scenario did not finish verification', logs
+		return ok, message, logs
+
+
 def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
@@ -173,6 +187,12 @@ def main():
 		results = list(pool.map(lambda case: run(server, *case), cases))
 	failed = False
 	if cases is CASES:
+		ok, message, logs = check_migration(server)
+		print('Migration: %s - %s' % (message, 'ok' if ok else 'FAILED'))
+		if not ok:
+			failed = True
+			for label, text in logs:
+				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
 		ok, message, logs = run(server, 42, 1, 15, 55, PLAYER_API)
 		print('PlayerAPI: %s - %s' % (message, 'ok' if ok else 'FAILED'))
 		if not ok:
