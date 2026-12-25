@@ -83,7 +83,9 @@ def convert(source):
         rest = [header]
         for line in body.splitlines():
             key, sep, value = line.strip().partition('=')
-            if not sep:
+            if line.lstrip().startswith((';', '#', '//')):
+                rest.append(line)
+            elif not sep:
                 if line.strip() or header.strip() == '[Landscape]':
                     rest.append(line)
             elif player:
@@ -94,9 +96,14 @@ def convert(source):
                     starts[int(player[1])-1][key] = item
             elif key in PLACEMENT or key in ('Animal', 'Nest', 'Objects'):
                 placement[key] = value
-            else:
+            elif header.strip() == '[Landscape]':
                 rest.append(line)
+            else:
+                raise ValueError(f'Unknown {header.strip()} setting {key}')
         if len(rest) > 1:
+            if header.strip() != '[Landscape]' and all(
+                    line.lstrip().startswith((';', '#', '//')) for line in rest[1:]):
+                rest.pop(0)  # Preserve comments without leaving an obsolete section.
             kept.append('\n'.join(rest) + '\n')
     extra = ''
     if any(starts):

@@ -167,6 +167,7 @@ class PackMigrationTests(unittest.TestCase):
         self.script.write_text('return crew->GetOwner() == player;')
         self.assertEqual(self.run_tool('--write'), 2)
         self.assertNotIn('GetOwnerID', self.script.read_text())
+        self.assertEqual(self.run_tool('--keep-accessors', '--check'), 0)
         self.assertEqual(self.run_tool('--legacy-accessors', '--write'), 0)
         self.assertIn('GetOwnerID', self.script.read_text())
 
@@ -177,6 +178,55 @@ class PackMigrationTests(unittest.TestCase):
         self.assertEqual(finish('GetPlrKnowledge(p, Axe)'), 'GetPlayer(p)->HasKnowledge(Axe)')
         self.assertEqual(finish('SetPlrKnowledge(p, Axe, true)'), 'GetPlayer(p)->RemoveKnowledge(Axe)')
         self.assertEqual(finish('SetPlrKnowledge(p, Axe, flag)'), 'SetPlrKnowledge(p, Axe, flag)')
+
+    def test_preserve_string_and_comment_arguments(self):
+        self.assertEqual(finish('SetPlrExtraData(p, "key", value)'), 'GetPlayer(p)->SetExtraData("key", value)')
+        self.assertEqual(finish('GetCrew(0, /* first */ 0)'), 'GetPlayerByIndex(0)->GetCrew(/* first */ 0)')
+        self.assertEqual(finish('GetCrew(1, 0)', indices=False), 'GetPlayer(1)->GetCrew(0)')
+
+    def test_callback_forwarding(self):
+        self.script.write_text('func InitializePlayer(int p) {}\nfunc Other() { InitializePlayer(0); }')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertIn('script.c:2: review direct call', self.errors.getvalue())
+
+    def test_repaired_broadcast_and_stored_references(self):
+        old = 'func InitializePlayer(int p) { SetWealth(p, 5); }\n'
+        for modern in ('for (var player in GetPlayers()) player->GiveKnowledge(Hammer);',
+                       'var p = GetPlayerByIndex(0); p->DoWealth(3);',
+                       'var w = o->GetOwner(); w->DoWealth(3);'):
+            source = old + 'func GiveAll() { ' + modern + ' }'
+            self.script.write_text(source)
+            self.assertEqual(self.run_tool('--write'), 2)
+            self.assertEqual(self.script.read_text(), source)
+            self.script.write_text(source.replace('int p) { SetWealth(p, 5)', 'proplist p) { p->SetWealth(5)'))
+            self.assertEqual(self.run_tool('--check'), 0)
+
+    def test_untyped_callbacks(self):
+        source = 'func InitializePlayer(player) { player->SetWealth(5); }'
+        self.script.write_text(source)
+        self.assertEqual(self.run_tool('--write'), 0)
+        self.assertEqual(self.script.read_text(), source)
+        self.script.write_text('func InitializePlayer(p) { Use(p); }')
+        self.assertEqual(self.run_tool('--write'), 2)
+
+    def test_ambiguous_indices(self):
+        for source in ('for (var i = 0; i < GetPlayerCount(); i++) SetWealth(i, 5);',
+                       'GetPlayer(0)->SetWealth(5);', 'GetOwner() == 0', '0 == c->GetOwner()',
+                       'InitializePlayer(0);', 'c->SetOwner(0);', 'CreateObject(Rock, 1, 1, 0);'):
+            self.script.write_text(source)
+            self.assertEqual(self.run_tool('--write'), 2, source)
+            self.assertEqual(self.script.read_text(), source)
+
+    def test_converges_with_comments(self):
+        settings = self.root / 'Scenario.txt'
+        settings.write_text('[Head]\nTitle=A\n[Animals]\nAnimal=Fish=2\n; note\n')
+        self.assertEqual(self.run_tool('--write'), 0)
+        self.assertIn('; note', settings.read_text())
+        self.assertNotIn('[Animals]', settings.read_text())
+        self.assertEqual(self.run_tool('--check'), 0)
+        settings.write_text('[Environment]\nMystery=2\n')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertIn('Mystery', self.errors.getvalue())
 
     def test_mixed_version(self):
         self.script.write_text('func InitializePlayer(proplist player) { SetWealth(player, 5); }')

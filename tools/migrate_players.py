@@ -10,32 +10,69 @@ from migrate_player_callbacks import FUNC, IDENT, MASK, PLAYERS, TEAMS, finish, 
 from migrate_scenario_starts import convert
 
 SETTINGS = re.compile(r'(?m)^(?:\[(?:Player[1-4]|Animals|Environment)\]|(?:Vegetation|InEarth)(?:Level)?=)')
-MODERN = re.compile(r'\b(?:GetPlayerByIndex|Get(?:Owner|Controller|Killer|Team))\s*\([^()]*\)\s*(?:->|\.)')
+GETTER = r'\b(?:GetPlayers|GetPlayerByIndex|GetTeamByIndex|Get(?:Owner|Controller|Killer|Team))\s*\([^()]*\)'
+MODERN = re.compile(GETTER + r'\s*(?:->|\.)')
+STORED = re.compile(r'\b(\w+)\s*(?:=\s*(?:\w+\s*->\s*)?|\s+in\s+)' + GETTER)
+LITERAL = re.compile(
+    r'\b(?:SetOwner|SetController|SetKiller)\s*\(\s*\d+\s*\)'
+    r'|\bCreateObject(?:Above)?\s*\((?:[^,();]*,){3}\s*\d+\s*[,)]'
+    r'|\bGet(?:Owner|Controller|Killer)(?:ID)?\s*\(\s*\)\s*[!=]=\s*\d+\b'
+    r'|\b\d+\s*[!=]=\s*(?:\w+->)?Get(?:Owner|Controller|Killer)(?:ID)?\s*\(')
+DIRECT = re.compile(r'\b(InitializePlayer|InitializeScriptPlayer|RemovePlayer|RelaunchPlayer)\s*\(')
 
 
-def script_changes(source, names, legacy_accessors):
+def dereferenced(name, code):
+    return re.search(r'\b' + re.escape(name) + r'\s*(?:->|\.)', code)
+
+
+def script_changes(source, names, legacy_accessors, keep_accessors=False):
     """Classify callback parameters before rewriting overloaded getter names."""
     code = MASK.sub(lambda m: ' ' * len(m[0]), source)
-    old, new = [], []
-    for func in FUNC.finditer(code):
+    old, new, issues = [], [], []
+    funcs = list(FUNC.finditer(code))
+    for n, func in enumerate(funcs):
         name = func[1] or func[2]
         args = func[3].split(',')
         positions = (4,) if re.fullmatch(r'Fx\w+Damage', name) else PLAYERS.get(name, (0,) if name in TEAMS else ())
+        body = code[func.end():funcs[n + 1].start() if n + 1 < len(funcs) else len(code)]
         for i in positions:
-            if i < len(args) and args[i].strip() not in ('', '...'):
-                (new if args[i].strip().startswith('proplist ') else old).append(func.start())
-    modern = MODERN.search(code)
-    if modern:
-        new.append(modern.start())
+            if i >= len(args) or args[i].strip() in ('', '...'):
+                continue
+            arg = args[i].split()
+            if arg[0] == 'proplist' or dereferenced(arg[-1], body):
+                new.append(func.start())
+            elif arg[0] == 'int':
+                old.append(func.start())
+            else:
+                issues.append((func.start(), 'ambiguous callback parameter, specify int or proplist'))
+    new.extend(m.start() for m in MODERN.finditer(code))
+    for match in STORED.finditer(code):
+        if dereferenced(match[1], code[match.end():]):
+            new.append(match.start())
     calls = list(references(source, names))
     if new and (old or calls):
-        return source, ([(pos, 'mixed API versions, review callback') for pos in old]
-                        + [(pos, 'mixed API versions, review ' + name) for pos, name in calls])
-    if new:
-        return source, []
+        issues.extend((pos, 'mixed API versions, review callback') for pos in old)
+        issues.extend((pos, 'mixed API versions, review ' + name) for pos, name in calls)
+    if new or issues:
+        return source, issues
+
+    for match in DIRECT.finditer(code):
+        if not re.search(r'\bfunc\s*$', code[:match.start()]):
+            issues.append((match.start(), 'review direct call to ' + match[1]))
+    issues.extend((m.start(), 'review literal player position, use an explicit player or ID')
+                  for m in LITERAL.finditer(code))
+    for match in re.finditer(r'\bGetPlayer\s*\(\s*(\d+)\s*\)', code):
+        if match[1] == '0' or old or calls or legacy_accessors:
+            issues.append((match.start(), 'review GetPlayer literal, use GetPlayerByIndex for positions'))
+    for loop in re.finditer(r'\bfor\s*\(\s*(?:var\s+)?(\w+)\s*=[^;]*;[^;]*\bGetPlayerCount\s*\(', code):
+        for pos, name in calls:
+            if pos > loop.start() and re.match(r'\w+\s*\(\s*' + loop[1] + r'\s*[,)]', code[pos:]):
+                issues.append((pos, 'loop index passed to ' + name + ', use GetPlayerByIndex'))
+    if issues:
+        return source, issues
     getter = IDENT.search(code)
     if not (old or calls or legacy_accessors):
-        if getter and migrate(source) != source:
+        if getter and not keep_accessors and migrate(source) != source:
             return source, [(getter.start(), 'ambiguous getter, review or use --legacy-accessors on old sources')]
         return source, []
     try:
@@ -54,7 +91,9 @@ def main(argv=None, *, scripts_only=False):
     mode.add_argument('--dry-run', action='store_true', help='preview changes (default)')
     mode.add_argument('--write', action='store_true', help='write after checking the entire input')
     mode.add_argument('--check', action='store_true', help='exit nonzero if migration is needed')
-    parser.add_argument('--legacy-accessors', action='store_true', help='treat ambiguous getters as old integer getters')
+    getters = parser.add_mutually_exclusive_group()
+    getters.add_argument('--keep-accessors', action='store_true', help='keep ambiguous getter-only files unchanged')
+    getters.add_argument('--legacy-accessors', action='store_true', help='treat ambiguous getters as old integer getters')
     args = parser.parse_args(argv)
     root = args.root
     if not root.is_dir() and not (root.is_file() and root.suffix.lower() == '.c'):
@@ -75,7 +114,7 @@ def main(argv=None, *, scripts_only=False):
         if path.suffix.lower() != '.c' or not path.is_file():
             continue
         source = read(path)
-        result, warnings = script_changes(source, names, args.legacy_accessors)
+        result, warnings = script_changes(source, names, args.legacy_accessors, args.keep_accessors)
         for pos, message in warnings:
             report(path, source, pos, message)
         if result != source:
@@ -101,7 +140,9 @@ def main(argv=None, *, scripts_only=False):
         if extra and conflict:
             report(script, old, conflict.start(), 'review existing scenario initialization')
             continue
-        edits[path] = updated.replace('\n', '\r\n') if '\r\n' in source else updated
+        updated = updated.replace('\n', '\r\n') if '\r\n' in source else updated
+        if updated != source:
+            edits[path] = updated
         if extra:
             newline = '\r\n' if '\r\n' in (old or source) else '\n'
             edits[script] = old + (newline * 2 if old else '') + extra.replace('\n', newline)
