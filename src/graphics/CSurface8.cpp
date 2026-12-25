@@ -146,35 +146,56 @@ bool CSurface8::Read(CStdStream &hGroup)
 	return true;
 }
 
-bool CSurface8::Save(const char *szFilename, CStdPalette *bpPalette)
+bool CSurface8::WriteBitmap(const std::function<bool(const void *, size_t)> &write, CStdPalette *bpPalette, const uint8_t *pBase, uint8_t byUnchanged) const
 {
 	C4BMP256Info BitmapInfo;
 	BitmapInfo.Set(Wdt,Hgt, bpPalette ? bpPalette : pPal.get());
+	if (!write(&BitmapInfo,sizeof(BitmapInfo))) return false;
 
-	// Create file & write info
-	CStdFile hFile;
-
-	if ( !hFile.Create(szFilename)
-	     || !hFile.Write(&BitmapInfo,sizeof(BitmapInfo)) )
-		{ return false; }
-
-	// Write lines
-	char bpEmpty[4]; ZeroMem(bpEmpty, 4);
-	const int iEmpty = DWordAligned(Wdt)-Wdt;
-	for (int cnt=Hgt-1; cnt>=0; cnt--)
+	// Write lines, padded with zeros
+	std::vector<uint8_t> Line(DWordAligned(Wdt));
+	for (int y=Hgt-1; y>=0; y--)
 	{
-		if (!hFile.Write(Bits.get()+(Pitch*cnt),Wdt))
-			{ return false; }
-		if (iEmpty)
-			if (!hFile.Write(bpEmpty,iEmpty))
-				{ return false; }
+		const uint8_t *pPix = Bits.get()+Pitch*y;
+		if (pBase)
+		{
+			const uint8_t *pBasePix = pBase+Wdt*y;
+			for (int x=0; x<Wdt; x++)
+				Line[x] = (pPix[x] == pBasePix[x]) ? byUnchanged : pPix[x];
+		}
+		else
+		{
+			std::copy_n(pPix, Wdt, Line.begin());
+		}
+		if (!write(Line.data(),Line.size())) return false;
 	}
-
-	// Close file
-	hFile.Close();
-
-	// Success
 	return true;
+}
+
+bool CSurface8::Save(const char *szFilename, CStdPalette *bpPalette, const uint8_t *pBase, uint8_t byUnchanged) const
+{
+	CStdFile hFile;
+	if (!hFile.Create(szFilename)) return false;
+	const bool fSuccess = WriteBitmap([&hFile](const void *pData, size_t iSize) { return hFile.Write(pData, iSize); }, bpPalette, pBase, byUnchanged);
+	// Closing writes the rest of the data, so it may fail as well
+	return hFile.Close() && fSuccess;
+}
+
+bool CSurface8::SaveToBuf(StdBuf &Buf, CStdPalette *bpPalette, const uint8_t *pBase, uint8_t byUnchanged) const
+{
+	Buf.New(BitmapSize());
+	size_t iPos = 0;
+	return WriteBitmap([&Buf, &iPos](const void *pData, size_t iSize)
+	{
+		Buf.Write(pData, iSize, iPos);
+		iPos += iSize;
+		return true;
+	}, bpPalette, pBase, byUnchanged);
+}
+
+size_t CSurface8::BitmapSize() const
+{
+	return sizeof(C4BMP256Info) + size_t(DWordAligned(Wdt)) * Hgt;
 }
 
 void CSurface8::MapBytes(uint8_t *bpMap)

@@ -61,12 +61,16 @@ public:
 	void Clip(int iX, int iY, int iX2, int iY2);
 	void NoClip();
 	bool Read(class CStdStream &hGroup);
-	bool Save(const char *szFilename, CStdPalette * = nullptr);
+	// Save as bitmap. If pBase is given (Wdt*Hgt pixels), all pixels equal to it are written as byUnchanged.
+	bool Save(const char *szFilename, CStdPalette * = nullptr, const uint8_t *pBase = nullptr, uint8_t byUnchanged = 0) const;
+	bool SaveToBuf(StdBuf &Buf, CStdPalette * = nullptr, const uint8_t *pBase = nullptr, uint8_t byUnchanged = 0) const;
+	size_t BitmapSize() const; // size of the saved bitmap in bytes
 	void GetSurfaceSize(int &irX, int &irY) const; // get surface size
 	void AllowColor(uint8_t iRngLo, uint8_t iRngHi, bool fAllowZero=false);
 	void SetBuffer(uint8_t *pbyToBuf, int Wdt, int Hgt, int Pitch);
 	void ReleaseBuffer();
 protected:
+	bool WriteBitmap(const std::function<bool(const void *, size_t)> &write, CStdPalette *bpPalette, const uint8_t *pBase, uint8_t byUnchanged) const;
 	void MapBytes(uint8_t *bpMap);
 	bool ReadBytes(uint8_t **lpbpData, void *bpTarget, int iSize);
 };

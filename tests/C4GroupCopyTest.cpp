@@ -13,11 +13,13 @@
  * for the above references.
  */
 
-// Copying of entries when a packed group is written
+// Copying of entries when a packed group is written, and of the bitmaps added to it
 
 #include <C4Include.h>
 #include "c4group/C4Group.h"
 #include "c4group/CStdFile.h"
+#include "graphics/CSurface8.h"
+#include "lib/StdColors.h"
 
 #include <gtest/gtest.h>
 
@@ -208,11 +210,57 @@ TEST_F(C4GroupCopyTest, DiskFull)
 		EXPECT_TRUE(group.Add("B.bin", std::string_view(MakeData(size))));
 		closed.push_back(group.Close());
 	}
+	CSurface8 surface(140, 140);
+	const bool bitmap_saved = surface.Save(Path("Bitmap.bmp").c_str());
 	setrlimit(RLIMIT_FSIZE, &old_limit);
 	signal(SIGXFSZ, old_handler);
 	EXPECT_FALSE(closed[0]);
 	EXPECT_FALSE(closed[1]);
+	EXPECT_FALSE(bitmap_saved);
 	EXPECT_TRUE(ReadFile("Group.ocs") == packed);
+	fs::remove(dir / "Bitmap.bmp");
 	EXPECT_EQ(1u, FileCount());
 }
 #endif
+
+TEST_F(C4GroupCopyTest, BitmapInMemoryEqualsBitmapFile)
+{
+	// All paddings, and a pitch that differs from the width
+	for (int width : { 1, 2, 3, 4, 5, 101 })
+	{
+		const int height = 7, pitch = width + 3;
+		CSurface8 surface(width, height);
+		auto *bits = new uint8_t[pitch * height];
+		const std::string data = MakeData(pitch * height);
+		std::copy(data.begin(), data.end(), bits);
+		surface.Bits.reset(bits);
+		surface.Pitch = pitch;
+		surface.pPal->Colors[5] = C4RGB(1, 2, 3);
+		// Every other pixel is unchanged
+		std::vector<uint8_t> base(width * height);
+		for (int i = 0; i < width * height; ++i)
+			base[i] = surface.GetPix(i % width, i / width) + i % 2;
+
+		for (const uint8_t *diff_base : { static_cast<const uint8_t *>(nullptr), static_cast<const uint8_t *>(base.data()) })
+		{
+			ASSERT_TRUE(surface.Save(Path("Bitmap.bmp").c_str(), nullptr, diff_base, 255));
+			StdBuf buf;
+			ASSERT_TRUE(surface.SaveToBuf(buf, nullptr, diff_base, 255));
+			EXPECT_EQ(surface.BitmapSize(), buf.getSize());
+			EXPECT_TRUE(ReadFile("Bitmap.bmp") == std::string(static_cast<const char *>(buf.getData()), buf.getSize()));
+
+			CStdFile file;
+			ASSERT_TRUE(file.Open(Path("Bitmap.bmp").c_str()));
+			CSurface8 loaded;
+			ASSERT_TRUE(loaded.Read(file));
+			ASSERT_EQ(width, loaded.Wdt);
+			ASSERT_EQ(height, loaded.Hgt);
+			EXPECT_EQ(C4RGB(1, 2, 3), loaded.pPal->Colors[5]);
+			for (int i = 0; i < width * height; ++i)
+			{
+				const uint8_t pix = surface.GetPix(i % width, i / width);
+				EXPECT_EQ(diff_base && i % 2 == 0 ? 255 : pix, loaded.GetPix(i % width, i / width));
+			}
+		}
+	}
+}

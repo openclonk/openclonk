@@ -111,6 +111,8 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         TestLog.h
         UnicodeHandlingTest.cpp
         main.cpp
+        ../src/graphics/Bitmap256.cpp
+        ../src/graphics/CSurface8.cpp
     )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
     set_property(TARGET "tests" PROPERTY FOLDER "Testing")
