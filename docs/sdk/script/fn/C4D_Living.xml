@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -12,7 +12,7 @@
     <desc>Objects with this category are alive when created.</desc>
     <examples>
       <example>
-        <code><funclink>GetPlrKnowledge</funclink>(0, nil, 0, C4D_Living);</code>
+        <code>GetPlayerByIndex(0)-&gt;GetKnowledge(0, C4D_Living);</code>
         <text>Returns the first type of living beings which can be built by player 1 - usually none.</text>
       </example>
     </examples>

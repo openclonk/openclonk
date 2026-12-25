@@ -48,6 +48,6 @@ These coordinates are illustrative, not safe for an arbitrary landscape. Resolve
 | Construction objective | [Construction goal](../../../planet/Objects.ocd/Goals.ocd/Construction.ocd/Script.c) |
 | Native guard setup | [Tutorial05](../../../planet/Tutorials.ocf/Tutorial05.ocs/Script.c), [AI controller entry](../../../planet/Objects.ocd/Helpers.ocd/AI.ocd/Script.c) |
 | Respawn configuration | [Relaunch rule](../../../planet/Objects.ocd/Rules.ocd/Relaunch.ocd/Script.c) |
-| Construction knowledge | [SetPlrKnowledge](../../../docs/sdk/script/fn/SetPlrKnowledge.xml), [Constructor library](../../../planet/Objects.ocd/Libraries.ocd/Constructor.ocd/Script.c) |
+| Construction knowledge | [GiveKnowledge](../../../docs/sdk/script/fn/GiveKnowledge.xml), [Constructor library](../../../planet/Objects.ocd/Libraries.ocd/Constructor.ocd/Script.c) |
 | Stack-count behavior | [Stackable library](../../../planet/Objects.ocd/Libraries.ocd/Stackable.ocd/Script.c) |
 | Tested project economy | [City Life jobs](https://github.com/SvenTwo/openclonk_scenarios/blob/main/city_life/gameplay/Jobs.c), [integration tests](https://github.com/SvenTwo/openclonk_scenarios/blob/main/city_life/gameplay/Test.c) |

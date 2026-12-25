@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>RemoveKnowledge</title>
+    <category>Player</category>
+    <version>1.0 OC</version>
+    <syntax>
+      <rtype>bool</rtype>
+      <params>
+        <param><type>any</type><name>plan</name><desc>One definition or an array of definitions.</desc></param>
+      </params>
+    </syntax>
+    <desc>Call this method on a player. Removes construction plans from the player.</desc>
+    <examples>
+      <example>
+        <code>GetPlayerByIndex(0)-&gt;RemoveKnowledge(Hammer);</code>
+      </example>
+    </examples>
+    <related>
+      <funclink>GiveKnowledge</funclink>
+      <funclink>GetKnowledge</funclink>
+      <funclink>HasKnowledge</funclink>
+    </related>
+  </func>
+  <author>Sven2</author><date>2003-06</date>
+</funcs>

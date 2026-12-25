@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetKnowledge</title>
+    <category>Player</category>
+    <version>1.0 OC</version>
+    <syntax>
+      <rtype>id</rtype>
+      <params>
+        <param><type>int</type><name>index</name><desc>Zero-based index among matching plans.</desc></param>
+        <param><type>int</type><name>category</name><desc>Category mask or zero for all plans.</desc></param>
+      </params>
+    </syntax>
+    <desc>Call this method on a player. Returns a known plan or nil at the end of the list.</desc>
+    <examples>
+      <example>
+        <code>GetPlayerByIndex(0)-&gt;GetKnowledge(0, C4D_Object);</code>
+      </example>
+    </examples>
+    <related>
+      <funclink>GiveKnowledge</funclink>
+      <funclink>RemoveKnowledge</funclink>
+      <funclink>HasKnowledge</funclink>
+    </related>
+  </func>
+  <author>Günther</author><date>2002-02</date>
+</funcs>

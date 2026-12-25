@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -11,11 +11,6 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
-          <name>player</name>
-          <desc>Number of the player whose home base material you want to change.</desc>
-        </param>
-        <param>
           <type>id</type>
           <name>definition</name>
           <desc>id of the buyable object type you want to adjust.</desc>
@@ -27,10 +22,11 @@
         </param>
       </params>
     </syntax>
-    <desc>Changes availability of buyable objects at the home base.</desc>
+    <desc>Call this method on a player. Changes availability of buyable objects at the home base.</desc>
     <examples>
       <example>
-        <code><funclink>DoBaseMaterial</funclink>(0, Firestone, 1);</code>
+        <code>var player = GetPlayerByIndex(0);
+player-&gt;DoBaseMaterial(Firestone, 1);</code>
         <text>The player can now buy one flint more.</text>
       </example>
     </examples>

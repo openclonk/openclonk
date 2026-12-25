@@ -4,16 +4,21 @@ This change targets a major release. Migrate a copy of an unpacked scenario and 
 
 ## Converting existing content
 
-Both commands list affected files by default. Add `--write` to apply them once to old sources.
+Run the combined converter on an unpacked scenario, a folder containing several packs, or a single C4Script file. It previews changes by default.
 
 ```sh
-python3 tools/migrate_player_callbacks.py path/to/Scenario.ocs
-python3 tools/migrate_scenario_starts.py path/to/Scenario.ocs
+python3 tools/migrate_players.py path/to/Pack.ocf --dry-run
+python3 tools/migrate_players.py path/to/Pack.ocf --write
+python3 tools/migrate_players.py path/to/Pack.ocf --check
 ```
 
-The first tool changes callback parameters, forwards references to inherited implementations, replaces simple player lookups and retains ID accessors where other code consumes integers. It is a source transformation. Check direct calls to callbacks, computed function names, strings passed to Schedule or eval, custom methods with engine names, shadowed names and scripts that mix API versions. Migrate hard-coded player zero to `GetPlayerByIndex(0)` if the intent was the first joined player.
+The command checks all inputs before writing. Exit code 2 means a diagnostic needs attention and no edits were applied. Resolve the reported sites and rerun. In check mode, exit code 1 means edits remain and 0 means the tool found none. Review the diff and test in the engine. Use version control to recover from interrupted writes.
 
-The second tool converts player sections, vegetation, buried objects, animals and environment settings. Make sure each referenced definition exists in the loaded groups. Use `--exclude OldDefinition` only for an entry known to have been ignored by the old game. Old wealth settings were already ignored. Review scenario sections separately and keep shared start settings on the main scenario.
+The converter changes callback parameters, forwards references to inherited implementations and keeps ID accessors for numeric consumers. It interprets literal positions in old global calls as indices, so `GetCrew(0, 0)` becomes `GetPlayerByIndex(0)->GetCrew(0)`. Verify that the intended participant is still at that index. For previously converted ID-based code, use `tools/migrate_player_callbacks.py --finish` on a copy.
+
+A getter like `crew->GetOwner()` is valid in both versions. If the tool cannot infer the version, inspect the file. Run with `--legacy-accessors` on individual files known to use integer getters. Review mixed versions, direct callback calls, computed names, code in strings, custom methods and shadowed variables. The source checker catches literal legacy names in scheduled code but cannot resolve dynamically constructed calls.
+
+The converter also moves player sections, vegetation, buried objects, animals and environment settings into the scenario script. Verify definitions against loaded groups. Review scenario sections separately and keep shared start settings on the main scenario. The standalone `tools/migrate_scenario_starts.py --exclude OldDefinition` can omit definitions known to have been ignored. Old wealth settings were already ignored.
 
 ## Choosing an identity
 
@@ -46,10 +51,17 @@ Initialization, removal, control, mouse, recruitment, ownership, relaunch, hosti
 
 The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops for an ambiguous fourth argument or a use beyond simple forwarding.
 
-Use `--finish` for scripts already using ID-based accessors. It converts simple global calls. Review optional players, computed or nested arguments, side effects, the old zoom limits object, broadcasts to all players and scheduled scoreboard strings by hand. A player reference may become nil after a departure. Check it before calling a method. An omitted, nil, zero or invalid argument to `GetPlayer` returns nil. Use `GetPlayerByIndex(0)` to select the first joined player.
+Review optional players, computed or nested arguments, side effects, the old zoom limits object, broadcasts to all players and scheduled scoreboard strings by hand. A player reference may become nil after a departure. Check it before calling a method. An omitted, nil, zero or invalid argument to `GetPlayer` returns nil. Use `GetPlayerByIndex(0)` to select the first joined player.
 
 | Old call | Current expression |
 | --- | --- |
+| `SetPlrKnowledge(plr, Hammer)` | `player->GiveKnowledge(Hammer)` |
+| `SetPlrKnowledge(plr, Hammer, true)` | `player->RemoveKnowledge(Hammer)` |
+| `SetPlrKnowledge(nil, Hammer)` | `for (var player in GetPlayers()) player->GiveKnowledge(Hammer);` |
+| `GetPlrKnowledge(plr, Hammer)` | `player->HasKnowledge(Hammer)` |
+| `GetPlrKnowledge(plr, nil, i, category)` | `player->GetKnowledge(i, category)` |
+| `SetBaseMaterial(plr, Wood, 10)` | `player->SetBaseMaterial(Wood, 10)` |
+| `DoBaseProduction(plr, Wood, 2)` | `player->DoBaseProduction(Wood, 2)` |
 | `GetPlayerID(plr)` | `player.ID` or the ID already held in `plr` |
 | `GetPlayerByID(id)` | `GetPlayer(id)` |
 | `GetPlayerName(plr)`, `GetTaggedPlayerName(plr)` | `player->GetName()`, `player->GetTaggedName()` |
@@ -98,6 +110,6 @@ Players support `GiveKnowledge`, `HasKnowledge`, `GetKnowledge(index, category)`
 
 ## Verification and origin
 
-Run `python3 tools/test_player_migration.py`, `python3 tools/ci_scenarios.py build PlayerAPI.ocs` and `python3 tools/ci_savegame.py build`. Check multiplayer joins, departures and replays with the network and replay suites.
+Run `python3 tools/test_player_migration.py`, `python3 tools/ci_scenarios.py build PlayerAPI.ocs` and `python3 tools/ci_savegame.py build`. The savegame suite converts a copy of the legacy fixture, checks for pending edits and verifies the converted scenario before and after loading. Check multiplayer joins, departures and replays with the network and replay suites.
 
 Based on [Marky's DynBoxClonk branch](https://github.com/DynBoxClonk/openclonk/tree/0ab105038), including the [player ID migration](https://github.com/DynBoxClonk/openclonk/commit/2a1c240984b47fac3c659ad2431e377aff42b853), [callbacks](https://github.com/DynBoxClonk/openclonk/commit/c473110d9e07587411a980c0b55e3765b7570e53), [player knowledge](https://github.com/DynBoxClonk/openclonk/commit/32d99d264eda13330fb99368bd6924eca71d23e1) and [team callbacks](https://github.com/DynBoxClonk/openclonk/commit/79fea8dcb0cd7cf334e06f32dc1ef65733782785). The bundled object and scenario layout is retained.
