@@ -268,3 +268,25 @@ TEST(C4ValueTest, CycleCollectionPropListAndArray)
 	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl);
 	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
 }
+
+TEST(C4ValueTest, MoveAssignmentPreservesReferenceSlots)
+{
+	C4StringTable strings;
+	const auto before = C4PropListScript::GetInstanceCount();
+	C4Value value(C4PropList::New());
+	auto *original = value.getPropList();
+	C4Value alias(value);
+	value = std::move(alias);
+	EXPECT_EQ(original, value.getPropList());
+	EXPECT_EQ(C4VNull, alias);
+	auto &self = value;
+	value = std::move(self);
+	EXPECT_EQ(original, value.getPropList());
+	C4Value container(new C4ValueArray(1));
+	(*container.getArray())[0] = std::move(value);
+	EXPECT_EQ(C4VNull, value);
+	container = std::move((*container.getArray())[0]);
+	EXPECT_EQ(original, container.getPropList());
+	container.Set0();
+	EXPECT_EQ(before, C4PropListScript::GetInstanceCount());
+}

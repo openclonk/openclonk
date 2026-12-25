@@ -107,6 +107,8 @@ public:
 
 	C4Value& operator = (const C4Value& nValue) { Set(nValue); return *this; }
 
+	C4Value &operator=(C4Value &&other) noexcept;
+
 	~C4Value() { DelDataRef(Data, Type, RefIndex); }
 
 	// Checked getters
@@ -234,6 +236,7 @@ private:
 #endif
 
 	void Set(C4V_Data nData, C4V_Type nType);
+	void TakeValue(C4Value &source) noexcept;
 
 	void AddDataRef(C4V_Data data, C4V_Type type);
 	void DelDataRef(C4V_Data Data, C4V_Type Type, uint32_t index);
@@ -359,17 +362,35 @@ ALWAYS_INLINE void C4Value::Set0()
 	DelDataRef(oData, oType, RefIndex);
 }
 
-ALWAYS_INLINE C4Value::C4Value(C4Value && nValue) noexcept:
-		Data(nValue.Data), Type(nValue.Type)
+ALWAYS_INLINE void C4Value::TakeValue(C4Value &source) noexcept
 {
+	Data = source.Data;
+	Type = source.Type;
 	if (Type == C4V_PropList)
 	{
-		RefIndex = nValue.RefIndex;
-		assert(Data.PropList->Refs[RefIndex] == &nValue);
+		RefIndex = source.RefIndex;
+		assert(Data.PropList->Refs[RefIndex] == &source);
 		Data.PropList->Refs[RefIndex] = this;
 	}
-	nValue.Type = C4V_Nil; nValue.Data = nullptr;
+	source.Type = C4V_Nil;
+	source.Data = nullptr;
+}
+
+ALWAYS_INLINE C4Value::C4Value(C4Value &&source) noexcept
+{
+	TakeValue(source);
+}
+
+ALWAYS_INLINE C4Value &C4Value::operator=(C4Value &&other) noexcept
+{
+	if (this == &other) return *this;
+	const auto oldData = Data;
+	const auto oldType = Type;
+	const uint32_t oldIndex = RefIndex;
+	// The old container may own other. Transfer it before releasing the container.
+	TakeValue(other);
+	DelDataRef(oldData, oldType, oldIndex);
+	return *this;
 }
 
 #endif
-
