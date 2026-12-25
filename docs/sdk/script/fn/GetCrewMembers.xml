@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -14,7 +14,7 @@
     <desc>Returns all crew members of a player.</desc>
     <examples>
       <example>
-        <code>for (var clonk in <funclink>GetPlayer</funclink>(0)-&gt;GetCrewMembers()) crew-&gt;<funclink>Kill</funclink>();</code>
+        <code>for (var clonk in <funclink>GetPlayerByIndex</funclink>(0)-&gt;GetCrewMembers()) clonk-&gt;<funclink>Kill</funclink>();</code>
         <text>Kills all crew members of the first player.</text>
       </example> 
       <example>

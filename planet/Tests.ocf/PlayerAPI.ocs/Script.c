@@ -66,5 +66,6 @@ func VerifyPlayer()
 	participant.RequireCrew = true;
 	if (!participant.RequireCrew) FatalError("Cannot restore crew requirement");
 	if (participant_team != participant->GetTeam() || participant_team.Data.Marker != 42) FatalError("Team state");
+	if (!WildcardMatch(Format("%v", participant_team), "*Marker = 42*")) FatalError("Team debug data");
 	Log("PlayerAPI: verified");
 }

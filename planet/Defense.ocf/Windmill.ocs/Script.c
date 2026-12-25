@@ -188,10 +188,11 @@ func OnClonkDeath(clonk, killed_by)
 		{
 			g_spawned_enemies[i] = nil;
 			// Kill bounty
-			if (killed_by>=0)
+			var killer = GetPlayer(killed_by);
+			if (killer)
 			{
 				Scoreboard->SetPlayerData(killed_by, "score", ++g_scores[killed_by]);
-				GetPlayer(killed_by)->DoWealth(clonk.Bounty);
+				killer->DoWealth(clonk.Bounty);
 			}
 			else
 			{

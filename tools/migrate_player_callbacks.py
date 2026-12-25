@@ -55,7 +55,7 @@ def migrate(source):
         # forwarding arguments, but never guess how to replace a used base.
         if name == 'InitializePlayer' and len(args) >= 4:
             base = re.fullmatch(r'\s*(?:object\s+)?(\w+)\s*', args[3])
-            if (len(args) >= 5 and not re.match(r'\s*proplist\b', args[3])
+            if (not re.match(r'\s*(?:proplist\b|\.\.\.)', args[3])
                     and not (base and ('object' in args[3] or base[1].lower() in ('base', 'pbase')))):
                 raise ValueError("Ambiguous fourth InitializePlayer argument. Identify the old base explicitly.")
             if base and ('object' in args[3] or base[1].lower() in ('base', 'pbase')):
@@ -173,9 +173,30 @@ def simplify_aliases(source):
     return source
 
 
+def scoreboard_targets(code):
+    """Return the second argument only, respecting nested calls and indexes."""
+    for call in re.finditer(r'\bDoScoreboardShow\s*\(', code):
+        depth, start = 0, None
+        for pos in range(call.end(), len(code)):
+            token = code[pos]
+            if token in '([{':
+                depth += 1
+            elif token == ')' and depth == 0:
+                if start is not None:
+                    yield call, start, pos
+                break
+            elif token in ')]}':
+                depth -= 1
+            elif token == ',' and not depth:
+                start = pos + 1
+
+
 def shifted_scoreboard(source):
     code = MASK.sub(lambda m: ' ' * len(m[0]), source)
-    return re.search(r'\bDoScoreboardShow\s*\([^,;]+,\s*[^;]+?\+\s*1\s*\)', code)
+    for call, start, stop in scoreboard_targets(code):
+        if re.search(r'^\s*1\s*\+|\+\s*1\s*$', code[start:stop]):
+            return call
+    return None
 
 
 def finish(source):
@@ -217,8 +238,11 @@ def finish(source):
         changes.append((*match.span(), 'GetPlayer'))
     # Helper functions accept IDs as well as references. In particular,
     # turning a departed player's ID into nil would broadcast a message.
-    for match in re.finditer(r'\bDoScoreboardShow\([^,()]+,\s*((' + expr + r')\s*\+\s*1)\s*\)', code):
-        changes.append((*match.span(1), match[2]))
+    for _, start, stop in scoreboard_targets(code):
+        arg = code[start:stop]
+        match = re.fullmatch(r'\s*(?:1\s*\+\s*(' + expr + r')|(' + expr + r')\s*\+\s*1)\s*', arg)
+        if match:
+            changes.append((start + len(arg) - len(arg.lstrip()), start + len(arg.rstrip()), match[1] or match[2]))
     limit = len(source)
     for start, stop, replacement in sorted(changes, reverse=True):
         if stop > limit:

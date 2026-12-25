@@ -1184,9 +1184,10 @@ private func EvalAct_DoWealth(proplist props, proplist context)
 {
 	var player = EvaluatePlayer(props.Player, context);
 	var change = EvaluateValue("Integer", props.Change, context);
-	if (player != NO_OWNER && change)
+	var account = GetPlayer(player);
+	if (account && change)
 	{
-		GetPlayer(player)->DoWealth(change);
+		account->DoWealth(change);
 		var do_sound = EvaluateValue("Boolean", props.DoSound, context);
 		if (do_sound)
 		{

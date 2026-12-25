@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -27,7 +27,7 @@
     <examples>
       <example>
         <code>DoPlayerScore(0, -100);</code>
-        <code><funclink>GetPlayer</funclink>(0).Score -= 100;</code>
+        <code><funclink>GetPlayerByIndex</funclink>(0).Score -= 100;</code>
         <text>Deducts 100 points from this player, old and new implementation.</text>
       </example>
       <example>

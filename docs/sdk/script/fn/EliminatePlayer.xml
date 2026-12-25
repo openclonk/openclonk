@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -22,18 +22,18 @@
         </param>
       </params>
     </syntax>
-    <remark>In 9.0 OC the global function was deprecated, because it can be called on a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;Eliminate()</code>, see example below.</remark>
     <desc>Eliminates a player. The round counts as 'lost' for all eliminated players.</desc>
+    <remark>In 9.0 OC the global function was deprecated, because it can be called on a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;Eliminate()</code>, see example below.</remark>
     <examples>
       <example>
         <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(0))) EliminatePlayer(0);</code>
-        <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(0))) <funclink>GetPlayer</funclink>(0)-&gt;Eliminate();</code>
+        <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(GetPlayerByIndex(0)))) <funclink>GetPlayerByIndex</funclink>(0)-&gt;Eliminate();</code>
         <text>The first player is eliminated if he has no more flags. Old and new implementation.</text>
       </example>
       <example>
         <code><funclink>GetPlayer</funclink>(player)-&gt;Eliminate();</code>
         <text>Code snippet: Eliminate a player.</text>
-      </example
+      </example>
     </examples>
     <related><funclink>GameOver</funclink></related>
   </func>

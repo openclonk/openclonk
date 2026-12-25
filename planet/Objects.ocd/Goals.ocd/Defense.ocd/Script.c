@@ -465,9 +465,10 @@ public func OnClonkDeath(object clonk, int killed_by)
 	var plrid = killed_by;
 	if (clonk.Bounty)
 	{
-		if (killed_by != NO_OWNER)
+		var killer = GetPlayer(killed_by);
+		if (killer)
 		{
-			GetPlayer(killed_by)->DoWealth(clonk.Bounty);
+			killer->DoWealth(clonk.Bounty);
 			plrs_bonus[plrid] += clonk.Bounty;
 			plrs_kills[plrid] += 1;
 			Scoreboard->SetPlayerData(killed_by, "bonus", plrs_bonus[plrid]);

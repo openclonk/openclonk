@@ -39,6 +39,9 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             migrate('func InitializePlayer(int p, x, y, b, int team) {}')
 
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            migrate('func InitializePlayer(int p, x, y, building) { building->Foo(); }')
+
     def test_missing_player_index(self):
         self.assertEqual(finish('list[GetPlayerID(plr)]++;'),
                          'list[((GetPlayer(plr) && GetPlayer(plr).ID) ?? 0)]++;')
@@ -53,6 +56,12 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(finish(old), 'DoScoreboardShow(1, GetOwnerID())')
         with self.assertRaisesRegex(ValueError, 'unconverted'):
             finish('DoScoreboardShow(1, Lookup(a, b) + 1)')
+
+    def test_scoreboard_boundaries(self):
+        self.assertEqual(finish('DoScoreboardShow(f(a,b), 1 + plr)'), 'DoScoreboardShow(f(a,b), plr)')
+        for source in ('if (DoScoreboardShow(1, p)) x = f(y + 1);',
+                       'DoScoreboardShow(1, GetPlayerByIndex(i + 1))'):
+            self.assertEqual(finish(source), source)
 
     def test_removed_wrappers(self):
         self.assertEqual(finish('GetPlayerZoomLimits(plr).MinHeight'), 'GetPlayer(plr).ZoomLimit_MinHeight')

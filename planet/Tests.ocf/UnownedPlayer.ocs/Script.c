@@ -24,5 +24,14 @@ func InitializePlayer(proplist player)
 	UserAction->EvaluateAction(action, flag, nil, player.ID, "player");
 	if (!action._contexts[0] || !action._contexts[player.ID] || action._contexts[0] == action._contexts[player.ID])
 		FatalError("Unowned action shares player progress");
+	// Simulate a delayed kill credited to a positive ID no longer in the round.
+	var defense = CreateObject(Goal_Defense);
+	var wealth = player->GetWealth();
+	victim.Bounty = 7;
+	victim.Score = 3;
+	defense->OnRocketDeath(victim, player.ID + 100);
+	if (player->GetWealth() != wealth + 7 || defense->GetScore() != 3)
+		FatalError("Missing killer prevented bounty sharing or scoring");
+	defense->RemoveObject();
 	Log("UnownedPlayer: verified");
 }
