@@ -20,6 +20,7 @@
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "platform/C4Window.h"
+#include "platform/C4WindowVisibility.h"
 #include <SDL3/SDL.h>
 
 static_assert(MK_SHIFT == SDL_KMOD_SHIFT);
@@ -238,6 +239,13 @@ float C4Window::GetPixelDensity()
 {
 	const float density = window ? SDL_GetWindowPixelDensity(window) : 0.0f;
 	return density > 0.0f ? density : 1.0f;
+}
+
+bool C4Window::IsConcealed() const
+{
+	extern bool g_oc_hidden_window;
+	// Ask SDL each time instead of tracking events, so this cannot get out of step with the window.
+	return window && IsConcealedWindow(SDL_GetWindowFlags(window), g_oc_hidden_window);
 }
 
 void C4Window::SetSize(unsigned int X, unsigned int Y)
