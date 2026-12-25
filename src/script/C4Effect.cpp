@@ -22,6 +22,7 @@
 #include "script/C4Effect.h"
 
 #include "game/C4GameScript.h"
+#include "object/C4ObjectPtr.h"
 #include "script/C4Aul.h"
 
 void C4Effect::AssignCallbackFunctions()
@@ -41,6 +42,13 @@ void C4Effect::AssignCallbackFunctions()
 	pFnTimer  = p->GetFunc(callback_name(PSF_FxTimer).c_str());
 	pFnEffect = p->GetFunc(callback_name(PSF_FxEffect).c_str());
 	pFnDamage = p->GetFunc(callback_name(PSF_FxDamage).c_str());
+}
+
+void C4Effect::MarkCommandTarget()
+{
+	// The target of the effect always clears pointers to itself
+	C4PropList *p = CommandTarget.getPropList();
+	if (p && p != Target && p->GetObject()) C4ObjectPtr::Mark(p->GetObject());
 }
 
 C4PropList * C4Effect::GetCallbackScript()
@@ -109,6 +117,7 @@ C4Effect * C4Effect::New(C4PropList *pForObj, C4Effect **ppEffectList, C4PropLis
 C4Effect * C4Effect::Init(C4PropList *pForObj, int32_t iPrio, const C4Value &rVal1, const C4Value &rVal2, const C4Value &rVal3, const C4Value &rVal4)
 {
 	Target = pForObj;
+	MarkCommandTarget();
 	// ask all effects with higher priority first - except for prio 1 effects, which are considered out of the priority call chain (as per doc)
 	bool fRemoveUpper = (iPrio != 1);
 	// note that apart from denying the creation of this effect, higher priority effects may also remove themselves
@@ -187,6 +196,7 @@ void C4Effect::Denumerate(C4ValueNumbers * numbers)
 	{
 		// command target
 		pEff->CommandTarget.Denumerate(numbers);
+		pEff->MarkCommandTarget();
 		// assign any callback functions
 		pEff->AssignCallbackFunctions();
 		pEff->C4PropList::Denumerate(numbers);
@@ -202,6 +212,7 @@ void C4Effect::ClearPointers(C4PropList *pObj)
 		// command target lost: effect dead w/o callback
 		if (pEff->CommandTarget.getPropList() == pObj)
 		{
+			assert(!pObj->GetObject() || pObj->GetObject() != C4ObjectPtr::Unmarked);
 			pEff->SetDead();
 			pEff->CommandTarget.Set0();
 		}

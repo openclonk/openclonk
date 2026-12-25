@@ -1255,6 +1255,26 @@ bool C4Game::InitMaterialTexture()
 
 void C4Game::ClearObjectPtrs(C4Object *to_obj)
 {
+	// Without the mark, the only pointer from another object is in the contents of the container.
+	if (!to_obj->PointedTo)
+	{
+		if (to_obj->Contained) to_obj->Contained->Contents.Remove(to_obj);
+		to_obj->ClearPointers(to_obj);
+#ifndef NDEBUG
+		C4ObjectPtr::Unmarked = to_obj;
+		for (const C4ObjectList *list : { static_cast<C4ObjectList *>(&Objects), &Objects.InactiveObjects })
+		{
+			for (C4Object *obj : *list)
+			{
+				if (obj == to_obj) continue;
+				assert(!obj->Contents.GetLink(to_obj));
+				obj->ClearPointers(to_obj);
+			}
+		}
+		C4ObjectPtr::Unmarked = nullptr;
+#endif
+		return;
+	}
 	// May not call Objects.ClearPointers() because that would
 	// remove pObj from primary list and pObj is to be kept
 	// until CheckObjectRemoval().

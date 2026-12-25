@@ -21,6 +21,7 @@
 #include "control/C4Record.h"
 #include "object/C4Def.h"
 #include "object/C4ObjectList.h"
+#include "object/C4ObjectPtr.h"
 #include "script/C4Aul.h"
 #include "script/C4AulDebug.h"
 #include "script/C4PropList.h"
@@ -46,5 +47,9 @@ void C4AulDebug::DebugStep(C4AulBCC*,C4Value*) {}
 bool C4Reloc::Open(C4Group&, char const*) const { return false; }
 
 void C4Def::IncludeDefinition(C4Def*) {}
+void C4ObjectPtr::Mark(C4Object*) {}
+#ifndef NDEBUG
+C4Object *C4ObjectPtr::Unmarked = nullptr;
+#endif
 bool EraseItemSafe(const char *szFilename) {return false;}
 void AddDbgRec(C4RecordChunkType, const void *, int) {}

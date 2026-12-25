@@ -84,6 +84,7 @@ protected:
 	C4AulFunc *pFnDamage;          // callback when owned object gets damage
 
 	void AssignCallbackFunctions(); // resolve callback function names
+	void MarkCommandTarget(); // to be called when CommandTarget was set, so that ClearPointers is called for it
 
 	int CallStart(int temporary, const C4Value &var1, const C4Value &var2, const C4Value &var3, const C4Value &var4);
 	int CallStop(int reason, bool temporary);
