@@ -269,6 +269,37 @@ TEST(C4ValueTest, CycleCollectionPropListAndArray)
 	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
 }
 
+TEST(C4ValueTest, GrowAndInsertOverlappingSlice)
+{
+	C4StringTable strings;
+	C4ValueArray array(8);
+	for (int i = 0; i < 8; ++i) array.SetItem(i, C4VInt(i));
+	array.SetItem(8, array.GetItem(2));
+	EXPECT_EQ(C4VInt(2), array.GetItem(8));
+	C4Value insertion(new C4ValueArray(1));
+	insertion.getArray()->SetItem(0, C4VInt(42));
+	array.SetSlice(1, 1, insertion);
+	ASSERT_EQ(10, array.GetSize());
+	EXPECT_EQ(C4VInt(42), array.GetItem(1));
+	for (int i = 2; i < 9; ++i) EXPECT_EQ(C4VInt(i - 1), array.GetItem(i));
+	EXPECT_EQ(C4VInt(2), array.GetItem(9));
+	array.SetSize(1);
+	array.SetSize(10);
+	for (int i = 1; i < 10; ++i) EXPECT_EQ(C4VNull, array.GetItem(i));
+}
+
+TEST(C4ValueTest, InsertArrayIntoItselfWithSpareCapacity)
+{
+	C4Value owner(new C4ValueArray(8));
+	auto *array = owner.getArray();
+	array->SetSize(3);
+	for (int i = 0; i < 3; ++i) array->SetItem(i, C4VInt(i));
+	array->SetSlice(1, 1, owner);
+	ASSERT_EQ(6, array->GetSize());
+	const int expected[] = {0, 0, 1, 2, 1, 2};
+	for (int i = 0; i < 6; ++i) EXPECT_EQ(C4VInt(expected[i]), array->GetItem(i));
+}
+
 TEST(C4ValueTest, MoveAssignmentPreservesReferenceSlots)
 {
 	C4StringTable strings;

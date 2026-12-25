@@ -240,12 +240,26 @@ void C4ValueArray::SetItem(int32_t iElem, const C4Value &Value)
 		throw C4AulExecError("array access: index out of range");
 	else if (iElem < 0)
 		iElem = iSize + iElem;
-	else if (iElem >= iSize && iElem < MaxSize) this->SetSize(iElem + 1);
+	else if (iElem >= iCapacity && iElem < MaxSize)
+	{
+		// Value may refer to an element in the allocation we are replacing.
+		C4Value saved(Value);
+		SetSize(iElem + 1);
+		pData[iElem] = std::move(saved);
+		return;
+	}
+	else if (iElem >= iSize && iElem < MaxSize) SetSize(iElem + 1);
 	// out-of-memory? This might not get caught, but it's better than a segfault
 	if (iElem >= iSize)
 		throw C4AulExecError("array access: index too large");
 	// set
 	pData[iElem]=Value;
+}
+
+// Keep explicit initial sizes exact, but amortize repeated appends.
+static int32_t GrownCapacity(int32_t capacity, int32_t required)
+{
+	return std::max(required, std::min<int32_t>(C4ValueArray::MaxSize, capacity + capacity / 2));
 }
 
 void C4ValueArray::SetSize(int32_t inSize)
@@ -265,17 +279,13 @@ void C4ValueArray::SetSize(int32_t inSize)
 	// bounds check
 	if (inSize > MaxSize) return;
 
-	// create new array
-	auto pnData = std::make_unique<C4Value[]>(inSize);
-
-	// move existing values
-	int32_t i;
-	for (i=0; i<iSize; i++)
-		pnData[i] = pData[i];
-
-	// replace
-	pData = std::move(pnData);
-	iSize = iCapacity = inSize;
+	const int32_t capacity = GrownCapacity(iCapacity, inSize);
+	auto data = std::make_unique<C4Value[]>(capacity);
+	for (int32_t i = 0; i < iSize; ++i)
+		data[i] = std::move(pData[i]);
+	pData = std::move(data);
+	iCapacity = capacity;
+	iSize = inSize;
 }
 
 bool C4ValueArray::operator==(const C4ValueArray& IntList2) const
@@ -335,7 +345,7 @@ C4ValueArray * C4ValueArray::GetSlice(int32_t startIndex, int32_t endIndex)
 }
 
 
-void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value &Val)
+void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value &input)
 {
 	// maximum bounds
 	if(startIndex >= MaxSize) throw C4AulExecError("array slice: start index exceeds maximum capacity");
@@ -350,6 +360,8 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 	if(endIndex < startIndex)
 		endIndex = startIndex;
 
+	// The input may itself be an element overwritten by the slice.
+	const C4Value Val(input);
 	// setting an array?
 	if(Val.GetType() == C4V_Array)
 	{
@@ -369,9 +381,10 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 			std::unique_ptr<C4Value[]> pnNewData;
 			C4Value* pnData = pData.get();
 
+			const int32_t capacity = GrownCapacity(iCapacity, iNewSize);
 			if(iNewSize > iCapacity)
 			{
-				 pnNewData = std::make_unique<C4Value[]>(iNewSize);
+				 pnNewData = std::make_unique<C4Value[]>(capacity);
 				 pnData = pnNewData.get();
 
 				 // Copy first part of old array
@@ -379,11 +392,16 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 					pnData[i] = pData[i];
 			}
 
-			// Copy the second slice of the new array
-			for(i = iNewEnd, j = endIndex; i < iNewSize; ++i, ++j)
+			// In-place growth shifts the tail to the right. Copy backwards
+			// so overlapping ranges cannot overwrite elements still needed.
+			if (iNewEnd < iNewSize)
 			{
-				assert(j < iSize);
-				pnData[i] = pData[j];
+				auto *tail = pData.get() + endIndex;
+				const auto count = iNewSize - iNewEnd;
+				if (!pnNewData && iNewEnd > endIndex)
+					std::copy_backward(tail, tail + count, pnData + iNewSize);
+				else
+					for (int32_t k = 0; k < count; ++k) pnData[iNewEnd + k] = tail[k];
 			}
 
 			// Copy the data
@@ -400,7 +418,8 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 			if(pnNewData)
 			{
 				pData = std::move(pnNewData);
-				iCapacity = iSize = iNewSize;
+				iCapacity = capacity;
+				iSize = iNewSize;
 			}
 			else
 			{
