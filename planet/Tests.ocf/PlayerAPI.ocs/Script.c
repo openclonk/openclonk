@@ -56,6 +56,8 @@ func InitializePlayer(proplist player, int x, int y, proplist team)
 	if (player->GetBaseMaterial(Bread) != 3 || player->GetBaseProduction(Bread) != 2) FatalError("Base inventory");
 	player->SetWealth(12);
 	player->DoWealth(3);
+	if (GetPlrWealth(player) != 15 || GetPlrWealth(player.ID) != 15) FatalError("Player wealth lookup");
+	if (GetPlrObjectsOwned(player) != GetPlayerVal("ObjectsOwned", nil, player.ID)) FatalError("Player object lookup");
 	ScheduleCall(nil, "GameCall", 35, 1, "VerifyPlayer");
 }
 
