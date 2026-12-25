@@ -416,13 +416,17 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 		}
 		return false;
 	}
-	// blit with basesfc?
-	bool fBaseSfc=false;
-	if (sfcSource->pMainSfc) if (sfcSource->pMainSfc->texture) fBaseSfc = true;
-
-	C4TexRef *pTex = sfcSource->texture.get();
-	// set up blit data
+	// draw it
 	C4BltVertex vertices[6];
+	SetBlitVertices(vertices, *sfcSource->texture, fx, fy, fwdt, fhgt, tx, ty, twdt, thgt, pTransform != nullptr);
+	PerformBlit(sfcSource, sfcTarget, vertices, 6, pTransform);
+	// success
+	return true;
+}
+
+void C4Draw::SetBlitVertices(C4BltVertex *vertices, const C4TexRef &rTex, float fx, float fy, float fwdt, float fhgt,
+                             float tx, float ty, float twdt, float thgt, bool fTransformed) const
+{
 	vertices[0].ftx = tx; vertices[0].fty = ty;
 	vertices[1].ftx = tx + twdt; vertices[1].fty = ty;
 	vertices[2].ftx = tx + twdt; vertices[2].fty = ty + thgt;
@@ -431,24 +435,24 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 	// beyond the source rect. For a cell of a sprite sheet that pulls in the neighbouring
 	// cell, so keep the samples inside the cell on every edge that is not the texture edge.
 	float tx0 = fx, ty0 = fy, tx1 = fx + fwdt, ty1 = fy + fhgt;
-	if (pTransform || std::abs(twdt * Zoom - fwdt) > 0.5f || std::abs(thgt * Zoom - fhgt) > 0.5f)
+	if (fTransformed || std::abs(twdt * Zoom - fwdt) > 0.5f || std::abs(thgt * Zoom - fhgt) > 0.5f)
 	{
 		const float inset = 0.5f;
 		if (fwdt > 2 * inset)
 		{
 			if (tx0 > 0) tx0 += inset;
-			if (tx1 < pTex->iSizeX) tx1 -= inset;
+			if (tx1 < rTex.iSizeX) tx1 -= inset;
 		}
 		if (fhgt > 2 * inset)
 		{
 			if (ty0 > 0) ty0 += inset;
-			if (ty1 < pTex->iSizeY) ty1 -= inset;
+			if (ty1 < rTex.iSizeY) ty1 -= inset;
 		}
 	}
-	vertices[0].tx = tx0 / pTex->iSizeX; vertices[0].ty = ty0 / pTex->iSizeY;
-	vertices[1].tx = tx1 / pTex->iSizeX; vertices[1].ty = ty0 / pTex->iSizeY;
-	vertices[2].tx = tx1 / pTex->iSizeX; vertices[2].ty = ty1 / pTex->iSizeY;
-	vertices[3].tx = tx0 / pTex->iSizeX; vertices[3].ty = ty1 / pTex->iSizeY;
+	vertices[0].tx = tx0 / rTex.iSizeX; vertices[0].ty = ty0 / rTex.iSizeY;
+	vertices[1].tx = tx1 / rTex.iSizeX; vertices[1].ty = ty0 / rTex.iSizeY;
+	vertices[2].tx = tx1 / rTex.iSizeX; vertices[2].ty = ty1 / rTex.iSizeY;
+	vertices[3].tx = tx0 / rTex.iSizeX; vertices[3].ty = ty1 / rTex.iSizeY;
 	DwTo4UB(0xffffffff, vertices[0].color);
 	DwTo4UB(0xffffffff, vertices[1].color);
 	DwTo4UB(0xffffffff, vertices[2].color);
@@ -456,9 +460,14 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 
 	// duplicate vertices
 	vertices[4] = vertices[0]; vertices[5] = vertices[2];
+}
 
-	C4TexRef * pBaseTex = pTex;
-	// is there a base-surface to be blitted first?
+void C4Draw::PerformBlit(C4Surface *sfcSource, C4Surface *sfcTarget, const C4BltVertex *vertices, unsigned int n_vertices, const C4BltTransform *pTransform)
+{
+	C4TexRef *pTex = sfcSource->texture.get();
+	C4TexRef *pBaseTex = pTex;
+	// blit with basesfc?
+	const bool fBaseSfc = sfcSource->pMainSfc && sfcSource->pMainSfc->texture;
 	if (fBaseSfc)
 	{
 		// then get this surface as same offset as from other surface
@@ -473,8 +482,42 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 
 	// ClrByOwner is always fully opaque
 	const uint32_t dwOverlayClrMod = 0xff000000 | sfcSource->ClrByOwnerClr;
-	PerformMultiTris(sfcTarget, vertices, 6, pTransform, pBaseTex, fBaseSfc ? pTex : nullptr, pNormalTex, dwOverlayClrMod, nullptr);
-	// success
+	PerformMultiTris(sfcTarget, vertices, n_vertices, pTransform, pBaseTex, fBaseSfc ? pTex : nullptr, pNormalTex, dwOverlayClrMod, nullptr);
+}
+
+bool C4Draw::BlitParts(C4Surface *sfcSource, C4Surface *sfcTarget, const std::vector<C4BlitPart> &parts, const C4BltTransform *pTransform)
+{
+	// safety
+	if (!sfcSource || !sfcTarget) return false;
+	// emulated blits cannot be combined
+	if (!sfcTarget->IsRenderTarget() || !sfcSource->texture)
+	{
+		bool fSuccess = true;
+		for (const auto &part : parts)
+			fSuccess &= Blit(sfcSource, part.fx, part.fy, part.fwdt, part.fhgt, sfcTarget, part.tx, part.ty, part.twdt, part.thgt, true, pTransform);
+		return fSuccess;
+	}
+	// prepare rendering to surface (this also refreshes ClipAll if the target was resized)
+	if (!PrepareRendering(sfcTarget)) return false;
+	if (ClipAll) return true;
+	// Limit the size of a draw call so huge texts do not blow up the vertex buffers
+	static constexpr unsigned int MaxVertices = 6 * 128;
+	C4BltVertex vertices[MaxVertices];
+	unsigned int n_vertices = 0;
+	const float scale = sfcSource->Scale;
+	for (const auto &part : parts)
+	{
+		if (part.twdt <= 0 || part.thgt <= 0 || !part.fwdt || !part.fhgt) continue;
+		if (n_vertices == MaxVertices)
+		{
+			PerformBlit(sfcSource, sfcTarget, vertices, n_vertices, pTransform);
+			n_vertices = 0;
+		}
+		SetBlitVertices(vertices + n_vertices, *sfcSource->texture, part.fx * scale, part.fy * scale, part.fwdt * scale, part.fhgt * scale,
+		                part.tx, part.ty, part.twdt, part.thgt, pTransform != nullptr);
+		n_vertices += 6;
+	}
+	if (n_vertices) PerformBlit(sfcSource, sfcTarget, vertices, n_vertices, pTransform);
 	return true;
 }
 
