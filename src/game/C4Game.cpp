@@ -4400,9 +4400,9 @@ bool C4Game::CheckObjectEnumeration()
 	struct Check
 	{
 		int32_t maxNumber{0};
-		Check() = default;
+		std::unordered_map<int32_t, C4Object *> objects_by_number;
 		// Check valid & maximum number & duplicate numbers
-		bool that(C4Object* obj)
+		bool that(C4Object* obj, bool is_inactive)
 		{
 			// Invalid number
 			if (obj->Number < 1)
@@ -4416,27 +4416,11 @@ bool C4Game::CheckObjectEnumeration()
 				maxNumber = obj->Number;
 			}
 			// Duplicate
-			for (C4Object *other : C4Game::Active().Objects)
+			const auto [other, is_new] = objects_by_number.emplace(obj->Number, obj);
+			if (!is_new && other->second != obj)
 			{
-				if (other != obj)
-				{
-					if (obj->Number == other->Number)
-					{
-						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s)", other->Number, obj->GetName(), other->GetName()).c_str());
-						return false;
-					}
-				}
-			}
-			for (C4Object *inactive : C4Game::Active().Objects.InactiveObjects)
-			{
-				if (inactive != obj)
-				{
-					if (obj->Number == inactive->Number)
-					{
-						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s(i))", inactive->Number, obj->GetName(), inactive->GetName()).c_str());
-						return false;
-					}
-				}
+				LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s%s)", obj->Number, other->second->GetName(), obj->GetName(), is_inactive ? "(i)" : "").c_str());
+				return false;
 			}
 			return true;
 		}
@@ -4445,7 +4429,7 @@ bool C4Game::CheckObjectEnumeration()
 	Check check;
 	for (C4Object *obj : Objects)
 	{
-		if (!check.that(obj))
+		if (!check.that(obj, false))
 		{
 			return false;
 		}
@@ -4453,7 +4437,7 @@ bool C4Game::CheckObjectEnumeration()
 
 	for (C4Object *obj : Objects.InactiveObjects)
 	{
-		if (!check.that(obj))
+		if (!check.that(obj, true))
 		{
 			return false;
 		}
