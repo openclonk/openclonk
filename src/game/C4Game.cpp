@@ -2662,7 +2662,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 	// Save to target scenario file
 	C4GameSaveSavegame game_save;
-	if (!game_save.Save(save_path.c_str()))
+	if (!game_save.Save(save_path.c_str()) || !game_save.Close())
 	{
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 		return false;

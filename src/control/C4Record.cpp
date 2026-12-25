@@ -140,7 +140,7 @@ bool C4Record::Start(bool fInitial)
 	// save game - this also saves player info list
 	C4GameSaveRecord saveRec(fInitial, Index, C4Game::Active().Parameters.isLeague());
 	if (!saveRec.Save(sFilename.c_str())) return false;
-	saveRec.Close();
+	if (!saveRec.Close()) return false;
 
 	// unpack group, if neccessary
 	if ( !DirectoryExists(sFilename.c_str()) &&
@@ -322,7 +322,7 @@ bool C4Record::StartStreaming(bool fInitial)
 	// Save start state (without copy of scenario!)
 	C4GameSaveRecord saveRec(fInitial, Index, C4Game::Active().Parameters.isLeague(), false);
 	if (!saveRec.Save(sTempFilename.c_str())) return false;
-	saveRec.Close();
+	if (!saveRec.Close()) return false;
 
 	// Add file into stream, delete file
 	fStreaming = true;

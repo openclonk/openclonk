@@ -1060,7 +1060,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 			{
 				okay = !!file.Write(buffer, size);
 			}
-			file.Close();
+			if (!file.Close()) okay = false;
 			ResetSearch(true);
 
 			if (hold_buffer)
@@ -1296,13 +1296,19 @@ bool C4Group::Save(bool reopen)
 		else
 		{
 			temp_file.Close();
+			if (!hold_in_memory) EraseItem(temp_filename.c_str());
 			return false;
 		}
 	}
 
-	// Write
+	// Write. The end of the data may only reach the disk here.
+	// Never replace the old group by an incomplete one.
 	std::unique_ptr<StdBuf> buffer;
-	temp_file.Close(hold_in_memory ? &buffer : nullptr);
+	if (!temp_file.Close(hold_in_memory ? &buffer : nullptr))
+	{
+		if (!hold_in_memory) EraseItem(temp_filename.c_str());
+		return Error("Close: Cannot write group file");
+	}
 
 	// Child: move temp file to mother
 	if (p->Mother)
@@ -1596,7 +1602,7 @@ void C4Group::Clear()
 bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 {
 	CStdFile source;
-	uint8_t buffer;
+	uint8_t buffer[CStdFileBufSize];
 
 	switch (entry->Status)
 	{
@@ -1604,16 +1610,18 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 	case C4GroupEntry::C4GRES_InGroup: // Copy from group to std file
 		if (!SetFilePtr(entry->Offset))
 			return Error("AE2S: Cannot set file pointer");
-		for (long current_size = entry->Size; current_size > 0; current_size--)
+		for (int remaining = entry->Size; remaining > 0; )
 		{
-			if (!Read(&buffer, 1))
+			const int chunk = std::min<int>(remaining, sizeof(buffer));
+			if (!Read(buffer, chunk))
 			{
 				return Error("AE2S: Cannot read entry from group file");
 			}
-			if (!target.Write(&buffer, 1))
+			if (!target.Write(buffer, chunk))
 			{
 				return Error("AE2S: Cannot write to target file");
 			}
+			remaining -= chunk;
 		}
 		break;
 
@@ -1662,18 +1670,20 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 		{
 			return Error("AE2S: Cannot open on-disk file");
 		}
-		for (long current_size = entry->Size; current_size > 0; current_size--)
+		for (int remaining = entry->Size; remaining > 0; )
 		{
-			if (!source.Read(&buffer, 1))
+			const int chunk = std::min<int>(remaining, sizeof(buffer));
+			if (!source.Read(buffer, chunk))
 			{
 				source.Close();
 				return Error("AE2S: Cannot read on-disk file");
 			}
-			if (!target.Write(&buffer, 1))
+			if (!target.Write(buffer, chunk))
 			{
 				source.Close();
 				return Error("AE2S: Cannot write to target file");
 			}
+			remaining -= chunk;
 		}
 		source.Close();
 

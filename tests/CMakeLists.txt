@@ -95,6 +95,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     set(TESTS_SOURCES
         Blake2Test.cpp
         C4ControlPreSendTest.cpp
+        C4GroupCopyTest.cpp
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
