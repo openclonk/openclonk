@@ -236,7 +236,7 @@ public:
 			throw std::runtime_error(std::string("Cannot load ") + FontFaceName + ": " + FormatString("%d",e).getData());
 #endif
 	}
-	CStdVectorFont(StdBuf & Data) : Data(Data), RefCnt(1)
+	CStdVectorFont(StdBuf &fontData) : Data(fontData), RefCnt(1)
 	{
 		// Initialize Freetype
 		if (FT_Init_FreeType(&library))
@@ -300,6 +300,13 @@ bool CStdFont::AddSurface()
 {
 	// add new surface as render target
 	auto sfcNew = std::make_unique<C4Surface>(iSfcSizes, iSfcSizes, 0);
+	if (!sfcNew->texture) return false;
+	// Linear filtering must sample transparent white at the edge of each cell.
+	C4Rect full(0, 0, iSfcSizes, iSfcSizes);
+	if (!sfcNew->texture->LockForUpdate(full)) return false;
+	for (int y = 0; y < iSfcSizes; ++y)
+		for (int x = 0; x < iSfcSizes; ++x)
+			sfcNew->texture->SetPix(x, y, 0x00ffffffu);
 	// If old surface was locked, unlock it and lock the new one in its stead
 	if (sfcCurrent && sfcCurrent->IsLocked())
 	{
@@ -314,18 +321,16 @@ bool CStdFont::AddSurface()
 
 bool CStdFont::CheckRenderedCharSpace(uint32_t iCharWdt, uint32_t iCharHgt)
 {
-	// need to do a line break?
-	if (iCurrentSfcX + iCharWdt >= (uint32_t)iSfcSizes) if (iCurrentSfcX)
-		{
-			iCurrentSfcX = 0;
-			iCurrentSfcY += iCharHgt;
-			if (iCurrentSfcY + iCharHgt >= (uint32_t)iSfcSizes)
-			{
-				// surface is full: Next one
-				if (!AddSurface()) return false;
-			}
-		}
-	// OK draw it there
+	if (iCharWdt > static_cast<uint32_t>(iSfcSizes) || iCharHgt > static_cast<uint32_t>(iSfcSizes))
+		return false;
+	// Leave a transparent texel between adjacent cells in both directions.
+	if (iCurrentSfcX + iCharWdt > static_cast<uint32_t>(iSfcSizes))
+	{
+		iCurrentSfcX = 0;
+		iCurrentSfcY += iCharHgt + 1;
+		if (iCurrentSfcY + iCharHgt > static_cast<uint32_t>(iSfcSizes))
+			return AddSurface();
+	}
 	return true;
 }
 
@@ -364,51 +369,43 @@ bool CStdFont::AddRenderedChar(uint32_t dwChar, C4Facet *pfctTarget)
 	// linebreak/ new surface check
 	int width = std::max<int>(slot->advance.x / 64, std::max(slot->bitmap_left,0) + slot->bitmap.width) + fDoShadow;
 	if (!CheckRenderedCharSpace(width, iGfxLineHgt)) return false;
-	// offset from the top
-	int at_y = iCurrentSfcY + dwDefFontHeight * (*pVectorFont)->ascender / (*pVectorFont)->units_per_EM - slot->bitmap_top;
-	int at_x = iCurrentSfcX + std::max(slot->bitmap_left,0);
-	// Copy to the surface
-	if (!sfcCurrent->Lock()) return false;
-	for (unsigned int y = 0; y < slot->bitmap.rows + fDoShadow; ++y)
+	// Keep the 8.1 advances and line height. Fit overhanging accents inside
+	// their own cell instead of writing into the previous row of glyphs.
+	const FT_Bitmap &bitmap = slot->bitmap;
+	const int left = std::max(slot->bitmap_left, 0);
+	const int baseline = dwDefFontHeight * (*pVectorFont)->ascender / (*pVectorFont)->units_per_EM;
+	const int top = std::clamp(baseline - slot->bitmap_top, 0,
+	                           std::max(0, iLineHgt - static_cast<int>(bitmap.rows)));
+	auto coverage = [&bitmap](int x, int y) -> uint32_t
 	{
-		for (unsigned int x = 0; x < slot->bitmap.width + fDoShadow; ++x)
+		if (x < 0 || y < 0 || static_cast<unsigned>(x) >= bitmap.width || static_cast<unsigned>(y) >= bitmap.rows)
+			return 0;
+		const int row = bitmap.pitch < 0 ? static_cast<int>(bitmap.rows) - 1 - y : y;
+		return bitmap.buffer[row * std::abs(bitmap.pitch) + x];
+	};
+
+	// ASCII is uploaded in bulk. For a new Unicode glyph, update just its
+	// cell without reading the existing atlas back from the GPU.
+	C4Rect cell(iCurrentSfcX, iCurrentSfcY, width, iGfxLineHgt);
+	auto &texture = *sfcCurrent->texture;
+	if (!texture.LockForUpdate(cell)) return false;
+	for (int y = 0; y < cell.Hgt; ++y)
+		for (int x = 0; x < cell.Wdt; ++x)
 		{
-			unsigned char bAlpha, bAlphaShadow;
-			if (x < slot->bitmap.width && y < slot->bitmap.rows)
-				bAlpha = (unsigned char)(slot->bitmap.buffer[slot->bitmap.width * y + x]);
-			else
-				bAlpha = 0;
-			// Make a shadow from the upper-left pixel, and blur with the eight neighbors
-			DWORD dwPixVal = 0u;
-			bAlphaShadow = 0;
-			if ((x || y) && fDoShadow)
-			{
-				int iShadow = 0;
-				if (x < slot->bitmap.width && y < slot->bitmap.rows) iShadow += slot->bitmap.buffer[(x - 0) + slot->bitmap.width * (y - 0)];
-				if (x > 1                  && y < slot->bitmap.rows) iShadow += slot->bitmap.buffer[(x - 2) + slot->bitmap.width * (y - 0)];
-				if (x > 0                  && y < slot->bitmap.rows) iShadow += slot->bitmap.buffer[(x - 1) + slot->bitmap.width * (y - 0)];
-				if (x < slot->bitmap.width && y > 1                ) iShadow += slot->bitmap.buffer[(x - 0) + slot->bitmap.width * (y - 2)];
-				if (x > 1                  && y > 1                ) iShadow += slot->bitmap.buffer[(x - 2) + slot->bitmap.width * (y - 2)];
-				if (x > 0                  && y > 1                ) iShadow += slot->bitmap.buffer[(x - 1) + slot->bitmap.width * (y - 2)];
-				if (x < slot->bitmap.width && y > 0                ) iShadow += slot->bitmap.buffer[(x - 0) + slot->bitmap.width * (y - 1)];
-				if (x > 1                  && y > 0                ) iShadow += slot->bitmap.buffer[(x - 2) + slot->bitmap.width * (y - 1)];
-				if (x > 0                  && y > 0                ) iShadow += slot->bitmap.buffer[(x - 1) + slot->bitmap.width * (y - 1)]*8;
-				bAlphaShadow += iShadow / 16;
-				// because blitting on a black pixel reduces luminosity as compared to shadowless font,
-				// assume luminosity as if blitting shadowless font on a 50% gray background
-				unsigned char cBack = bAlpha;
-				dwPixVal = RGBA(cBack/2, cBack/2, cBack/2, bAlphaShadow);
-			}
-			BltAlpha(dwPixVal, bAlpha << 24 | 0xffffff);
-			sfcCurrent->SetPixDw(at_x + x, at_y + y, dwPixVal);
+			// Composite white ink over master's crisp one-pixel black shadow
+			// once at load time, keeping a single draw per glyph in 8.2.
+			const uint32_t ink = coverage(x - left, y - top);
+			const uint32_t shadow = fDoShadow ? coverage(x - left - 1, y - top - 1) * 225 / 255 : 0;
+			const uint32_t alpha = ink + (shadow * (255 - ink) + 127) / 255;
+			const uint32_t gray = alpha ? (ink * 255 + alpha / 2) / alpha : 255;
+			texture.SetPix(cell.x + x, cell.y + y, (alpha << 24) | (gray * 0x010101u));
 		}
-	}
-	sfcCurrent->Unlock();
+	if (!sfcCurrent->IsLocked()) texture.Unlock();
 	// Save the position of the glyph for the rendering code
 	pfctTarget->Set(sfcCurrent, iCurrentSfcX, iCurrentSfcY, width, iGfxLineHgt);
 
 	// advance texture position
-	iCurrentSfcX += pfctTarget->Wdt;
+	iCurrentSfcX += pfctTarget->Wdt + 1;
 	return true;
 }
 
