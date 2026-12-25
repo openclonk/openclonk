@@ -65,6 +65,8 @@ jobs:
           retention-days: 7
       - name: Savegame round trip
         run: python3 tools/ci_savegame.py build
+      - name: Paused game
+        run: python3 tools/ci_pause.py build
       - name: Record and playback
         run: python3 tools/ci_replay.py build
       - name: Network game
