@@ -116,5 +116,73 @@ class MigrationTests(unittest.TestCase):
             convert('[Player1]\nUnrecognized=7\n')
 
 
+
+class PackMigrationTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.script = self.root / 'script.c'
+
+    def run_tool(self, *args):
+        import contextlib
+        import io
+        from migrate_players import main
+        self.errors = io.StringIO()
+        with contextlib.redirect_stderr(self.errors), contextlib.redirect_stdout(io.StringIO()):
+            return main([str(self.root), *args])
+
+    def test_pack_modes_and_repeat(self):
+        self.script.write_text('func InitializePlayer(int p) { SetPlrKnowledge(p, Axe); SetBaseMaterial(p, Bread, 2); }')
+        settings = self.root / 'Scenario.txt'
+        settings.write_text('[Head]\nTitle=Old\n[Player1]\nKnowledge=Hammer;\n')
+        original = self.script.read_bytes()
+        self.assertEqual(self.run_tool('--dry-run'), 0)
+        self.assertEqual(self.run_tool('--check'), 1)
+        self.assertEqual(original, self.script.read_bytes())
+        self.assertEqual(self.run_tool('--write'), 0)
+        self.assertIn('p_ref->GiveKnowledge(Axe)', self.script.read_text())
+        self.assertIn('p_ref->SetBaseMaterial(Bread, 2)', self.script.read_text())
+        self.assertIn('Knowledge = [Hammer]', self.script.read_text())
+        self.assertNotIn('[Player1]', settings.read_text())
+        converted = self.script.read_bytes()
+        self.assertEqual(self.run_tool('--check'), 0)
+        self.assertEqual(self.run_tool('--write'), 0)
+        self.assertEqual(converted, self.script.read_bytes())
+
+    def test_report_all_before_write(self):
+        self.script.write_text('GetCrew(0, 0);')
+        (self.root / 'B.c').write_text('// test\nSchedule(nil, "GetCrew(p, 0)", 1);')
+        (self.root / 'C.c').write_text('SetPlrKnowledge(nil, Hammer);')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertIn('B.c:2:', self.errors.getvalue())
+        self.assertIn('C.c:1:', self.errors.getvalue())
+        self.assertEqual(self.script.read_text(), 'GetCrew(0, 0);')
+
+    def test_identical_getter_spelling(self):
+        self.script.write_text('func InitializePlayer(proplist player) { return crew->GetOwner() == player; }')
+        self.assertEqual(self.run_tool('--check'), 0)
+        self.script.write_text('return crew->GetOwner() == player;')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertNotIn('GetOwnerID', self.script.read_text())
+        self.assertEqual(self.run_tool('--legacy-accessors', '--write'), 0)
+        self.assertIn('GetOwnerID', self.script.read_text())
+
+    def test_knowledge_and_indices(self):
+        self.assertEqual(finish('GetCrew(0, 0)'), 'GetPlayerByIndex(0)->GetCrew(0)')
+        self.assertEqual(finish('GetPlayerName(1)'), 'GetPlayerByIndex(1)->GetName()')
+        self.assertEqual(finish('GetPlrKnowledge(p, nil, i++, cat)'), 'GetPlayer(p)->GetKnowledge(i++, cat)')
+        self.assertEqual(finish('GetPlrKnowledge(p, Axe)'), 'GetPlayer(p)->HasKnowledge(Axe)')
+        self.assertEqual(finish('SetPlrKnowledge(p, Axe, true)'), 'GetPlayer(p)->RemoveKnowledge(Axe)')
+        self.assertEqual(finish('SetPlrKnowledge(p, Axe, flag)'), 'SetPlrKnowledge(p, Axe, flag)')
+
+    def test_mixed_version(self):
+        self.script.write_text('func InitializePlayer(proplist player) { SetWealth(player, 5); }')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertNotIn('GetPlayer(player)', self.script.read_text())
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -109,7 +109,9 @@ def migrate(source):
     return source
 
 
-def player_expression(expr):
+def player_expression(expr, indices=True):
+    if indices and expr.isdecimal():
+        return f'GetPlayerByIndex({expr})'
     if expr.startswith('GetPlayerIDByIndex('):
         return expr.replace('GetPlayerIDByIndex(', 'GetPlayerByIndex(', 1)
     if re.fullmatch(r'(?:\w+->)?Get(?:Owner|Controller|Killer)ID\(\)', expr):
@@ -132,9 +134,11 @@ METHODS = {
     'SurrenderPlayer': 'Surrender', 'GetWealth': 'GetWealth', 'GetTaggedPlayerName': 'GetTaggedName',
     'DoWealth': 'DoWealth', 'SetWealth': 'SetWealth',
 }
+METHODS.update({op + noun: op + noun for op in ('Get', 'Set', 'Do')
+                for noun in ('BaseMaterial', 'BaseProduction')})
 PROPERTIES = {'GetPlayerType': 'Type', 'GetPlrClonkSkin': 'CrewSkin',
               'GetPlayerScore': 'Score', 'GetScriptPlayerExtraID': 'ExtraID'}
-SPECIAL = {'GetPlayerID', 'GetPlayerByID', 'GetPlayerScoreGain', 'GetPlayerZoomLimits',
+SPECIAL = {'SetPlrKnowledge', 'GetPlrKnowledge', 'GetPlayerID', 'GetPlayerByID', 'GetPlayerScoreGain', 'GetPlayerZoomLimits',
            'DoPlayerScore', 'SetFoW', 'GetTeamColor', 'GetTeamName'}
 
 
@@ -199,40 +203,69 @@ def shifted_scoreboard(source):
     return None
 
 
-def finish(source):
-    """Convert the remaining global calls in scripts already using round IDs."""
-    code = MASK.sub(lambda m: ' ' * len(m[0]), source)
+def finish(source, *, indices=True):
+    """Convert global calls, distinguishing legacy indices from round IDs."""
+    def player_ref(arg):
+        return player_expression(arg, indices)
+
+    # Preserve string boundaries so whitespace patterns cannot eat arguments.
+    code = MASK.sub(lambda m: ('@' if m[0].startswith('"') else ' ') * len(m[0]), source)
     changes = []
     expr = r'(?:\w+(?:\.\w+)*|(?:\w+->)?GetOwnerID\(\)|GetPlayerIDByIndex\(\w+(?:,\s*\w+)?\)|EvaluatePlayer\([\w., ]+\))'
     methods = dict(METHODS, SetPlayerZoomByViewRange='SetZoomByViewRange', SetPlayerZoom='SetZoom')
     pattern = r'(?<!->)(?<!~)(?<!\.)\b(' + '|'.join(methods) + r')\((' + expr + r')(\)|,\s*)'
+    # Dynamic removal flags, broadcasts and computed plans require review.
+    knowledge = (r'(?<!->)(?<!~)(?<!\.)\b(Get|Set)PlrKnowledge\(\s*(' + expr +
+                 r')\s*,\s*(\w+(?:\.\w+)*)(?:\s*,\s*([^()]*?))?\s*\)')
+    for match in re.finditer(knowledge, code):
+        op, arg, plan, tail = match.groups()
+        if arg in ('nil', 'NO_OWNER') or code[:match.start()].rstrip().endswith('func'):
+            continue
+        if MASK.search(source, match.start(), match.end()):
+            continue
+        if op == 'Set' and tail in (None, 'false', 'true'):
+            method = 'RemoveKnowledge' if tail == 'true' else 'GiveKnowledge'
+        elif op == 'Get' and plan == 'nil' and tail:
+            method, plan = 'GetKnowledge', source[slice(*match.span(4))]
+        elif op == 'Get' and plan != 'nil' and not tail:
+            method = 'HasKnowledge'
+        else:
+            continue
+        changes.append((*match.span(), f'{player_ref(arg)}->{method}({plan})'))
     for match in re.finditer(pattern, code):
         name, arg, sep = match.groups()
-        if (arg == 'NO_OWNER' or code[:match.start()].rstrip().endswith('func')
+        if (arg in ('NO_OWNER', 'nil') or code[:match.start()].rstrip().endswith('func')
                 or (arg == 'this.ID' and name in ('SetPlayerZoom', 'SetPlayerZoomByViewRange'))):
             continue
-        ref = player_expression(arg)
+        if sep != ')':
+            # Skip real whitespace only, preserving comments after the comma.
+            end = match.start(3) + 1
+            while end < len(source) and source[end].isspace():
+                end += 1
+        else:
+            end = match.end()
+        ref = player_ref(arg)
         replacement = ref + '->' + methods[name] + '('
         if sep == ')':
             replacement += ')'
-        changes.append((*match.span(), replacement))
+        changes.append((match.start(), end, replacement))
     for match in re.finditer(r'(?<!->)\b(' + '|'.join(PROPERTIES) + r')\((' + expr + r')\)', code):
-        changes.append((*match.span(), player_expression(match[2]) + '.' + PROPERTIES[match[1]]))
+        changes.append((*match.span(), player_ref(match[2]) + '.' + PROPERTIES[match[1]]))
     for match in re.finditer(r'(?<!->)\bGetPlayerZoomLimits\((\w+)\)\.((?:Min|Max)(?:Width|Height|Value))\b', code):
-        changes.append((*match.span(), f'GetPlayer({match[1]}).ZoomLimit_{match[2]}'))
+        changes.append((*match.span(), f'{player_ref(match[1])}.ZoomLimit_{match[2]}'))
     for match in re.finditer(r'(?<!->)\bSetFoW\((\w+),\s*(\w+)\)', code):
-        changes.append((*match.span(), f'GetPlayer({match[2]})->SetFoW({match[1]})'))
+        changes.append((*match.span(), f'{player_ref(match[2])}->SetFoW({match[1]})'))
     for match in re.finditer(r'(?<!->)\bGetTeam(Name|Color)\((\w+)\)', code):
         changes.append((*match.span(), f'GetTeamByID({match[2]}).{match[1]}'))
     for match in re.finditer(r'\bDoPlayerScore\((\w+),\s*(-?\w+)\)', code):
-        changes.append((*match.span(), f'(GetPlayer({match[1]}).Score += {match[2]})'))
+        changes.append((*match.span(), f'({player_ref(match[1])}.Score += {match[2]})'))
     for match in re.finditer(r'\bGetPlayerScoreGain\((\w+)\)', code):
-        ref = player_expression(match[1])
+        ref = player_ref(match[1])
         changes.append((*match.span(), f'({ref}.Score - {ref}.InitialScore)'))
     # The old lookup returned zero for missing players. A raw NO_OWNER
     # would address the last array entry. Keep the guard even outside indices.
     for match in re.finditer(r'(?<!->)\bGetPlayerID\((\w+)\)', code):
-        ref = player_expression(match[1])
+        ref = player_ref(match[1])
         changes.append((*match.span(), f'(({ref} && {ref}.ID) ?? 0)'))
     for match in re.finditer(r'\bGetPlayerByID(?=\()', code):
         changes.append((*match.span(), 'GetPlayer'))
@@ -262,10 +295,13 @@ def main():
     parser.add_argument('--write', action='store_true', help='apply changes (default lists affected files)')
     parser.add_argument('--finish', action='store_true', help='only convert remaining ID-based global calls')
     args = parser.parse_args()
+    if not args.finish:
+        from migrate_players import main as migrate_pack
+        raise SystemExit(migrate_pack([str(args.path)] + (['--write'] if args.write else []), scripts_only=True))
     for path in sorted(args.path.rglob('*.c')) if args.path.is_dir() else [args.path]:
         source = path.read_bytes().decode('utf-8', 'surrogateescape')
         try:
-            result = finish(source if args.finish else migrate(source))
+            result = finish(source, indices=False)
         except ValueError as exc:
             parser.error(f"{path}: {exc}")
         if result != source:

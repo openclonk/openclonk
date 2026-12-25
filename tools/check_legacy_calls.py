@@ -45,7 +45,7 @@ def references(source, names):
         elif token.startswith('"') and stack:
             call, arg = stack[-1]
             literal = token[1:-1]
-            if (call, arg) in {("Schedule", 1), ("eval", 0), ("Eval", 0)}:
+            if (call, arg) in {("Schedule", 0), ("Schedule", 1), ("eval", 0), ("Eval", 0)}:
                 code = re.sub(r'\\.', lambda m: ESCAPES.get(m[0], m[0]), literal)
                 # Report the source literal, not a line in the decoded script.
                 for _, name in references(code, names):
