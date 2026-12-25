@@ -206,8 +206,10 @@ bool C4MassMoverSet::Save(C4Group &hGroup)
 		hGroup.Delete(C4CFN_MassMover);
 		return true;
 	}
-	// Save set
-	if (!hGroup.Add(C4CFN_MassMover,Set,Count*sizeof(C4MassMover)))
+	// Save set. The group gets a copy, because it may be written after this set is gone.
+	StdBuf Buf;
+	Buf.Copy(Set, Count*sizeof(C4MassMover));
+	if (!hGroup.Add(C4CFN_MassMover, Buf, false, true))
 		return false;
 	// Success
 	return true;
