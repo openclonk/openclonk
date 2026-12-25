@@ -18,6 +18,8 @@
 #define INC_C4ValueMap2
 
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 // implements a list of C4Values associated with a name list.
@@ -41,7 +43,7 @@ public:
 	bool operator == (const C4ValueMapData &Data) const;
 
 	// data array
-	std::unique_ptr<C4Value[]> pData;
+	std::vector<C4Value> pData;
 
 	// pointer on name list
 	C4ValueMapNames *pNames{nullptr};
@@ -132,6 +134,18 @@ private:
 
 	// points to first data list using this name list
 	C4ValueMapData *pFirst{nullptr};
+
+	// index of each name; only exists for long lists, as most functions have few variables
+	struct NameHash
+	{
+		using is_transparent = void;
+		size_t operator()(std::string_view name) const { return std::hash<std::string_view>()(name); }
+	};
+	typedef std::unordered_map<std::string, int32_t, NameHash, std::equal_to<>> NameIndex;
+	std::unique_ptr<NameIndex> pIndex;
+
+	// adds the names starting at iFirst to the index
+	void IndexNames(int32_t iFirst);
 
 	void Register(C4ValueMapData *pData);
 	void UnRegister(C4ValueMapData *pData);
