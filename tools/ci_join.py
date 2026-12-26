@@ -32,6 +32,15 @@ SYNCHRONIZATION = re.compile(r'Network: Synchronization \(Frame (\d+)\)')
 END_FRAME = 2000
 
 
+def start_process(process, args):
+	# Saving and loading a game uses fixed file names in the temp folder. The
+	# joining clients do that at the same time.
+	tmp = os.path.join(process.userdata, 'tmp')
+	os.mkdir(tmp)
+	os.environ['TMPDIR'] = tmp
+	process.start(args)
+
+
 def check(host, clients, joiners):
 	problems = []
 	values = {}
@@ -71,19 +80,19 @@ def main():
 	problems = []
 	try:
 		deadline = time.time() + TIMEOUT
-		host.start(['--lobby=%d' % LOBBY_SECONDS, '--runtimejoin', '--seed=42',
-		            '--quit-after-frames=%d' % (END_FRAME + 1000), SCENARIO])
+		start_process(host, ['--lobby=%d' % LOBBY_SECONDS, '--runtimejoin', '--seed=42',
+		                     '--quit-after-frames=%d' % (END_FRAME + 1000), SCENARIO])
 		join = ['--unthrottled', '--join=127.0.0.1:%d' % refserver, '--quit-after-frames=%d' % END_FRAME]
 		if not host.wait_for('Awaiting participants', deadline):
 			problems.append('host did not open the lobby')
 		else:
 			for p in clients[:2]:
-				p.start(join)
+				start_process(p, join)
 			if not host.wait_for('RuntimeJoin: waiting for clients', deadline):
 				problems.append('host did not start the game')
 			else:
 				for p in joiners:
-					p.start(join)
+					start_process(p, join)
 				for p in processes[1:] + [host]:
 					p.wait(deadline)
 				problems, frames = check(host, clients, joiners)
