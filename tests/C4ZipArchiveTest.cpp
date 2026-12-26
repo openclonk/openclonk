@@ -13,7 +13,9 @@
 #include "platform/StdFile.h"
 
 #include <gtest/gtest.h>
+#include <zlib.h>
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -63,6 +65,139 @@ namespace
 		EXPECT_TRUE(ifs.good());
 		return std::vector<uint8_t>(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
 	}
+
+	// Script-like text that no two compression levels treat the same
+	std::string MakeText(size_t size, uint32_t seed)
+	{
+		static const char *const words[] = {"func ", "var ", "return ", "CreateObject(", "GetX()", "GetY()", ", ", ");\n", "if (", "this.", "Random(", "\t", "10", "42 "};
+		std::string text;
+		while (text.size() < size)
+		{
+			seed = seed * 1103515245u + 12345u;
+			text += words[(seed >> 16) % std::size(words)];
+			if ((seed >> 24) % 7 == 0) text += std::to_string(seed >> 12);
+		}
+		text.resize(size);
+		return text;
+	}
+
+	std::vector<uint8_t> Bytes(const std::string &text) { return {text.begin(), text.end()}; }
+
+	std::vector<uint8_t> Deflate(const std::string &text, int level)
+	{
+		z_stream zs{};
+		EXPECT_EQ(deflateInit2(&zs, level, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY), Z_OK);
+		std::vector<uint8_t> out(deflateBound(&zs, static_cast<uLong>(text.size())));
+		zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(text.data()));
+		zs.avail_in = static_cast<uInt>(text.size());
+		zs.next_out = out.data();
+		zs.avail_out = static_cast<uInt>(out.size());
+		EXPECT_EQ(deflate(&zs, Z_FINISH), Z_STREAM_END);
+		out.resize(zs.total_out);
+		deflateEnd(&zs);
+		return out;
+	}
+
+	using FileList = std::vector<std::pair<std::string, std::string>>;
+
+	struct ForeignZipOptions
+	{
+		int level = 6; // 0 for STORE
+		uint16_t flags = 0x0800;
+		uint16_t dos_time = 0;
+		bool extra_field = false;
+		bool data_descriptor = false;
+		size_t junk_after_stream = 0;
+		std::string comment;
+	};
+
+	// Another tool's ZIP. The default options imitate our own layout.
+	std::vector<uint8_t> MakeForeignZip(const FileList &files, const ForeignZipOptions &opt)
+	{
+		std::vector<uint8_t> zip, cd;
+		auto put = [](std::vector<uint8_t> &out, uint32_t value, int size)
+		{
+			for (int i = 0; i < size; ++i) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+		};
+		for (const auto &[name, text] : files)
+		{
+			const uint32_t offset = static_cast<uint32_t>(zip.size());
+			std::vector<uint8_t> payload = opt.level ? Deflate(text, opt.level) : Bytes(text);
+			payload.insert(payload.end(), opt.junk_after_stream, 0);
+			const uint32_t crc = static_cast<uint32_t>(crc32(0, reinterpret_cast<const Bytef *>(text.data()), static_cast<uInt>(text.size())));
+			auto put_common = [&](std::vector<uint8_t> &out, bool sizes)
+			{
+				put(out, 20, 2);
+				put(out, opt.flags | (opt.data_descriptor ? 8 : 0), 2);
+				put(out, opt.level ? 8 : 0, 2);
+				put(out, opt.dos_time, 2);
+				put(out, 0x21, 2);
+				put(out, sizes ? crc : 0, 4);
+				put(out, sizes ? static_cast<uint32_t>(payload.size()) : 0, 4);
+				put(out, sizes ? static_cast<uint32_t>(text.size()) : 0, 4);
+				put(out, static_cast<uint32_t>(name.size()), 2);
+			};
+			put(zip, 0x04034b50, 4);
+			put_common(zip, !opt.data_descriptor);
+			put(zip, opt.extra_field ? 6 : 0, 2);
+			zip.insert(zip.end(), name.begin(), name.end());
+			if (opt.extra_field) { put(zip, 0x7875, 2); put(zip, 2, 2); put(zip, 1, 2); }
+			zip.insert(zip.end(), payload.begin(), payload.end());
+			if (opt.data_descriptor)
+			{
+				put(zip, 0x08074b50, 4);
+				put(zip, crc, 4);
+				put(zip, static_cast<uint32_t>(payload.size()), 4);
+				put(zip, static_cast<uint32_t>(text.size()), 4);
+			}
+			put(cd, 0x02014b50, 4);
+			put(cd, (3 << 8) | 20, 2);
+			put_common(cd, true);
+			put(cd, 0, 8); // no extra field, no comment, first disk
+			put(cd, 0100644u << 16, 4);
+			put(cd, offset, 4);
+			cd.insert(cd.end(), name.begin(), name.end());
+		}
+		const uint32_t cd_offset = static_cast<uint32_t>(zip.size());
+		zip.insert(zip.end(), cd.begin(), cd.end());
+		put(zip, 0x06054b50, 4);
+		put(zip, 0, 4);
+		put(zip, static_cast<uint32_t>(files.size()), 2);
+		put(zip, static_cast<uint32_t>(files.size()), 2);
+		put(zip, static_cast<uint32_t>(cd.size()), 4);
+		put(zip, cd_offset, 4);
+		put(zip, static_cast<uint32_t>(opt.comment.size()), 2);
+		zip.insert(zip.end(), opt.comment.begin(), opt.comment.end());
+		return zip;
+	}
+
+	std::vector<uint8_t> WriteCanonical(const FileList &files)
+	{
+		C4ZipWriter w;
+		for (const auto &[name, text] : files) EXPECT_TRUE(w.AddMemoryEntry(name, Bytes(text)));
+		std::vector<uint8_t> zip;
+		EXPECT_TRUE(w.WriteToMemory(zip));
+		return zip;
+	}
+
+	std::vector<uint8_t> Rewrite(const std::shared_ptr<C4ZipArchive> &archive)
+	{
+		C4ZipWriter w;
+		for (size_t i = 0; i < archive->Entries().size(); ++i)
+			EXPECT_TRUE(w.AddArchiveEntry(archive->Entries()[i].path, archive, static_cast<int>(i), archive->Entries()[i].is_executable));
+		for (const std::string &dir : archive->EmptyDirs()) EXPECT_TRUE(w.AddEmptyDir(dir));
+		std::vector<uint8_t> zip;
+		std::string err;
+		EXPECT_TRUE(w.WriteToMemory(zip, nullptr, &err)) << err;
+		return zip;
+	}
+
+	const std::string kIncompressible = [] {
+		std::string out;
+		uint32_t x = 1;
+		for (int i = 0; i < 5000; ++i) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; out.push_back(static_cast<char>(x)); }
+		return out;
+	}();
 }
 
 TEST(C4ZipArchiveTest, PathNormalizationAndJunkFiltering)
@@ -470,4 +605,191 @@ TEST(C4ZipArchiveTest, OverwriteZipAfterCloseReleasesHandles)
 	C4Group g2;
 	ASSERT_TRUE(g2.Open(zip_path.c_str()));
 	EXPECT_EQ(g2.LoadEntryString("A.txt"), std::optional<std::string>("second"));
+}
+
+TEST(C4ZipArchiveTest, CopiedEntriesGiveSameBytesAsCompressing)
+{
+	const FileList files = {
+		{"Sub.ocd/DefCore.txt", MakeText(300, 1)}, {"Sub.ocd/Script.c", MakeText(40000, 2)},
+		{"Big.txt", MakeText(700000, 3)}, {"Medium.txt", MakeText(60000, 4)}, {"Rename.txt", MakeText(30000, 5)},
+		{"Image.png", MakeText(20001, 6)}, {"Noise.bin", kIncompressible}, {"Empty.txt", ""}, {"Tiny.txt", "a"},
+	};
+	C4ZipWriter w;
+	for (const auto &[name, text] : files) ASSERT_TRUE(w.AddMemoryEntry(name, Bytes(text), name == "Medium.txt"));
+	ASSERT_TRUE(w.AddEmptyDir("Another.ocd"));
+	ASSERT_TRUE(w.AddEmptyDir("Zero.ocd/Nested"));
+	std::vector<uint8_t> original;
+	ASSERT_TRUE(w.WriteToMemory(original));
+	auto archive = C4ZipArchive::OpenFromMemory(original);
+	ASSERT_NE(archive, nullptr);
+	EXPECT_TRUE(archive->CanCopyDeflated());
+	EXPECT_EQ(Rewrite(archive), original);
+
+	// One entry replaced, one deleted, one added, and names that change between STORE and DEFLATE
+	C4ZipWriter changed, full;
+	for (size_t i = 0; i < archive->Entries().size(); ++i)
+	{
+		const auto &ent = archive->Entries()[i];
+		if (ent.path == "Tiny.txt") continue;
+		std::string name = ent.path;
+		if (name == "Rename.txt") name = "Renamed.ogg";
+		if (name == "Image.png") name = "Image.bmp";
+		if (name == "Big.txt") name = "Sub.ocd/Big.c";
+		std::vector<uint8_t> data;
+		ASSERT_TRUE(archive->ReadEntry(static_cast<int>(i), data));
+		ASSERT_TRUE(changed.AddArchiveEntry(name, archive, static_cast<int>(i), ent.is_executable));
+		ASSERT_TRUE(full.AddMemoryEntry(name, std::move(data), ent.is_executable));
+	}
+	for (C4ZipWriter *writer : {&changed, &full})
+	{
+		ASSERT_TRUE(writer->AddMemoryEntry("Sub.ocd/Script.c", Bytes(MakeText(41000, 7))));
+		ASSERT_TRUE(writer->AddMemoryEntry("New.txt", Bytes(MakeText(5000, 8))));
+	}
+	std::vector<uint8_t> changed_zip, full_zip;
+	ASSERT_TRUE(changed.WriteToMemory(changed_zip));
+	ASSERT_TRUE(full.WriteToMemory(full_zip));
+	EXPECT_EQ(changed_zip, full_zip);
+	// The result can be the source of the next save
+	EXPECT_TRUE(C4ZipArchive::OpenFromMemory(changed_zip)->CanCopyDeflated());
+}
+
+TEST(C4ZipArchiveTest, ForeignArchivesAreCompressedAgain)
+{
+	const FileList files = {{"A.txt", MakeText(50000, 1)}, {"B.txt", MakeText(600000, 2)}, {"C.txt", MakeText(30, 3)}, {"D.txt", MakeText(40000, 4)}};
+	const std::vector<uint8_t> canonical = WriteCanonical(files);
+	// The imitation must be perfect, or the cases below would not test what they say
+	ASSERT_EQ(MakeForeignZip({files[0], files[1], files[3]}, {}), WriteCanonical({files[0], files[1], files[3]}));
+
+	std::vector<std::pair<std::string, ForeignZipOptions>> cases;
+	for (int level : {0, 1, 2, 3, 4, 5, 7, 8, 9})
+	{
+		cases.emplace_back("level " + std::to_string(level), ForeignZipOptions{});
+		cases.back().second.level = level;
+	}
+	auto add = [&](const char *name) -> ForeignZipOptions & { cases.emplace_back(name, ForeignZipOptions{}); return cases.back().second; };
+	add("flags").flags = 0;
+	add("time").dos_time = 0x6000;
+	add("extra field").extra_field = true;
+	add("data descriptor").data_descriptor = true;
+	add("junk after stream").junk_after_stream = 5;
+	add("comment").comment = "made elsewhere";
+	for (const auto &[name, options] : cases)
+	{
+		SCOPED_TRACE(name);
+		auto archive = C4ZipArchive::OpenFromMemory(MakeForeignZip(files, options));
+		ASSERT_NE(archive, nullptr);
+		EXPECT_FALSE(archive->CanCopyDeflated());
+		EXPECT_EQ(Rewrite(archive), canonical);
+	}
+
+	// Different order, and small entries only
+	FileList reversed(files.rbegin(), files.rend());
+	auto archive = C4ZipArchive::OpenFromMemory(MakeForeignZip(reversed, {}));
+	ASSERT_NE(archive, nullptr);
+	EXPECT_FALSE(archive->CanCopyDeflated());
+	EXPECT_EQ(Rewrite(archive), canonical);
+	FileList small;
+	for (int i = 100; i < 700; ++i) small.emplace_back("S" + std::to_string(i) + ".txt", MakeText(1500, i));
+	ForeignZipOptions best;
+	best.level = 9;
+	archive = C4ZipArchive::OpenFromMemory(MakeForeignZip(small, best));
+	ASSERT_NE(archive, nullptr);
+	EXPECT_FALSE(archive->CanCopyDeflated());
+	EXPECT_EQ(Rewrite(archive), WriteCanonical(small));
+}
+
+TEST(C4ZipArchiveTest, CorruptUnchangedEntryFailsSaveAndKeepsArchive)
+{
+	TempDirGuard tmp("corrupt_unchanged");
+	const FileList files = {{"Big.txt", MakeText(700000, 1)}, {"Probe.txt", MakeText(60000, 2)}, {"Probe2.txt", MakeText(60000, 3)}};
+	const std::vector<uint8_t> good = WriteCanonical(files);
+	auto archive = C4ZipArchive::OpenFromMemory(good);
+	ASSERT_NE(archive, nullptr);
+	ASSERT_EQ(archive->Entries()[0].path, "Big.txt");
+	const size_t payload = 30 + std::strlen("Big.txt");
+
+	// Damage a payload byte, or give a wrong CRC in both headers so that only unpacking can tell
+	std::vector<uint8_t> bad_data = good, bad_crc = good;
+	bad_data[payload + archive->Entries()[0].compressed_size / 2] ^= 0x10;
+	const std::vector<uint8_t> crc(good.begin() + 14, good.begin() + 18);
+	const auto cd_crc = std::find_end(bad_crc.begin(), bad_crc.end(), crc.begin(), crc.end());
+	ASSERT_GT(cd_crc - bad_crc.begin(), 100);
+	*cd_crc ^= 1;
+	bad_crc[14] ^= 1;
+
+	for (const std::vector<uint8_t> &bad : {bad_data, bad_crc})
+	{
+		const fs::path dir = tmp.path() / "Dir";
+		fs::remove_all(dir);
+		const fs::path path = dir / "Pack.ocd";
+		WriteTextFile(path, std::string(bad.begin(), bad.end()));
+		{
+			auto damaged = C4ZipArchive::Open(path.string().c_str());
+			ASSERT_NE(damaged, nullptr);
+			// The sample does not cover the damaged entry: it would be copied
+			ASSERT_TRUE(damaged->CanCopyDeflated());
+		}
+		{
+			C4Group grp;
+			ASSERT_TRUE(grp.Open(path.string().c_str()));
+			ASSERT_TRUE(grp.Add("New.txt", std::string_view("new")));
+			EXPECT_FALSE(grp.Close());
+		}
+		EXPECT_EQ(ReadBinaryFile(path), bad);
+		EXPECT_EQ(std::distance(fs::directory_iterator(dir), fs::directory_iterator()), 1);
+
+		// Replacing the damaged entry repairs the archive
+		{
+			C4Group grp;
+			ASSERT_TRUE(grp.Open(path.string().c_str()));
+			ASSERT_TRUE(grp.Add("Big.txt", files[0].second));
+			EXPECT_TRUE(grp.Close()) << grp.GetError();
+		}
+		EXPECT_EQ(ReadBinaryFile(path), good);
+	}
+}
+
+TEST(C4ZipArchiveTest, EditedGroupEqualsFreshlyPackedDirectory)
+{
+	TempDirGuard tmp("edit_equals_pack");
+	C4Group_SetTempPath(tmp.str().c_str());
+	const fs::path src = tmp.path() / "Pack.ocf";
+	WriteTextFile(src / "Big.txt", MakeText(700000, 1));
+	WriteTextFile(src / "Old.txt", MakeText(30000, 2));
+	WriteTextFile(src / "Gone.txt", MakeText(30000, 3));
+	for (const char *sub : {"A.ocs", "B.ocs"})
+	{
+		WriteTextFile(src / sub / "Script.c", MakeText(400000, 4));
+		WriteTextFile(src / sub / "Inner.ocd" / "Script.c", MakeText(350000, 5));
+		WriteTextFile(src / sub / "Inner.ocd" / "DefCore.txt", MakeText(200, 6));
+	}
+	const std::string packed = tmp.sub("Packed.ocf");
+	ASSERT_TRUE(C4Group_PackDirectoryToZip(src.string().c_str(), packed.c_str()));
+
+	// Two saves in a row: the second one starts from copied entries
+	const std::string second = MakeText(2000, 8);
+	for (const std::string &def_core : {std::string("first"), second})
+	{
+		C4Group grp;
+		ASSERT_TRUE(grp.Open(packed.c_str()));
+		if (def_core != second)
+		{
+			ASSERT_TRUE(grp.Rename("Old.txt", "New.txt"));
+			ASSERT_TRUE(grp.DeleteEntry("Gone.txt"));
+		}
+		C4Group sub, inner;
+		ASSERT_TRUE(sub.OpenAsChild(&grp, "A.ocs"));
+		ASSERT_TRUE(inner.OpenAsChild(&sub, "Inner.ocd"));
+		ASSERT_TRUE(inner.Add("DefCore.txt", def_core));
+		ASSERT_TRUE(inner.Close());
+		ASSERT_TRUE(sub.Close());
+		ASSERT_TRUE(grp.Close()) << grp.GetError();
+	}
+
+	fs::rename(src / "Old.txt", src / "New.txt");
+	fs::remove(src / "Gone.txt");
+	WriteTextFile(src / "A.ocs" / "Inner.ocd" / "DefCore.txt", second);
+	const std::string fresh = tmp.sub("Fresh.ocf");
+	ASSERT_TRUE(C4Group_PackDirectoryToZip(src.string().c_str(), fresh.c_str()));
+	EXPECT_EQ(ReadBinaryFile(packed), ReadBinaryFile(fresh));
 }

@@ -40,6 +40,8 @@ namespace
 	constexpr uint16_t kMethodStore = 0;
 	constexpr uint16_t kMethodDeflate = 8;
 
+	constexpr int kDeflateLevel = 6;
+
 	constexpr uint16_t kFlagUtf8 = 0x0800u;
 	constexpr uint16_t kCanonicalDosTime = 0x0000u; // 00:00:00
 	constexpr uint16_t kCanonicalDosDate = 0x0021u; // 1980-01-01
@@ -47,6 +49,11 @@ namespace
 	constexpr uint64_t kMaxCentralDirBytes = 256ull * 1024ull * 1024ull;
 	constexpr uint64_t kMaxEntryUncompressedBytes = 512ull * 1024ull * 1024ull;
 	constexpr uint64_t kMaxDeflateRatio = 1032ull;  // Theoretical max deflate expansion ratio
+
+	// Sample for recognizing our own compressor, see C4ZipArchive::CheckCanCopyDeflated
+	constexpr uint64_t kProbeMinEntryBytes = 16ull * 1024ull;
+	constexpr uint64_t kProbeMaxEntryBytes = 64ull * 1024ull;
+	constexpr uint64_t kProbeTotalBytes = 256ull * 1024ull;
 
 	struct FileStamp
 	{
@@ -267,7 +274,7 @@ namespace
 		return static_cast<uint32_t>(crc);
 	}
 
-	bool DeflateRaw(const uint8_t *src, size_t src_size, std::vector<uint8_t> &dst, int level = 6)
+	bool DeflateRaw(const uint8_t *src, size_t src_size, std::vector<uint8_t> &dst, int level)
 	{
 		z_stream zs{};
 		if (deflateInit2(&zs, level, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
@@ -324,7 +331,7 @@ namespace
 		return true;
 	}
 
-	bool InflateRaw(const uint8_t *src, size_t src_size, uint64_t expected_size, std::vector<uint8_t> &dst)
+	bool InflateRaw(const uint8_t *src, size_t src_size, uint64_t expected_size, std::vector<uint8_t> &dst, size_t &src_used)
 	{
 		if (expected_size > static_cast<uint64_t>(std::numeric_limits<size_t>::max()))
 		{
@@ -389,8 +396,217 @@ namespace
 			}
 		}
 
+		src_used = in_pos - zs.avail_in;
 		inflateEnd(&zs);
 		return out_pos == static_cast<size_t>(expected_size);
+	}
+
+	// Hot-first deterministic ordering: group startup/menu metadata and scripts at the front
+	// of the archive for contiguous cold reads, then sort by UTF-8 path within each tier.
+	int CanonicalTier(std::string_view path)
+	{
+		const size_t slash = path.rfind('/');
+		const std::string base = AsciiLower(slash == std::string_view::npos ? path : path.substr(slash + 1));
+		if (base == "scenario.txt" || base == "folder.txt" || base == "title.txt" ||
+		    base == "defcore.txt" || base == "parameterdefs.txt" || base == "teams.txt" ||
+		    base == "version.txt" || base == "texmap.txt" ||
+		    (base.size() > 4 && base.compare(base.size() - 4, 4, ".ocm") == 0))
+		{
+			return 0;
+		}
+		if (base.rfind("desc", 0) == 0 || base.rfind("stringtbl", 0) == 0 || base.rfind("language", 0) == 0)
+		{
+			return 1;
+		}
+		if (base == "icon.png" || base == "title.png" || base == "title.jpg" || base == "title.jpeg")
+		{
+			return 2;
+		}
+		const size_t dot = base.rfind('.');
+		if (dot != std::string::npos)
+		{
+			const std::string_view ext(base.data() + dot + 1, base.size() - dot - 1);
+			if (ext == "c" || ext == "glsl" || ext == "material")
+			{
+				return 3;
+			}
+		}
+		return 4;
+	}
+
+	bool CanonicalLess(const std::string &a, const std::string &b)
+	{
+		const int ta = CanonicalTier(a);
+		const int tb = CanonicalTier(b);
+		if (ta != tb) return ta < tb;
+		return a < b;
+	}
+
+	// Everything the canonical writer puts around an entry's payload
+	struct CanonicalEntry
+	{
+		std::string path; // with trailing '/' for empty directories
+		uint64_t local_offset = 0;
+		uint64_t comp_size = 0;
+		uint64_t uncomp_size = 0;
+		uint32_t crc32 = 0;
+		uint16_t method = kMethodStore;
+		bool is_dir = false;
+		bool is_executable = false;
+	};
+
+	void Append(std::vector<uint8_t> &out, const void *data, size_t size)
+	{
+		const auto *bytes = static_cast<const uint8_t *>(data);
+		out.insert(out.end(), bytes, bytes + size);
+	}
+
+	// Local File Header including path and extra fields; the payload follows directly
+	std::vector<uint8_t> BuildLocalHeader(const CanonicalEntry &ent)
+	{
+		const bool need_z64_sizes = (ent.comp_size >= 0xffffffffu || ent.uncomp_size >= 0xffffffffu);
+		const bool need_z64_offset = (ent.local_offset >= 0xffffffffu);
+
+		// Align STORE'd non-empty payloads to a 4-byte boundary via a standard private extra field
+		uint8_t align_extra[8] = {};
+		uint16_t align_extra_len = 0;
+		const uint16_t z64_extra_len = need_z64_sizes ? 20u : 0u;
+		if (ent.method == kMethodStore && ent.comp_size > 0)
+		{
+			const uint64_t unaligned_end = ent.local_offset + 30u + ent.path.size() + z64_extra_len;
+			const uint16_t rem = static_cast<uint16_t>(unaligned_end & 3u);
+			if (rem != 0)
+			{
+				const uint16_t pad_bytes = static_cast<uint16_t>(4u - rem);
+				WriteU16LE(align_extra + 0, kExtraIdAlign);
+				WriteU16LE(align_extra + 2, pad_bytes);
+				align_extra_len = static_cast<uint16_t>(4u + pad_bytes);
+			}
+		}
+
+		uint8_t lfh[30] = {};
+		WriteU32LE(lfh + 0, kSigLocalFileHeader);
+		WriteU16LE(lfh + 4, (need_z64_sizes || need_z64_offset) ? 45u : 20u);
+		WriteU16LE(lfh + 6, kFlagUtf8);
+		WriteU16LE(lfh + 8, ent.method);
+		WriteU16LE(lfh + 10, kCanonicalDosTime);
+		WriteU16LE(lfh + 12, kCanonicalDosDate);
+		WriteU32LE(lfh + 14, ent.crc32);
+		WriteU32LE(lfh + 18, need_z64_sizes ? 0xffffffffu : static_cast<uint32_t>(ent.comp_size));
+		WriteU32LE(lfh + 22, need_z64_sizes ? 0xffffffffu : static_cast<uint32_t>(ent.uncomp_size));
+		WriteU16LE(lfh + 26, static_cast<uint16_t>(ent.path.size()));
+		WriteU16LE(lfh + 28, static_cast<uint16_t>(z64_extra_len + align_extra_len));
+
+		std::vector<uint8_t> out;
+		out.reserve(sizeof(lfh) + ent.path.size() + z64_extra_len + align_extra_len);
+		Append(out, lfh, sizeof(lfh));
+		Append(out, ent.path.data(), ent.path.size());
+		if (need_z64_sizes)
+		{
+			uint8_t lfh_z64[20] = {};
+			WriteU16LE(lfh_z64 + 0, 0x0001u);
+			WriteU16LE(lfh_z64 + 2, 16u);
+			WriteU64LE(lfh_z64 + 4, ent.uncomp_size);
+			WriteU64LE(lfh_z64 + 12, ent.comp_size);
+			Append(out, lfh_z64, sizeof(lfh_z64));
+		}
+		Append(out, align_extra, align_extra_len);
+		return out;
+	}
+
+	// Everything after the last payload: Central Directory, ZIP64 records if needed, and EOCD
+	std::vector<uint8_t> BuildCentralDirectory(const std::vector<CanonicalEntry> &entries, uint64_t cd_offset)
+	{
+		std::vector<uint8_t> out;
+		for (const CanonicalEntry &ent : entries)
+		{
+			const bool z64_uncomp = (ent.uncomp_size >= 0xffffffffu);
+			const bool z64_comp = (ent.comp_size >= 0xffffffffu);
+			const bool z64_off = (ent.local_offset >= 0xffffffffu);
+
+			uint8_t extra[28] = {};
+			uint16_t extra_len = 0;
+			if (z64_uncomp || z64_comp || z64_off)
+			{
+				uint16_t payload_len = 0;
+				if (z64_uncomp) { WriteU64LE(extra + 4 + payload_len, ent.uncomp_size); payload_len += 8; }
+				if (z64_comp) { WriteU64LE(extra + 4 + payload_len, ent.comp_size); payload_len += 8; }
+				if (z64_off) { WriteU64LE(extra + 4 + payload_len, ent.local_offset); payload_len += 8; }
+				WriteU16LE(extra + 0, 0x0001u);
+				WriteU16LE(extra + 2, payload_len);
+				extra_len = static_cast<uint16_t>(4u + payload_len);
+			}
+
+			uint32_t ext_attr = 0100644u << 16;
+			if (ent.is_dir)
+				ext_attr = (0040755u << 16) | 0x10u; // Unix dir + DOS dir bit
+			else if (ent.is_executable)
+				ext_attr = 0100755u << 16;
+
+			uint8_t hdr[46] = {};
+			const uint16_t ver = (extra_len > 0) ? 45u : 20u;
+			WriteU32LE(hdr + 0, kSigCentralDirHeader);
+			WriteU16LE(hdr + 4, static_cast<uint16_t>((3u << 8) | ver)); // Unix + version
+			WriteU16LE(hdr + 6, ver);
+			WriteU16LE(hdr + 8, kFlagUtf8);
+			WriteU16LE(hdr + 10, ent.method);
+			WriteU16LE(hdr + 12, kCanonicalDosTime);
+			WriteU16LE(hdr + 14, kCanonicalDosDate);
+			WriteU32LE(hdr + 16, ent.crc32);
+			WriteU32LE(hdr + 20, z64_comp ? 0xffffffffu : static_cast<uint32_t>(ent.comp_size));
+			WriteU32LE(hdr + 24, z64_uncomp ? 0xffffffffu : static_cast<uint32_t>(ent.uncomp_size));
+			WriteU16LE(hdr + 28, static_cast<uint16_t>(ent.path.size()));
+			WriteU16LE(hdr + 30, extra_len);
+			WriteU16LE(hdr + 32, 0u); // comment len
+			WriteU16LE(hdr + 34, 0u); // disk number start
+			WriteU16LE(hdr + 36, 0u); // internal attr
+			WriteU32LE(hdr + 38, ext_attr);
+			WriteU32LE(hdr + 42, z64_off ? 0xffffffffu : static_cast<uint32_t>(ent.local_offset));
+
+			Append(out, hdr, sizeof(hdr));
+			Append(out, ent.path.data(), ent.path.size());
+			Append(out, extra, extra_len);
+		}
+
+		const uint64_t cd_size = out.size();
+		const uint64_t total_entries = entries.size();
+		const bool need_z64_eocd = (total_entries >= 0xffffu || cd_size >= 0xffffffffu || cd_offset >= 0xffffffffu);
+
+		if (need_z64_eocd)
+		{
+			uint8_t z64[56] = {};
+			WriteU32LE(z64 + 0, kSigZip64EOCD);
+			WriteU64LE(z64 + 4, 44u);
+			WriteU16LE(z64 + 12, static_cast<uint16_t>((3u << 8) | 45u));
+			WriteU16LE(z64 + 14, 45u);
+			WriteU32LE(z64 + 16, 0u);
+			WriteU32LE(z64 + 20, 0u);
+			WriteU64LE(z64 + 24, total_entries);
+			WriteU64LE(z64 + 32, total_entries);
+			WriteU64LE(z64 + 40, cd_size);
+			WriteU64LE(z64 + 48, cd_offset);
+
+			uint8_t locator[20] = {};
+			WriteU32LE(locator + 0, kSigZip64Locator);
+			WriteU32LE(locator + 4, 0u);
+			WriteU64LE(locator + 8, cd_offset + cd_size);
+			WriteU32LE(locator + 16, 1u);
+
+			Append(out, z64, sizeof(z64));
+			Append(out, locator, sizeof(locator));
+		}
+
+		uint8_t eocd[22] = {};
+		WriteU32LE(eocd + 0, kSigEOCD);
+		WriteU16LE(eocd + 4, 0u);
+		WriteU16LE(eocd + 6, 0u);
+		WriteU16LE(eocd + 8, total_entries >= 0xffffu ? 0xffffu : static_cast<uint16_t>(total_entries));
+		WriteU16LE(eocd + 10, total_entries >= 0xffffu ? 0xffffu : static_cast<uint16_t>(total_entries));
+		WriteU32LE(eocd + 12, cd_size >= 0xffffffffu ? 0xffffffffu : static_cast<uint32_t>(cd_size));
+		WriteU32LE(eocd + 16, cd_offset >= 0xffffffffu ? 0xffffffffu : static_cast<uint32_t>(cd_offset));
+		WriteU16LE(eocd + 20, 0u);
+		Append(out, eocd, sizeof(eocd));
+		return out;
 	}
 }
 
@@ -1141,8 +1357,9 @@ bool C4ZipArchive::HasDirectory(std::string_view prefix) const
 	return dir_index_.find(key) != dir_index_.end();
 }
 
-bool C4ZipArchive::ReadEntry(int entry_index, std::vector<uint8_t> &out, std::string *error, bool verify_stored_crc) const
+bool C4ZipArchive::ReadEntry(int entry_index, std::vector<uint8_t> &out, std::string *error, bool verify_stored_crc, std::vector<uint8_t> *deflated_out) const
 {
+	if (deflated_out) deflated_out->clear();
 	if (entry_index < 0 || static_cast<size_t>(entry_index) >= entries_.size())
 	{
 		if (error) *error = "ZIP entry index out of range";
@@ -1189,6 +1406,7 @@ bool C4ZipArchive::ReadEntry(int entry_index, std::vector<uint8_t> &out, std::st
 		return true;
 	}
 
+	std::vector<uint8_t> comp;
 	if (ent.compression_method == kMethodStore)
 	{
 		if (ent.compressed_size != ent.uncompressed_size)
@@ -1206,18 +1424,21 @@ bool C4ZipArchive::ReadEntry(int entry_index, std::vector<uint8_t> &out, std::st
 	}
 	else if (ent.compression_method == kMethodDeflate)
 	{
-		std::vector<uint8_t> comp(static_cast<size_t>(ent.compressed_size));
+		size_t comp_used = 0;
+		comp.resize(static_cast<size_t>(ent.compressed_size));
 		if (!ReadRawBytes(data_offset, comp.data(), comp.size()))
 		{
 			if (error) *error = "Failed reading ZIP deflated entry";
 			return false;
 		}
-		if (!InflateRaw(comp.data(), comp.size(), ent.uncompressed_size, out))
+		if (!InflateRaw(comp.data(), comp.size(), ent.uncompressed_size, out, comp_used))
 		{
 			out.clear();
 			if (error) *error = "Failed inflating ZIP entry";
 			return false;
 		}
+		// Junk behind the end of the stream is not part of it
+		if (comp_used != comp.size()) comp.clear();
 	}
 	else
 	{
@@ -1234,6 +1455,104 @@ bool C4ZipArchive::ReadEntry(int entry_index, std::vector<uint8_t> &out, std::st
 			if (error) *error = "ZIP CRC-32 mismatch";
 			return false;
 		}
+	}
+	if (deflated_out) *deflated_out = std::move(comp);
+	return true;
+}
+
+bool C4ZipArchive::CanCopyDeflated() const
+{
+	std::call_once(can_copy_once_, [this] { can_copy_deflated_ = CheckCanCopyDeflated(); });
+	return can_copy_deflated_;
+}
+
+bool C4ZipArchive::CheckCanCopyDeflated() const
+{
+	// Small entries often look the same from any compressor. They cannot tell who wrote the archive,
+	// so leave it alone if it has nothing else.
+	std::vector<int> probes;
+	for (size_t i = 0; i < entries_.size(); ++i)
+	{
+		const Entry &ent = entries_[i];
+		if (ent.compression_method == kMethodDeflate && ent.uncompressed_size >= kProbeMinEntryBytes)
+		{
+			probes.push_back(static_cast<int>(i));
+		}
+	}
+	if (probes.empty()) return false;
+
+	// Other tools hardly ever write our flags and constant date: skip the full comparison
+	uint8_t first[14] = {};
+	if (!ReadRawBytes(0, first, sizeof(first)) || ReadU16LE(first + 6) != kFlagUtf8 ||
+	    ReadU16LE(first + 10) != kCanonicalDosTime || ReadU16LE(first + 12) != kCanonicalDosDate)
+	{
+		return false;
+	}
+
+	// Rebuild everything but the payloads as our writer would and compare it byte by byte.
+	// This turns away archives that any other tool has created or modified.
+	std::vector<CanonicalEntry> expected;
+	expected.reserve(entries_.size() + empty_dirs_.size());
+	for (const Entry &ent : entries_)
+	{
+		if (ent.compression_method == kMethodDeflate &&
+		    (C4ZipWriter::ShouldStoreUncompressed(ent.path) || ent.compressed_size >= ent.uncompressed_size))
+		{
+			return false;
+		}
+		CanonicalEntry exp;
+		exp.path = ent.path;
+		exp.comp_size = ent.compressed_size;
+		exp.uncomp_size = ent.uncompressed_size;
+		exp.crc32 = ent.crc32;
+		exp.method = ent.compression_method;
+		exp.is_executable = ent.is_executable;
+		expected.push_back(std::move(exp));
+	}
+	for (const std::string &dir : empty_dirs_)
+	{
+		CanonicalEntry exp;
+		exp.path = dir + "/";
+		exp.is_dir = true;
+		expected.push_back(std::move(exp));
+	}
+	// Files are in order already if the archive is ours, only empty directories have to move between them
+	auto before = [](const CanonicalEntry &a, const CanonicalEntry &b) { return CanonicalLess(a.path, b.path); };
+	if (!empty_dirs_.empty()) std::sort(expected.begin(), expected.end(), before);
+
+	std::vector<uint8_t> actual;
+	auto matches = [&](uint64_t offset, const std::vector<uint8_t> &bytes)
+	{
+		actual.resize(bytes.size());
+		return ReadRawBytes(offset, actual.data(), actual.size()) && actual == bytes;
+	};
+	uint64_t offset = 0;
+	for (size_t i = 0; i < expected.size(); ++i)
+	{
+		CanonicalEntry &exp = expected[i];
+		exp.local_offset = offset;
+		const std::vector<uint8_t> header = BuildLocalHeader(exp);
+		if (!matches(offset, header) || (i > 0 && !before(expected[i - 1], exp))) return false;
+		offset += header.size() + exp.comp_size;
+	}
+	const std::vector<uint8_t> trailer = BuildCentralDirectory(expected, offset);
+	if (offset + trailer.size() != total_size_ || !matches(offset, trailer)) return false;
+
+	// An engine built with a different zlib writes the same headers but other payloads, so
+	// compress a sample again: the biggest entries of moderate size, or a bigger one if there are none.
+	std::sort(probes.begin(), probes.end(), [this](int a, int b) {
+		return entries_[a].uncompressed_size > entries_[b].uncompressed_size;
+	});
+	auto probe = std::find_if(probes.begin(), probes.end(), [this](int i) {
+		return entries_[i].uncompressed_size <= kProbeMaxEntryBytes;
+	});
+	if (probe == probes.end()) --probe;
+	std::vector<uint8_t> raw, stored, compressed;
+	for (uint64_t probed = 0; probe != probes.end() && probed < kProbeTotalBytes; ++probe)
+	{
+		if (!ReadEntry(*probe, raw, nullptr, true, &stored)) return false;
+		if (!DeflateRaw(raw.data(), raw.size(), compressed, kDeflateLevel) || compressed != stored) return false;
+		probed += raw.size();
 	}
 	return true;
 }
@@ -1297,7 +1616,7 @@ bool C4ZipWriter::AddDiskFile(std::string_view zip_path, std::string disk_path, 
 
 bool C4ZipWriter::AddArchiveEntry(std::string_view zip_path, std::shared_ptr<C4ZipArchive> archive, int entry_index, bool is_executable)
 {
-	if (!archive) return false;
+	if (!archive || entry_index < 0 || static_cast<size_t>(entry_index) >= archive->Entries().size()) return false;
 	std::string norm;
 	bool is_dir = false;
 	if (!C4ZipArchive::NormalizePath(zip_path, norm, is_dir) || is_dir) return false;
@@ -1380,67 +1699,21 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 		last_index[items_[i].path] = i;
 	}
 
-	std::vector<const PendingItem *> sorted;
+	std::vector<std::pair<int, const PendingItem *>> sorted; // with canonical tier
 	sorted.reserve(last_index.size());
 	for (size_t i = 0; i < items_.size(); ++i)
 	{
 		if (last_index[items_[i].path] == i)
 		{
-			sorted.push_back(&items_[i]);
+			sorted.emplace_back(CanonicalTier(items_[i].path), &items_[i]);
 		}
 	}
-	// Hot-first deterministic ordering: group startup/menu metadata and scripts at the front
-	// of the archive for contiguous cold reads, then sort by UTF-8 path within each tier.
-	auto canonical_tier = [](std::string_view path) -> int
-	{
-		const size_t slash = path.rfind('/');
-		const std::string base = AsciiLower(slash == std::string_view::npos ? path : path.substr(slash + 1));
-		if (base == "scenario.txt" || base == "folder.txt" || base == "title.txt" ||
-		    base == "defcore.txt" || base == "parameterdefs.txt" || base == "teams.txt" ||
-		    base == "version.txt" || base == "texmap.txt" ||
-		    (base.size() > 4 && base.compare(base.size() - 4, 4, ".ocm") == 0))
-		{
-			return 0;
-		}
-		if (base.rfind("desc", 0) == 0 || base.rfind("stringtbl", 0) == 0 || base.rfind("language", 0) == 0)
-		{
-			return 1;
-		}
-		if (base == "icon.png" || base == "title.png" || base == "title.jpg" || base == "title.jpeg")
-		{
-			return 2;
-		}
-		const size_t dot = base.rfind('.');
-		if (dot != std::string::npos)
-		{
-			const std::string_view ext(base.data() + dot + 1, base.size() - dot - 1);
-			if (ext == "c" || ext == "glsl" || ext == "material")
-			{
-				return 3;
-			}
-		}
-		return 4;
-	};
-
-	std::sort(sorted.begin(), sorted.end(), [&](const PendingItem *a, const PendingItem *b) {
-		const int ta = canonical_tier(a->path);
-		const int tb = canonical_tier(b->path);
-		if (ta != tb) return ta < tb;
-		return a->path < b->path;
+	std::sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) {
+		if (a.first != b.first) return a.first < b.first;
+		return a.second->path < b.second->path;
 	});
 
-	struct WrittenCD
-	{
-		std::string path;
-		uint64_t local_offset = 0;
-		uint64_t comp_size = 0;
-		uint64_t uncomp_size = 0;
-		uint32_t crc32 = 0;
-		uint16_t method = 0;
-		uint32_t ext_attr = 0;
-		bool needs_zip64 = false;
-	};
-	std::vector<WrittenCD> cd_entries;
+	std::vector<CanonicalEntry> cd_entries;
 	cd_entries.reserve(sorted.size());
 
 	uint64_t current_offset = 0;
@@ -1452,17 +1725,31 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 		return true;
 	};
 
+	// Entries taken from an archive of our own keep their compressed bytes: compressing them again
+	// would give the same result. Not worth checking the archive if there is little to compress.
+	uint64_t archived_bytes = 0;
+	for (const auto &[tier, item] : sorted)
+	{
+		if (item->source == PendingItem::Source::ArchiveEntry && !ShouldStoreUncompressed(item->path))
+		{
+			archived_bytes += item->archive->Entries()[item->archive_entry_index].uncompressed_size;
+		}
+	}
+	const bool reuse_deflated = archived_bytes > 2 * kProbeTotalBytes;
+
 	const size_t total_items = sorted.size();
 	for (size_t idx = 0; idx < total_items; ++idx)
 	{
-		const PendingItem &item = *sorted[idx];
+		const PendingItem &item = *sorted[idx].second;
 		if (item.path.size() > 0xffffu)
 		{
 			if (error) *error = "ZIP entry path exceeds 65535 bytes";
 			return false;
 		}
 
+		const bool store = ShouldStoreUncompressed(item.path);
 		std::vector<uint8_t> raw_buf;
+		std::vector<uint8_t> deflated;
 		const uint8_t *raw_ptr = nullptr;
 		size_t raw_size = 0;
 
@@ -1482,7 +1769,9 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 		}
 		else if (item.source == PendingItem::Source::ArchiveEntry)
 		{
-			if (!item.archive->ReadEntry(item.archive_entry_index, raw_buf, error))
+			// Also unpacks the data when it is not needed to detect corruption
+			const bool reuse = reuse_deflated && !store && item.archive->CanCopyDeflated();
+			if (!item.archive->ReadEntry(item.archive_entry_index, raw_buf, error, true, reuse ? &deflated : nullptr))
 			{
 				return false;
 			}
@@ -1491,17 +1780,20 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 		}
 		// EmptyDir has raw_size == 0
 
-		const uint32_t crc = raw_size > 0 ? ComputeCrc32(raw_ptr, raw_size) : 0u;
+		uint32_t crc = 0;
+		if (item.source == PendingItem::Source::ArchiveEntry)
+			crc = item.archive->Entries()[item.archive_entry_index].crc32; // just verified by ReadEntry
+		else if (raw_size > 0)
+			crc = ComputeCrc32(raw_ptr, raw_size);
 		uint16_t method = kMethodStore;
-		std::vector<uint8_t> deflated;
 		const uint8_t *payload_ptr = raw_ptr;
 		size_t payload_size = raw_size;
 
 		if (item.source != PendingItem::Source::EmptyDir &&
 		    raw_size > 0 &&
-		    !ShouldStoreUncompressed(item.path))
+		    !store)
 		{
-			if (DeflateRaw(raw_ptr, raw_size, deflated, 6) && deflated.size() < raw_size)
+			if (!deflated.empty() || (DeflateRaw(raw_ptr, raw_size, deflated, kDeflateLevel) && deflated.size() < raw_size))
 			{
 				method = kMethodDeflate;
 				payload_ptr = deflated.data();
@@ -1509,65 +1801,20 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 			}
 		}
 
-		const uint64_t local_offset = current_offset;
-		const uint64_t comp_size = payload_size;
-		const uint64_t uncomp_size = raw_size;
-		const bool need_z64_sizes = (comp_size >= 0xffffffffu || uncomp_size >= 0xffffffffu);
-		const bool need_z64_offset = (local_offset >= 0xffffffffu);
+		CanonicalEntry ent;
+		ent.path = item.path;
+		ent.local_offset = current_offset;
+		ent.comp_size = payload_size;
+		ent.uncomp_size = raw_size;
+		ent.crc32 = crc;
+		ent.method = method;
+		ent.is_dir = item.source == PendingItem::Source::EmptyDir;
+		ent.is_executable = item.is_executable;
 
-		// Align STORE'd non-empty payloads to a 4-byte boundary via a standard private extra field
-		uint8_t align_extra[8] = {};
-		uint16_t align_extra_len = 0;
-		const uint16_t z64_extra_len = need_z64_sizes ? 20u : 0u;
-		if (method == kMethodStore && payload_size > 0)
-		{
-			const uint64_t unaligned_end = local_offset + 30u + item.path.size() + z64_extra_len;
-			const uint16_t rem = static_cast<uint16_t>(unaligned_end & 3u);
-			if (rem != 0)
-			{
-				const uint16_t pad_bytes = static_cast<uint16_t>(4u - rem);
-				WriteU16LE(align_extra + 0, kExtraIdAlign);
-				WriteU16LE(align_extra + 2, pad_bytes);
-				align_extra_len = static_cast<uint16_t>(4u + pad_bytes);
-			}
-		}
-
-		// Local File Header (30 bytes)
-		uint8_t lfh[30] = {};
-		uint8_t lfh_z64[20] = {};
-		const uint16_t lfh_extra_len = static_cast<uint16_t>(z64_extra_len + align_extra_len);
-		WriteU32LE(lfh + 0, kSigLocalFileHeader);
-		WriteU16LE(lfh + 4, (need_z64_sizes || need_z64_offset) ? 45u : 20u);
-		WriteU16LE(lfh + 6, kFlagUtf8);
-		WriteU16LE(lfh + 8, method);
-		WriteU16LE(lfh + 10, kCanonicalDosTime);
-		WriteU16LE(lfh + 12, kCanonicalDosDate);
-		WriteU32LE(lfh + 14, crc);
-		WriteU32LE(lfh + 18, need_z64_sizes ? 0xffffffffu : static_cast<uint32_t>(comp_size));
-		WriteU32LE(lfh + 22, need_z64_sizes ? 0xffffffffu : static_cast<uint32_t>(uncomp_size));
-		WriteU16LE(lfh + 26, static_cast<uint16_t>(item.path.size()));
-		WriteU16LE(lfh + 28, lfh_extra_len);
-
-		if (!emit(lfh, sizeof(lfh)) || !emit(item.path.data(), item.path.size()))
+		const std::vector<uint8_t> local_header = BuildLocalHeader(ent);
+		if (!emit(local_header.data(), local_header.size()))
 		{
 			if (error) *error = "Failed writing ZIP local header";
-			return false;
-		}
-		if (need_z64_sizes)
-		{
-			WriteU16LE(lfh_z64 + 0, 0x0001u);
-			WriteU16LE(lfh_z64 + 2, 16u);
-			WriteU64LE(lfh_z64 + 4, uncomp_size);
-			WriteU64LE(lfh_z64 + 12, comp_size);
-			if (!emit(lfh_z64, sizeof(lfh_z64)))
-			{
-				if (error) *error = "Failed writing ZIP64 local extra field";
-				return false;
-			}
-		}
-		if (align_extra_len > 0 && !emit(align_extra, align_extra_len))
-		{
-			if (error) *error = "Failed writing ZIP alignment extra field";
 			return false;
 		}
 		if (!emit(payload_ptr, payload_size))
@@ -1576,27 +1823,7 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 			return false;
 		}
 
-		WrittenCD cd;
-		cd.path = item.path;
-		cd.local_offset = local_offset;
-		cd.comp_size = comp_size;
-		cd.uncomp_size = uncomp_size;
-		cd.crc32 = crc;
-		cd.method = method;
-		if (item.source == PendingItem::Source::EmptyDir)
-		{
-			cd.ext_attr = (0040755u << 16) | 0x10u; // Unix dir + DOS dir bit
-		}
-		else if (item.is_executable)
-		{
-			cd.ext_attr = (0100755u << 16);
-		}
-		else
-		{
-			cd.ext_attr = (0100644u << 16);
-		}
-		cd.needs_zip64 = (need_z64_sizes || need_z64_offset);
-		cd_entries.push_back(std::move(cd));
+		cd_entries.push_back(std::move(ent));
 
 		if (progress_cb && total_items > 0)
 		{
@@ -1604,99 +1831,10 @@ bool C4ZipWriter::WriteToSink(const std::function<bool(const void *, size_t)> &w
 		}
 	}
 
-	// Central Directory
-	const uint64_t cd_offset = current_offset;
-	for (const WrittenCD &cd : cd_entries)
+	const std::vector<uint8_t> trailer = BuildCentralDirectory(cd_entries, current_offset);
+	if (!emit(trailer.data(), trailer.size()))
 	{
-		const bool z64_uncomp = (cd.uncomp_size >= 0xffffffffu);
-		const bool z64_comp = (cd.comp_size >= 0xffffffffu);
-		const bool z64_off = (cd.local_offset >= 0xffffffffu);
-
-		uint8_t extra[28] = {};
-		uint16_t extra_len = 0;
-		if (z64_uncomp || z64_comp || z64_off)
-		{
-			uint16_t payload_len = 0;
-			if (z64_uncomp) { WriteU64LE(extra + 4 + payload_len, cd.uncomp_size); payload_len += 8; }
-			if (z64_comp) { WriteU64LE(extra + 4 + payload_len, cd.comp_size); payload_len += 8; }
-			if (z64_off) { WriteU64LE(extra + 4 + payload_len, cd.local_offset); payload_len += 8; }
-			WriteU16LE(extra + 0, 0x0001u);
-			WriteU16LE(extra + 2, payload_len);
-			extra_len = static_cast<uint16_t>(4u + payload_len);
-		}
-
-		uint8_t hdr[46] = {};
-		const uint16_t ver = (extra_len > 0) ? 45u : 20u;
-		WriteU32LE(hdr + 0, kSigCentralDirHeader);
-		WriteU16LE(hdr + 4, static_cast<uint16_t>((3u << 8) | ver)); // Unix + version
-		WriteU16LE(hdr + 6, ver);
-		WriteU16LE(hdr + 8, kFlagUtf8);
-		WriteU16LE(hdr + 10, cd.method);
-		WriteU16LE(hdr + 12, kCanonicalDosTime);
-		WriteU16LE(hdr + 14, kCanonicalDosDate);
-		WriteU32LE(hdr + 16, cd.crc32);
-		WriteU32LE(hdr + 20, z64_comp ? 0xffffffffu : static_cast<uint32_t>(cd.comp_size));
-		WriteU32LE(hdr + 24, z64_uncomp ? 0xffffffffu : static_cast<uint32_t>(cd.uncomp_size));
-		WriteU16LE(hdr + 28, static_cast<uint16_t>(cd.path.size()));
-		WriteU16LE(hdr + 30, extra_len);
-		WriteU16LE(hdr + 32, 0u); // comment len
-		WriteU16LE(hdr + 34, 0u); // disk number start
-		WriteU16LE(hdr + 36, 0u); // internal attr
-		WriteU32LE(hdr + 38, cd.ext_attr);
-		WriteU32LE(hdr + 42, z64_off ? 0xffffffffu : static_cast<uint32_t>(cd.local_offset));
-
-		if (!emit(hdr, sizeof(hdr)) || !emit(cd.path.data(), cd.path.size()) || !emit(extra, extra_len))
-		{
-			if (error) *error = "Failed writing ZIP Central Directory";
-			return false;
-		}
-	}
-
-	const uint64_t cd_size = current_offset - cd_offset;
-	const uint64_t total_entries = cd_entries.size();
-	const bool need_z64_eocd = (total_entries >= 0xffffu || cd_size >= 0xffffffffu || cd_offset >= 0xffffffffu);
-
-	if (need_z64_eocd)
-	{
-		const uint64_t z64_eocd_offset = current_offset;
-		uint8_t z64[56] = {};
-		WriteU32LE(z64 + 0, kSigZip64EOCD);
-		WriteU64LE(z64 + 4, 44u);
-		WriteU16LE(z64 + 12, static_cast<uint16_t>((3u << 8) | 45u));
-		WriteU16LE(z64 + 14, 45u);
-		WriteU32LE(z64 + 16, 0u);
-		WriteU32LE(z64 + 20, 0u);
-		WriteU64LE(z64 + 24, total_entries);
-		WriteU64LE(z64 + 32, total_entries);
-		WriteU64LE(z64 + 40, cd_size);
-		WriteU64LE(z64 + 48, cd_offset);
-
-		uint8_t locator[20] = {};
-		WriteU32LE(locator + 0, kSigZip64Locator);
-		WriteU32LE(locator + 4, 0u);
-		WriteU64LE(locator + 8, z64_eocd_offset);
-		WriteU32LE(locator + 16, 1u);
-
-		if (!emit(z64, sizeof(z64)) || !emit(locator, sizeof(locator)))
-		{
-			if (error) *error = "Failed writing ZIP64 EOCD";
-			return false;
-		}
-	}
-
-	uint8_t eocd[22] = {};
-	WriteU32LE(eocd + 0, kSigEOCD);
-	WriteU16LE(eocd + 4, 0u);
-	WriteU16LE(eocd + 6, 0u);
-	WriteU16LE(eocd + 8, total_entries >= 0xffffu ? 0xffffu : static_cast<uint16_t>(total_entries));
-	WriteU16LE(eocd + 10, total_entries >= 0xffffu ? 0xffffu : static_cast<uint16_t>(total_entries));
-	WriteU32LE(eocd + 12, cd_size >= 0xffffffffu ? 0xffffffffu : static_cast<uint32_t>(cd_size));
-	WriteU32LE(eocd + 16, cd_offset >= 0xffffffffu ? 0xffffffffu : static_cast<uint32_t>(cd_offset));
-	WriteU16LE(eocd + 20, 0u);
-
-	if (!emit(eocd, sizeof(eocd)))
-	{
-		if (error) *error = "Failed writing ZIP EOCD";
+		if (error) *error = "Failed writing ZIP Central Directory";
 		return false;
 	}
 	return true;

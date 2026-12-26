@@ -72,7 +72,14 @@ public:
 	// Read and decompress (if needed) an entry by index.
 	// When verify_stored_crc is false, CRC-32 is still verified for DEFLATE entries
 	// but skipped for STORE entries (e.g. .png/.ogg that decoders verify themselves).
-	bool ReadEntry(int entry_index, std::vector<uint8_t> &out, std::string *error = nullptr, bool verify_stored_crc = true) const;
+	// deflated_out receives the compressed bytes of a DEFLATE entry; it is left empty for all others.
+	bool ReadEntry(int entry_index, std::vector<uint8_t> &out, std::string *error = nullptr, bool verify_stored_crc = true,
+	               std::vector<uint8_t> *deflated_out = nullptr) const;
+
+	// Whether this archive was written by C4ZipWriter with this zlib, so that its compressed entries can be copied
+	// and still give the same bytes as compressing again. The layout is compared completely, the compressor by a
+	// sample. Also false if there is nothing to tell the compressor by. Checked once, on demand.
+	bool CanCopyDeflated() const;
 
 	const std::vector<Entry> &Entries() const { return entries_; }
 	const std::vector<std::string> &EmptyDirs() const { return empty_dirs_; }
@@ -86,6 +93,7 @@ private:
 	bool ParseArchive(std::string *error);
 	bool ReadRawBytes(uint64_t offset, void *dst, size_t size) const;
 	void BuildDirectoryIndex();
+	bool CheckCanCopyDeflated() const;
 
 	static std::string NormalizePrefix(std::string_view prefix);
 
@@ -106,6 +114,9 @@ private:
 	std::vector<std::string> empty_dirs_;
 	// Map from normalized prefix ("" or "a/b/") to direct children.
 	std::unordered_map<std::string, std::vector<ChildEntry>> dir_index_;
+
+	mutable std::once_flag can_copy_once_;
+	mutable bool can_copy_deflated_ = false;
 };
 
 class C4ZipWriter
