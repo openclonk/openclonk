@@ -275,7 +275,6 @@ void C4Player::Execute()
 	// ::Game.iTick35
 	if (!C4Game::Active().iTick35 && Status==PS_Normal)
 	{
-		ExecBaseProduction();
 		CheckElimination();
 		if (pMsgBoardQuery && LocalControl) ExecMsgBoardQueries();
 	}
@@ -675,10 +674,6 @@ bool C4Player::ScenarioInit()
 	// Wealth, home base materials, abilities
 	// Preserve RNG sequence after removing Scenario.txt Wealth; safe to drop on next sync-breaking release.
 	Random(1);
-	BaseMaterial=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseMaterial;
-	BaseMaterial.ConsolidateValids(C4Game::Active().Definitions);
-	BaseProduction=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseProduction;
-	BaseProduction.ConsolidateValids(C4Game::Active().Definitions);
 	Knowledge=C4Game::Active().C4S.PlrStart[PlrStartIndex].BuildKnowledge;
 	Knowledge.ConsolidateValids(C4Game::Active().Definitions);
 
@@ -1143,15 +1138,11 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(InitialScore,        "InitialScore",         0));
 	pComp->Value(mkNamingAdapt(ObjectsOwned,        "ObjectsOwned",         0));
 	pComp->Value(mkNamingAdapt(Hostility,           "Hostile"               ));
-	pComp->Value(mkNamingAdapt(ProductionDelay,     "ProductionDelay",      0));
-	pComp->Value(mkNamingAdapt(ProductionUnit,      "ProductionUnit",       0));
 	pComp->Value(mkNamingAdapt(CursorFlash,         "CursorFlash",          0));
 	pComp->Value(mkNamingAdapt(Cursor,              "Cursor",               C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(ViewCursor,          "ViewCursor",           C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(MessageStatus,       "MessageStatus",        0));
 	pComp->Value(mkNamingAdapt(toC4CStrBuf(MessageBuf),"MessageBuf",        ""));
-	pComp->Value(mkNamingAdapt(BaseMaterial,        "BaseMaterial"          ));
-	pComp->Value(mkNamingAdapt(BaseProduction,      "BaseProduction"        ));
 	pComp->Value(mkNamingAdapt(Knowledge,           "Knowledge"             ));
 	pComp->Value(mkNamingAdapt(mkParAdapt(Crew, numbers), "Crew"            ));
 	pComp->Value(mkNamingAdapt(CrewInfoList.iNumCreated, "CrewCreated",     0));
@@ -1200,21 +1191,6 @@ bool C4Player::LoadRuntimeData(C4Group &hGroup, C4ValueNumbers * numbers)
 	DenumeratePointers();
 	// Success
 	return true;
-}
-
-void C4Player::ExecBaseProduction()
-{
-	const int32_t MaxBaseProduction = 25;
-	ProductionDelay++;
-	if (ProductionDelay>=60) // Minute Production Unit
-	{
-		ProductionDelay=0; ProductionUnit++;
-		for (int32_t cnt=0; BaseProduction.GetID(cnt); cnt++)
-			if (BaseProduction.GetCount(cnt)>0)
-				if (ProductionUnit % Clamp<int32_t>(11-BaseProduction.GetCount(cnt),1,10) ==0)
-					if (BaseMaterial.GetIDCount(BaseProduction.GetID(cnt)) < MaxBaseProduction)
-						BaseMaterial.IncreaseIDCount(BaseProduction.GetID(cnt));
-	}
 }
 
 void C4Player::CheckElimination()
@@ -1329,14 +1305,11 @@ void C4Player::DefaultRuntimeData()
 	ShowStartup=true;
 	CurrentScore=InitialScore=0;
 	ObjectsOwned=0;
-	ProductionDelay=ProductionUnit=0;
 	Cursor=ViewCursor=nullptr;
 	CursorFlash=30;
 	MessageStatus=0;
 	MessageBuf.clear();
 	Hostility.clear();
-	BaseMaterial.Default();
-	BaseProduction.Default();
 	Knowledge.Default();
 	FlashCom=0;
 }

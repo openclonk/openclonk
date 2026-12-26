@@ -1048,40 +1048,6 @@ static bool FnSetPlayerZoom(C4PropList * _this, long player_nr, long zoom, long 
 	return true;
 }
 
-static bool FnDoBaseMaterial(C4PropList * _this, long player_nr, C4ID id, long change)
-{
-	// validity check
-	if (!ValidPlr(player_nr))
-	{
-		return false;
-	}
-	C4Def *def = C4Id2Def(id);
-	if (!def)
-	{
-		return false;
-	}
-	// add to material
-	long last_count = C4Game::Active().Players.Get(player_nr)->BaseMaterial.GetIDCount(id);
-	return C4Game::Active().Players.Get(player_nr)->BaseMaterial.SetIDCount(id, last_count + change, true);
-}
-
-static bool FnDoBaseProduction(C4PropList * _this, long player_nr, C4ID id, long change)
-{
-	// validity check
-	if (!ValidPlr(player_nr))
-	{
-		return false;
-	}
-	C4Def *def = C4Id2Def(id);
-	if (!def)
-	{
-		return false;
-	}
-	// add to material
-	long last_count = C4Game::Active().Players.Get(player_nr)->BaseProduction.GetIDCount(id);
-	return C4Game::Active().Players.Get(player_nr)->BaseProduction.SetIDCount(id, last_count + change, true);
-}
-
 static bool FnSetPlrKnowledge(C4PropList * _this, Nillable<long> player_nr, C4ID id, bool remove)
 {
 	bool success = false;
@@ -1142,36 +1108,6 @@ static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
 		return nullptr;
 	}
 	return C4StringTable::Active().RegString(*def->ConsoleGroupPath);
-}
-
-static C4Value FnGetBaseMaterial(C4PropList * _this, int player_nr, C4ID id, int index, int category)
-{
-	if (!ValidPlr(player_nr))
-	{
-		return C4VBool(false);
-	}
-	// Search by id, return available count
-	if (id)
-	{
-		return C4VInt(C4Game::Active().Players.Get(player_nr)->BaseMaterial.GetIDCount(id));
-	}
-	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(C4Game::Active().Players.Get(player_nr)->BaseMaterial.GetID( C4Game::Active().Definitions, category, index )));
-}
-
-static C4Value FnGetBaseProduction(C4PropList * _this, int player_nr, C4ID id, int index, int category)
-{
-	if (!ValidPlr(player_nr))
-	{
-		return C4VBool(false);
-	}
-	// Search by id, return available count
-	if (id)
-	{
-		return C4VInt(C4Game::Active().Players.Get(player_nr)->BaseProduction.GetIDCount(id));
-	}
-	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(C4Game::Active().Players.Get(player_nr)->BaseProduction.GetID( C4Game::Active().Definitions, category, index )));
 }
 
 static long FnGetPlayerCount(C4PropList * _this, long type)
@@ -2820,8 +2756,6 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetClimate);
 	F(SetPlayerZoomByViewRange);
 	F(SetPlayerZoom);
-	F(DoBaseMaterial);
-	F(DoBaseProduction);
 	F(GainScenarioAccess);
 	F(IsNetwork);
 	F(IsEditor);
@@ -2896,8 +2830,6 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GainScenarioAchievement);
 	F(GetPXSCount);
 	F(GetPlrKnowledge);
-	F(GetBaseMaterial);
-	F(GetBaseProduction);
 	F(GetDefCoreVal);
 	F(GetObjectVal);
 	F(GetObjectInfoCoreVal);
