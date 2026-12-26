@@ -1,42 +1,18 @@
-import gzip
 import json
 from pathlib import Path
-import struct
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 import pack_assets
 
 
-def encode_directory(tree):
-    header = struct.pack("<28siii164x", b"RedWolf Design GrpFolder", 1, 2, len(tree))
-    scrambled = bytearray(value ^ 0xED for value in header)
-    scrambled[::3], scrambled[2::3] = scrambled[2::3], scrambled[::3]
-    directory = bytearray()
-    payload = bytearray()
-    for name, item in tree.items():
-        child = isinstance(item, dict)
-        data = encode_directory(item) if child else item
-        directory += struct.pack("<260siiii40x", name.encode("ascii"), 0, child, len(data), len(payload))
-        payload += data
-    return scrambled + directory + payload
-
-
-def write_pack(file, tree):
-    file.write_bytes(b"\x1e\x8c" + gzip.compress(encode_directory(tree), mtime=0)[2:])
-
-
-def required_tree(requirements):
-    tree = {}
-    for name in requirements:
-        parts = name.split("/")
-        directory = tree
-        for part in parts[:-1]:
-            directory = directory.setdefault(part, {})
-        directory[parts[-1]] = name.encode("ascii")
-    return tree
+def write_pack(file, entries):
+    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as pack:
+        for name, content in entries.items():
+            pack.writestr(zipfile.ZipInfo(name), content)
 
 
 class PackAssetsTest(unittest.TestCase):
@@ -45,18 +21,25 @@ class PackAssetsTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
-    def test_validates_case_and_child_group_entries(self):
+    def test_validates_case_and_nested_entries(self):
         pack = self.root / "Example.ocf"
-        write_pack(pack, {"Scenario.ocs": {"Scenario.txt": b"[Head]"}})
+        write_pack(pack, {"Scenario.ocs/Scenario.txt": b"[Head]", "Scenario.ocs/Empty.txt": b""})
         size, digest = pack_assets.check_pack(pack, ["Scenario.ocs/Scenario.txt"])
         self.assertEqual(size, pack.stat().st_size)
         self.assertRegex(digest, "^[a-f0-9]{64}$")
         with self.assertRaisesRegex(ValueError, "Missing required file"):
             pack_assets.check_pack(pack, ["Scenario.ocs/scenario.txt"])
-        with self.assertRaisesRegex(ValueError, "Missing required child"):
+        with self.assertRaisesRegex(ValueError, "Missing required file"):
             pack_assets.check_pack(pack, ["Missing.ocs/Scenario.txt"])
+        with self.assertRaisesRegex(ValueError, "Missing required file"):
+            pack_assets.check_pack(pack, ["Scenario.ocs/Empty.txt"])
         pack.write_bytes(pack.read_bytes()[:-4])
         with self.assertRaisesRegex(ValueError, "Truncated"):
+            pack_assets.check_pack(pack, [])
+        with zipfile.ZipFile(pack, "w") as stored:
+            stored.writestr("Scenario.txt", b"[Head]")
+        pack.write_bytes(pack.read_bytes().replace(b"[Head]", b"[Dead]"))
+        with self.assertRaisesRegex(ValueError, "Damaged entry Scenario.txt"):
             pack_assets.check_pack(pack, [])
 
     @patch("pack_assets.subprocess.run")
@@ -79,10 +62,10 @@ class PackAssetsTest(unittest.TestCase):
 
         def run_tool(command, **kwargs):
             _, source, option, destination = command
-            self.assertEqual(option, "-t")
+            self.assertEqual(option, "-tz")
             name = Path(source).name
             if name != bad_group:
-                write_pack(Path(destination), required_tree(groups[name]))
+                write_pack(Path(destination), {entry: entry.encode("ascii") for entry in groups[name]})
             return subprocess.CompletedProcess(command, 0, "", "")
 
         run.side_effect = run_tool

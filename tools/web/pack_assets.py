@@ -5,9 +5,9 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import tempfile
+import zipfile
 import zlib
 
 
@@ -24,62 +24,27 @@ GROUPS = {
 }
 MUSIC_GROUP = "Music.ocg"
 MUSIC_ENTRIES = ("Cavern.ogg",)
-GZIP_MAGIC = b"\x1f\x8b"
-C4GROUP_MAGIC = b"\x1e\x8c"
-C4GROUP_ID = b"RedWolf Design GrpFolder\0"
-HEADER_SIZE = 204
-ENTRY_SIZE = 316
 MAX_GROUP_BYTES = 128 * 1024**2
 MAX_ASSET_BYTES = 256 * 1024**2
-
-
-def read_group(data, start, end):
-    if end - start < HEADER_SIZE:
-        raise ValueError("Truncated C4Group header")
-    header = bytearray(byte ^ 237 for byte in data[start:start + HEADER_SIZE])
-    for index in range(0, len(header), 3):
-        header[index], header[index + 2] = header[index + 2], header[index]
-    version, minor, count = struct.unpack_from("<iii", header, 28)
-    if not header.startswith(C4GROUP_ID) or version != 1 or not 0 <= minor <= 2 or count < 0:
-        raise ValueError("Invalid C4Group header")
-    offset = start + HEADER_SIZE + count * ENTRY_SIZE
-    if offset > end:
-        raise ValueError("Truncated C4Group directory")
-    entries = {}
-    for index in range(start + HEADER_SIZE, offset, ENTRY_SIZE):
-        name = data[index:index + 260].split(b"\0", 1)[0]
-        child, size = struct.unpack_from("<ii", data, index + 264)
-        if not name or len(name) == 260 or name in entries or size < 0 or offset + size > end:
-            raise ValueError("Invalid C4Group entry")
-        entries[name] = (offset, offset + size, bool(child))
-        offset += size
-    if offset != end:
-        raise ValueError("Unexpected bytes after C4Group entries")
-    return entries
 
 
 def check_pack(path, required_entries):
     if not path.is_file() or not 0 < path.stat().st_size <= MAX_GROUP_BYTES:
         raise ValueError(f"Missing, empty or oversized pack: {path.name}")
-    packed = path.read_bytes()
-    if packed[:2] not in (C4GROUP_MAGIC, GZIP_MAGIC):
-        raise ValueError(f"{path.name}: Invalid C4Group compression header")
-    inflator = zlib.decompressobj(zlib.MAX_WBITS + 16)
-    unpacked = inflator.decompress(GZIP_MAGIC + packed[2:], MAX_ASSET_BYTES + 1)
-    if not inflator.eof or inflator.unused_data or len(unpacked) > MAX_ASSET_BYTES:
-        raise ValueError(f"{path.name}: Truncated, oversized or invalid C4Group stream")
-    root = read_group(unpacked, 0, len(unpacked))
+    try:
+        with zipfile.ZipFile(path) as pack:
+            sizes = {entry.filename: entry.file_size for entry in pack.infolist()}
+            if sum(sizes.values()) > MAX_ASSET_BYTES:
+                raise ValueError(f"{path.name}: Oversized pack contents")
+            damaged = pack.testzip()
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
+        raise ValueError(f"{path.name}: Truncated or invalid ZIP archive: {error}") from error
+    if damaged:
+        raise ValueError(f"{path.name}: Damaged entry {damaged}")
     for required in required_entries:
-        entries = root
-        parts = required.encode("ascii").split(b"/")
-        for part in parts[:-1]:
-            start, end, child = entries.get(part, (0, 0, False))
-            if not child:
-                raise ValueError(f"{path.name}: Missing required child group in {required}")
-            entries = read_group(unpacked, start, end)
-        start, end, child = entries.get(parts[-1], (0, 0, False))
-        if child or end <= start:
+        if not sizes.get(required):
             raise ValueError(f"{path.name}: Missing required file {required}")
+    packed = path.read_bytes()
     return len(packed), hashlib.sha256(packed).hexdigest()
 
 
@@ -87,7 +52,7 @@ def pack_group(tool, source, destination, work_dir, required_entries):
     if not source.is_dir():
         raise ValueError(f"Missing source group directory: {source}")
     result = subprocess.run(
-        [str(tool), str(source), "-t", str(destination)],
+        [str(tool), str(source), "-tz", str(destination)],
         cwd=work_dir, capture_output=True, text=True, errors="replace", check=False,
     )
     details = (result.stderr.strip() or result.stdout.strip())[-2000:]
@@ -95,7 +60,7 @@ def pack_group(tool, source, destination, work_dir, required_entries):
         raise ValueError(f"c4group exited with code {result.returncode} for {source.name}: {details}")
     try:
         return check_pack(destination, required_entries)
-    except (ValueError, zlib.error) as error:
+    except ValueError as error:
         raise ValueError(f"c4group did not produce a valid {source.name}: {error}\n{details}") from error
 
 
