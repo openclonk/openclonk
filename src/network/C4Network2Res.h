@@ -22,15 +22,17 @@
 #include "platform/StdSync.h"
 
 #include "lib/SHA1.h"
+#include "platform/C4TimeMilliseconds.h"
 
 #include <atomic>
+#include <vector>
 
 const uint32_t C4NetResChunkSize = 10U * 1024U;
 
 const int32_t C4NetResDiscoverTimeout = 10, // (s)
               C4NetResDiscoverInterval = 1, // (s)
               C4NetResStatusInterval = 1, // (s)
-              C4NetResMaxLoad = 5,
+              C4NetResMaxSources = 4, // to load a resource from at once
               C4NetResLoadTimeout = 60, // (s)
               C4NetResDeleteTime = 60, // (s)
               C4NetResMaxBigicon = 20; // maximum size, in KB, of bigicon
@@ -117,6 +119,7 @@ protected:
 	// chunk download data
 	int32_t iChunk;
 	time_t Timestamp;
+	C4TimeMilliseconds tRequested;
 	int32_t iByClient;
 
 	// list (C4Network2Res)
@@ -125,6 +128,7 @@ protected:
 public:
 	int32_t     getChunk()        const { return iChunk; }
 	int32_t     getByClient()     const { return iByClient; }
+	C4TimeMilliseconds getRequestTime() const { return tRequested; }
 
 	C4Network2ResLoad *Next() const { return pNext; }
 
@@ -163,13 +167,11 @@ public:
 
 	void Clear();
 
-	int32_t GetChunkToRetrieve(const C4Network2ResChunkData &Available, int32_t iLoadingCnt, int32_t *pLoading) const;
+	int32_t GetChunkToRetrieve(const C4Network2ResChunkData &Available, std::vector<int32_t> Loading) const;
 
 protected:
 	// helpers
 	bool MergeRanges(ChunkRange *pRange);
-	void GetNegative(C4Network2ResChunkData &Target) const;
-	int32_t getPresentChunk(int32_t iNr) const;
 
 public:
 	void CompileFunc(StdCompiler *pComp) override;
@@ -388,6 +390,7 @@ public:
 
 protected:
 	void OnResComplete(C4Network2Res *pRes);
+	int32_t getLoadCnt(int32_t iByClient) const; // by network thread
 
 	// misc
 	bool CreateNetworkFolder();
