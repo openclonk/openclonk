@@ -1646,10 +1646,12 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 	// Headless mode: no rendering cadence needed
 	return Duration::max();
 #else
-	if (!C4Application::Instance().Active)
+	if (C4Application::Instance().pWindow && C4Application::Instance().pWindow->IsConcealed())
 	{
-		// Match C4GraphicsSystem::MAX_BACKGROUND_FPS (5 FPS) when unfocused
-		return Duration(200000);
+		// Nobody can see the window: C4GraphicsSystem::StartDrawing limits the frame rate to
+		// MAX_BACKGROUND_FPS. Offer frames more often than that, so that drawing resumes at once
+		// when the window is shown again.
+		return Duration(40000);
 	}
 	if (C4Config::Active().Graphics.MaxFPS > 0)
 	{

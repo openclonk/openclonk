@@ -439,6 +439,7 @@ set(OC_GUI_SOURCES
 	src/gui/C4StartupScenSelDlg.h
 	src/platform/C4AppSDL.cpp
 	src/platform/C4WindowSDL.cpp
+	src/platform/C4WindowVisibility.h
 	src/graphics/C4DrawGL.cpp
 	src/graphics/C4DrawGLCtx.cpp
 	src/graphics/C4DrawGL.h
