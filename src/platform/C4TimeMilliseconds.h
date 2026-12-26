@@ -15,6 +15,8 @@
 #ifndef INC_C4TimeMilliseconds
 #define INC_C4TimeMilliseconds
 
+#include <chrono>
+
 /* Class to store times in milliseconds for measurement purposes.
 
    This class behaves for the most part like an unsigned integer, with the
@@ -61,6 +63,12 @@ public:
 	/* Returns whether this variable is set to some infinity. This does normally mean that
 	   the variable is not initialized yet. */
 	bool IsInfinite() const { return inf != NoInfinity; }
+	/* Returns the time at which a (non-negative) wait starting now is over. Rounds up: a scheduler that
+	   is told an earlier time would wake up before the deadline and poll without sleeping until then. */
+	C4TimeMilliseconds AfterWait(std::chrono::microseconds wait) const
+	{
+		return C4TimeMilliseconds(time + static_cast<uint32_t>((wait.count() + 999) / 1000));
+	}
 	/* Returns a string representation useful for debugging and logging purposes. */
 	std::string AsString() const;
 
