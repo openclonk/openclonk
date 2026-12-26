@@ -331,6 +331,10 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		// for non-scenarioinit, player should already be marked as joined
 		pInfo->SetJoined(iNumber);
 
+		// The number may have belonged to a player that left: Nobody is hostile to the new player yet
+		for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next)
+			pPlr->Hostility.erase(iNumber);
+
 		// Number might have changed: Recheck list sorting before scenarioinit, which will do script calls
 		C4Game::Active().Players.RecheckPlayerSort(this);
 
@@ -882,9 +886,9 @@ bool C4Player::SetHostility(int32_t iOpponent, int32_t hostile, bool fSilent)
 		return false;
 	// Set hostility
 	if (hostile)
-		Hostility.insert(opponent);
+		Hostility.insert(opponent->Number);
 	else
-		Hostility.erase(opponent);
+		Hostility.erase(opponent->Number);
 	// no announce in first frame, or if specified
 	if (!C4Game::Active().FrameCounter || fSilent) return true;
 	// Announce
@@ -899,7 +903,7 @@ bool C4Player::IsHostileTowards(const C4Player *plr) const
 {
 	assert(plr);
 	if (!plr) return false;
-	return Hostility.find(plr) != Hostility.end();
+	return Hostility.find(plr->Number) != Hostility.end();
 }
 
 C4Object* C4Player::GetHiExpActiveCrew()
@@ -1038,7 +1042,7 @@ void C4Player::DrawHostility(C4Facet &cgo, int32_t iIndex)
 		C4Application::Instance().GraphicsResource.fctCrewClr.DrawClr(cgo, true, pPlr->ColorDw);
 		// Other player and hostile
 		if (pPlr != this)
-			if (Hostility.find(pPlr) != Hostility.end())
+			if (IsHostileTowards(pPlr))
 				C4Application::Instance().GraphicsResource.fctMenu.GetPhase(7).Draw(cgo);
 	}
 }
@@ -1904,28 +1908,32 @@ bool C4Player::ActivateMenuMain()
 
 void C4Player::HostilitySet::CompileFunc(StdCompiler *pComp)
 {
-	int entries = size();
+	// Write the number of entries followed by the player numbers
+	int32_t entries = size();
+	pComp->Value(entries);
 	if (pComp->isDeserializer())
 	{
+		// The other players may not be loaded yet, so the numbers can't be checked here
 		clear();
-		pComp->Value(entries);
-		while (entries--)
+		while (entries-- > 0)
 		{
-			int number;
+			// Versions before 9.0 wrote all numbers without separators, which can't be read back
+			if (!pComp->Separator())
+			{
+				pComp->Warn("Invalid list of hostile players, ignored");
+				break;
+			}
+			int32_t number;
 			pComp->Value(number);
-			assert(C4Game::Active().Players.Valid(number));
-			C4Player *plr = C4Game::Active().Players.Get(number);
-			if (plr)
-				insert(plr);
+			insert(number);
 		}
 	}
 	else
 	{
-		pComp->Value(entries);
-		for (auto it : *this)
+		for (int32_t number : *this)
 		{
-			int32_t num = it->Number;
-			pComp->Value(num); // Can't use (*it)->Number directly because StdCompiler is dumb about constness
+			pComp->Separator();
+			pComp->Value(number);
 		}
 	}
 }
