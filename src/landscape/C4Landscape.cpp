@@ -35,6 +35,7 @@
 #include "graphics/C4GraphicsResource.h"
 #include "gui/C4GameMessage.h"
 #include "landscape/C4LandscapeRender.h"
+#include "landscape/C4LandscapeRows.h"
 #include "landscape/C4Map.h"
 #include "landscape/C4MapCreatorS2.h"
 #include "landscape/C4MapScript.h"
@@ -132,6 +133,7 @@ struct C4Landscape::P
 	C4ValueArray *PrepareFreeShape(C4Rect &BoundingBox, C4Object *by_object);
 	void PostFreeShape(C4ValueArray *dig_objects, C4Object *by_object);
 	uint8_t DefaultBkgMat(uint8_t fg) const;
+	C4LandscapeRows GetRows(const C4Landscape *d, int32_t y, int32_t ydir) const; // rows y and y + ydir for sideways searches
 };
 
 namespace
@@ -3184,92 +3186,46 @@ bool ConstructionCheck(C4PropList * PropList, int32_t iX, int32_t iY, C4Object *
 	return true;
 }
 
+inline C4LandscapeRows C4Landscape::P::GetRows(const C4Landscape *d, int32_t y, int32_t ydir) const
+{
+	// Same pixels as GetPix
+	const int32_t y1 = d->YAxis.Normalize(y), y2 = d->YAxis.Normalize(y + ydir);
+	auto get_row = [this](int32_t y) -> const uint8_t *
+	{
+		if (static_cast<uint32_t>(y) < static_cast<uint32_t>(Height)) return Surface8->Bits.get() + y * Surface8->Pitch;
+		return y < 0 ? TopRowPix.data() : BottomRowPix.data();
+	};
+	return { get_row(y1), get_row(y2), Width, d->XAxis.period != 0, { LeftColPix.data(), RightColPix.data() },
+		{ Clamp(y1, 0, Height - 1), Clamp(y2, 0, Height - 1) } };
+}
+
 // Finds the next pixel position moving to desired slide.
 bool C4Landscape::FindMatPath(int32_t &fx, int32_t &fy, int32_t ydir, int32_t mdens, int32_t mslide) const
 {
 	assert(mdens <= C4M_Solid); // mdens normalized in InsertMaterial
 
-	int32_t cslide;
-	bool fLeft = true, fRight = true;
-
 	// One downwards
 	if (GetDensity(fx, fy + ydir) < mdens) { fy += ydir; return true; }
 
 	// Find downwards slide path
-	for (cslide = 1; (cslide <= mslide) && (fLeft || fRight); cslide++)
-	{
-		// Check left
-		if (fLeft)
-		{
-			if (GetDensity(fx - cslide, fy) >= mdens) // Left clogged
-				fLeft = false;
-			else if (GetDensity(fx - cslide, fy + ydir) < mdens) // Left slide okay
-			{
-				fx--; return true;
-			}
-		}
-		// Check right
-		if (fRight)
-		{
-			if (GetDensity(fx + cslide, fy) >= mdens) // Right clogged
-				fRight = false;
-			else if (GetDensity(fx + cslide, fy + ydir) < mdens) // Right slide okay
-			{
-				fx++; return true;
-			}
-		}
-	}
-
-	return false;
+	const int32_t slide = p->GetRows(this, fy, ydir).FindSlide(fx, mslide, p->Pix2Dens, mdens, true);
+	fx += Sign(slide);
+	return slide != 0;
 }
 
 // Finds the closest immediate slide position.
 bool C4Landscape::FindMatSlide(int32_t &fx, int32_t &fy, int32_t ydir, int32_t mdens, int32_t mslide) const
 {
 	assert(mdens <= C4M_Solid); // mdens normalized in InsertMaterial and mrfInsertCheck
-	int32_t cslide;
-	bool fLeft = true, fRight = true;
 
 	// One downwards
 	if (GetDensity(fx, fy + ydir) < mdens) { fy += ydir; return true; }
 
-	// Find downwards slide path. Liquids may search far (MaxSlide), so read the
-	// two rows directly where they are inside the landscape.
-	const CSurface8 *surface = p->Surface8.get();
-	const int32_t *pix2dens = p->Pix2Dens;
-	const int32_t width = p->Width;
-	auto row_ptr = [&](int32_t y) -> const uint8_t * {
-		return static_cast<uint32_t>(y) < static_cast<uint32_t>(p->Height) ? surface->Bits.get() + y * surface->Pitch : nullptr;
-	};
-	const uint8_t *row = row_ptr(fy), *row_below = row_ptr(fy + ydir);
-	auto density = [&](const uint8_t *r, int32_t x, int32_t y) {
-		return (r && static_cast<uint32_t>(x) < static_cast<uint32_t>(width)) ? pix2dens[r[x]] : GetDensity(x, y);
-	};
-	for (cslide = 1; (cslide <= mslide) && (fLeft || fRight); cslide++)
-	{
-		// Check left
-		if (fLeft)
-		{
-			if (density(row_below, fx - cslide, fy + ydir) < mdens) // Left slide okay
-			{
-				fx -= cslide; fy += ydir; return true;
-			}
-			if (density(row, fx - cslide, fy) >= mdens) // Left clogged
-				fLeft = false;
-		}
-		// Check right
-		if (fRight)
-		{
-			if (density(row_below, fx + cslide, fy + ydir) < mdens) // Right slide okay
-			{
-				fx += cslide; fy += ydir; return true;
-			}
-			if (density(row, fx + cslide, fy) >= mdens) // Right clogged
-				fRight = false;
-		}
-	}
-
-	return false;
+	// Find downwards slide path
+	const int32_t slide = p->GetRows(this, fy, ydir).FindSlide(fx, mslide, p->Pix2Dens, mdens, false);
+	if (!slide) return false;
+	fx += slide; fy += ydir;
+	return true;
 }
 
 // Find closest point with density below mdens. Note this may return a point outside of the landscape,
@@ -3429,8 +3385,7 @@ int32_t C4Landscape::AreaSolidCount(int32_t x, int32_t y, int32_t wdt, int32_t h
 
 void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_first) const
 {
-	int32_t mslide, cslide, tslide, distant_x = 0;
-	bool fLeft, fRight;
+	int32_t mslide, tslide, distant_x = 0;
 
 	if (!MatValid(mat)) return;
 	mslide = C4Game::Active().MaterialMap.Map[mat].MaxSlide;
@@ -3439,6 +3394,8 @@ void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_f
 	do
 	{
 		// Catch most common case: Walk upwards until material changes
+		if (!YAxis.period && Inside<int32_t>(x, 0, p->Width - 1) && Inside<int32_t>(y, 0, p->Height))
+			while (y > 0 && _GetMat(x, y - 1) == mat) --y;
 		while (GetMat(x, y - 1) == mat)
 		{
 			if (YAxis.period && startY - y >= YAxis.period) return;
@@ -3447,30 +3404,8 @@ void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_f
 		if (YAxis.period && startY - y >= YAxis.period) return;
 
 		// Find upwards slide
-		fLeft = true; fRight = true; tslide = 0; distant_x = x;
-		for (cslide = 1; (cslide <= mslide) && (fLeft || fRight); cslide++)
-		{
-			// Left
-			if (fLeft)
-			{
-				if (GetMat(x - cslide, y) != mat) fLeft = false;
-				else
-				{
-					distant_x = x - cslide;
-					if (GetMat(distant_x, y - 1) == mat) { tslide = -cslide; break; }
-				}
-			}
-			// Right
-			if (fRight)
-			{
-				if (GetMat(x + cslide, y) != mat) fRight = false;
-				else
-				{
-					distant_x = x + cslide;
-					if (GetMat(distant_x, y - 1) == mat) { tslide = +cslide; break; }
-				}
-			}
-		}
+		tslide = p->GetRows(this, y, -1).FindMaterial(x, mslide, p->Pix2Mat, mat, distant_x);
+		distant_x += x;
 
 		// Slide
 		if (tslide) { x += tslide; y--; }
