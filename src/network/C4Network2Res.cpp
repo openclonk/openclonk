@@ -908,6 +908,8 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 bool C4Network2Res::DoLoad()
 {
 	if (!fLoading) return true;
+	// source gone? get its chunks from someone else
+	if (RemoveLostLoads()) StartNewLoads();
 	// any loads currently active?
 	if (iLoadCnt)
 	{
@@ -1112,6 +1114,25 @@ void C4Network2Res::RemoveLoad(C4Network2ResLoad *pLoad)
 	// delete
 	delete pLoad;
 	iLoadCnt--;
+}
+
+bool C4Network2Res::RemoveLostLoads()
+{
+	// without a connection to the source, the requested chunk will never come
+	bool fAnyRemoved = false;
+	for (C4Network2ResLoad *pLoad = pLoads, *pNext; pLoad; pLoad = pNext)
+	{
+		pNext = pLoad->Next();
+		C4Network2IOConnection *pConn = pParent->getIOClass()->GetMsgConnection(pLoad->getByClient());
+		if (pConn)
+			pConn->DelRef();
+		else
+		{
+			RemoveLoad(pLoad);
+			fAnyRemoved = true;
+		}
+	}
+	return fAnyRemoved;
 }
 
 void C4Network2Res::RemoveCChunks(ClientChunks *pChunks)

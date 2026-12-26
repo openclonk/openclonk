@@ -296,6 +296,7 @@ protected:
 	void ClearLoad();
 
 	void RemoveLoad(C4Network2ResLoad *pLoad);
+	bool RemoveLostLoads();
 	void RemoveCChunks(ClientChunks *pChunks);
 
 	bool OptimizeStandalone(bool fSilent);

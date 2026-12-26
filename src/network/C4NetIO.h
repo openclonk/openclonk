@@ -223,6 +223,8 @@ public:
 	public:
 		virtual bool OnConn(const addr_t &AddrPeer, const addr_t &AddrConnect, const addr_t *pOwnAddr, C4NetIO *pNetIO) { return true; }
 		virtual void OnDisconn(const addr_t &AddrPeer, C4NetIO *pNetIO, const char *szReason) { }
+		// called after OnDisconn if the peer closed or reset the connection (TCP only; not if it was lost, or closed by us)
+		virtual void OnPeerClosed(const addr_t &AddrPeer, C4NetIO *pNetIO) { }
 		virtual void OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO) = 0;
 		virtual ~CBClass() = default;
 	};
@@ -658,6 +660,7 @@ public:
 	bool GetStatistic(int *pBroadcastRate) override;
 	bool GetConnStatistic(const addr_t &addr, int *pIRate, int *pORate, int *pLoss) override;
 	bool GetConnRTT(const addr_t &addr, int *pRTT);
+	C4TimeMilliseconds GetLastRecvTime(const addr_t &addr); // (by network thread)
 	void ClearStatistic() override;
 
 protected:
@@ -869,6 +872,9 @@ protected:
 		C4TimeMilliseconds tConnSent{C4TimeMilliseconds::PositiveInfinity};
 		bool fConnSampleValid{false};
 
+		// last time anything was received, even if it could not be delivered yet
+		C4TimeMilliseconds tLastRecv{C4TimeMilliseconds::NegativeInfinity};
+
 		// timeout time.
 		C4TimeMilliseconds tTimeout;
 		unsigned int iRetries;
@@ -930,6 +936,7 @@ protected:
 		int GetLoss() const { return iLoss; }
 		bool HasRTT() const { return fHasRTT.load(std::memory_order_relaxed); }
 		int GetSRTT() const { return iSRTT.load(std::memory_order_relaxed); }
+		C4TimeMilliseconds GetLastRecvTime() const { return tLastRecv; }
 		void ClearStatistics();
 
 	protected:
