@@ -107,6 +107,13 @@ class C4Landscape
 	struct P;
 	std::unique_ptr<P> p;
 
+	// Change tracking for solid masks: every tile stores the serial of its last change.
+	static const int32_t ChangeTileSize = 32;
+	uint64_t ChangeSerial = 1; // NoSave // not in P, because it must keep growing when the landscape is recreated
+	uint32_t InstabilityCount = 0; // NoSave // number of times an instability check had any effect
+	void MarkAllChanged();
+	template<typename Fn> void ForChangeTiles(const C4Rect &rect, Fn fn) const;
+
 public:
 	C4Landscape();
 	~C4Landscape();
@@ -266,6 +273,12 @@ public:
 
 	void CheckInstabilityRange(int32_t tx, int32_t ty);
 	bool CheckInstability(int32_t tx, int32_t ty, int32_t recursion_count=0);
+
+	void MarkChanged(const C4Rect &rect); // record that foreground pixels in this area may have changed
+	bool HasChangedSince(const C4Rect &rect, uint64_t serial) const; // may any foreground pixel in this area have changed after GetNextChangeSerial returned this serial?
+	uint64_t GetNextChangeSerial() { return ChangeSerial++; }
+	uint32_t GetInstabilityCount() const { return InstabilityCount; }
+	bool PauseChangeTracking = false; // set while a solid mask is taken out and put back in place
 
 	bool ClearPix(int32_t tx, int32_t ty);	// also used by mass mover (corrode)
 

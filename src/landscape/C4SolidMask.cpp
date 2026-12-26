@@ -29,6 +29,21 @@
 #include "object/C4Object.h"
 
 
+// Mask buffers use local, contiguous coordinates even across world seams.
+template<typename Fn>
+static void ForMaskOverlap(C4Rect mask, C4Rect area, Fn fn)
+{
+	const auto &land = C4Landscape::Active();
+	if (land.XAxis.period) area.Wdt = std::min(area.Wdt, land.XAxis.period);
+	if (land.YAxis.period) area.Hgt = std::min(area.Hgt, land.YAxis.period);
+	land.ForEachImage(mask.x, mask.y, mask.Wdt, mask.Hgt, area.x, area.y,
+	                  area.x + area.Wdt, area.y + area.Hgt, [&](int dx, int dy)
+	{
+		C4Rect clip(area.x + dx, area.y + dy, area.Wdt, area.Hgt);
+		if (clip.Overlap(mask)) fn(clip);
+	});
+}
+
 void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRestoreAttachment)
 {
 	// If not put, put mask to background,
@@ -46,6 +61,10 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 	{
 		// Regular Put: Update MaskPutRect and MaskPutRotation
 		MaskPutRotation = pForObject->GetR();
+		MaskPutX = pForObject->GetX();
+		MaskPutY = pForObject->GetY();
+		MaskPutMaterial = MaskMaterial;
+		Overlapping = false;
 		pClipRect = &MaskPutRect;
 		RegularPut = true;
 	}
@@ -70,6 +89,20 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 		MaskPutRect.ty = MaskPutRect.y - y;
 		MaskPutRect.Wdt = land.XAxis.period ? std::min(w, land.GetWidth()) : std::min(x + w, land.GetWidth()) - MaskPutRect.x;
 		MaskPutRect.Hgt = land.YAxis.period ? std::min(h, land.GetHeight()) : std::min(y + h, land.GetHeight()) - MaskPutRect.y;
+	};
+	// Store the background pixel below a mask pixel
+	auto storeBackground = [&](uint8_t &stored, uint8_t background)
+	{
+		// If MCVehic, also store in initial put, but won't be used in restore
+		// do not overwrite current value in re-put issued by SolidMask-remover
+		if (IsSomeVehicle(background))
+		{
+			if (!RegularPut) return;
+			Overlapping = true;
+		}
+		// below another mask, and that one is gone or replaced
+		if (RegularPut && IsSomeVehicle(stored) && background != MaskMaterial) Disturbed = true;
+		stored = background;
 	};
 	// Put mask pixels
 	int xcnt,ycnt,iTx,iTy;
@@ -101,10 +134,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 					{
 						// get background pixel
 						byPixel=C4Game::Active().Landscape.GetPix(iTx,iTy);
-						// store it. If MCVehic, also store in initial put, but won't be used in restore
-						// do not overwrite current value in re-put issued by SolidMask-remover
-						if (!IsSomeVehicle(byPixel) || RegularPut)
-							pSolidMaskMatBuff[(ycnt+pClipRect->ty)*MatBuffPitch+xcnt+pClipRect->tx]=byPixel;
+						storeBackground(pSolidMaskMatBuff[(ycnt+pClipRect->ty)*MatBuffPitch+xcnt+pClipRect->tx], byPixel);
 					}
 					// and set mask
 					C4Game::Active().Landscape.SetPix2(iTx,iTy,MaskMaterial,C4Game::Active().Landscape.Transparent);
@@ -160,10 +190,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 					{
 						// get background pixel
 						byPixel=C4Game::Active().Landscape.GetPix(iTx,iTy);
-						// store it. If MCVehic, also store in initial put, but won't be used in restore
-						// do not overwrite current value in re-put issued by SolidMask-remover
-						if (!IsSomeVehicle(byPixel) || RegularPut)
-							pSolidMaskMatBuff[i + xcnt] = byPixel;
+						storeBackground(pSolidMaskMatBuff[i + xcnt], byPixel);
 					}
 					// set mask pix
 					C4Game::Active().Landscape.SetPix2(iTx, iTy, MaskMaterial, C4Game::Active().Landscape.Transparent);
@@ -180,6 +207,10 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 	}
 	// Store mask put status
 	MaskPut=true;
+	// masks that share pixels take turns in owning the background, so none of them can rest
+	if (RegularPut && Overlapping)
+		for (C4SolidMask *pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
+			if (pSolid->MaskPut) ForMaskOverlap(pSolid->MaskPutRect, MaskPutRect, [&](const C4Rect &) { pSolid->Settled = false; });
 	// restore attached object positions if moved
 	if (fRestoreAttachment && iAttachingObjectsCount)
 	{
@@ -238,21 +269,6 @@ int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 	}
 }
 
-// Mask buffers use local, contiguous coordinates even across world seams.
-template<typename Fn>
-static void ForMaskOverlap(C4Rect mask, C4Rect area, Fn fn)
-{
-	const auto &land = C4Landscape::Active();
-	if (land.XAxis.period) area.Wdt = std::min(area.Wdt, land.XAxis.period);
-	if (land.YAxis.period) area.Hgt = std::min(area.Hgt, land.YAxis.period);
-	land.ForEachImage(mask.x, mask.y, mask.Wdt, mask.Hgt, area.x, area.y,
-	                  area.x + area.Wdt, area.y + area.Hgt, [&](int dx, int dy)
-	{
-		C4Rect clip(area.x + dx, area.y + dy, area.Wdt, area.Hgt);
-		if (clip.Overlap(mask)) fn(clip);
-	});
-}
-
 void C4SolidMask::Remove(bool fBackupAttachment, bool fCauseInstability)
 {
 	// If put, restore background pixels from buffer
@@ -278,6 +294,7 @@ void C4SolidMask::Remove(bool fBackupAttachment, bool fCauseInstability)
 				// Non-SolidMask-pixels should not happen here, because all relevant landscape change routines should
 				// temp remove SolidMasks before
 				assert(IsSomeVehicle(C4Game::Active().Landscape._GetPix(iTx,iTy)));
+				if (C4Game::Active().Landscape._GetPix(iTx, iTy) != MaskPutMaterial) Disturbed = true;
 				if (IsSomeVehicle(C4Game::Active().Landscape._GetPix(iTx, iTy)))
 					C4Game::Active().Landscape._SetPix2(iTx, iTy, *pPix, C4Game::Active().Landscape.Transparent);
 				// Instability
@@ -340,6 +357,28 @@ void C4SolidMask::Remove(bool fBackupAttachment, bool fCauseInstability)
 	}
 
 	CheckConsistency();
+}
+
+void C4SolidMask::Update(bool fRestoreAttachment)
+{
+	auto &land = C4Landscape::Active();
+	const bool in_place = MaskPut && !iAttachingObjectsCount && MaskPutMaterial == MaskMaterial && MaskPutRotation == pForObject->GetR()
+	                      && MaskPutX == pForObject->GetX() && MaskPutY == pForObject->GetY();
+	// Taking out a mask that rests has side effects only through the instability checks around its pixels. If they found
+	// nothing the last time and the landscape is still the same, they will find nothing again. They look at most three
+	// pixels far (CheckInstabilityRange).
+	if (in_place && Settled && !land.HasChangedSince(C4Rect(MaskPutRect.x - 3, MaskPutRect.y - 3, MaskPutRect.Wdt + 6, MaskPutRect.Hgt + 6), MaskPutSerial))
+		return;
+	const uint32_t instability_count = land.GetInstabilityCount();
+	Disturbed = false;
+	// A mask that returns to its place leaves the landscape as it was. Do not wake up its neighbours.
+	land.PauseChangeTracking = in_place;
+	Remove(false);
+	Put(true, nullptr, fRestoreAttachment);
+	land.PauseChangeTracking = false;
+	if (in_place && Disturbed) land.MarkChanged(MaskPutRect);
+	Settled = in_place && !Disturbed && !Overlapping && instability_count == land.GetInstabilityCount();
+	MaskPutSerial = land.GetNextChangeSerial();
 }
 
 void C4SolidMask::Draw(C4TargetFacet &cgo)
@@ -438,7 +477,10 @@ C4SolidMask::C4SolidMask(C4Object *pForObject) : pForObject(pForObject)
 	MaskRemovalY = 0;
 	ppAttachingObjects.reset();
 	iAttachingObjectsCount=iAttachingObjectsCapacity=0;
-	MaskMaterial=MCVehic;
+	MaskMaterial=MaskPutMaterial=MCVehic;
+	MaskPutX = MaskPutY = 0;
+	MaskPutSerial = 0;
+	Settled = Overlapping = Disturbed = false;
 	// Update linked list
 	Next = nullptr;
 	Prev = Last;
@@ -501,6 +543,12 @@ void C4SolidMask::PutSolidMasks(const C4Rect &SolidMaskRect)
 	}
 }
 
+void C4SolidMask::InvalidateSolidMasks()
+{
+	for (C4SolidMask *pSolid = C4SolidMask::First; pSolid; pSolid = pSolid->Next)
+		pSolid->MaskPutMaterial = 0; // never the material of a mask
+}
+
 C4SolidMask * C4SolidMask::First = nullptr;
 C4SolidMask * C4SolidMask::Last = nullptr;
 
@@ -542,6 +590,10 @@ std::unique_ptr<CSurface8> C4SolidMask::LoadMaskFromFile(class C4Group &hGroup, 
 
 void C4SolidMask::SetHalfVehicle(bool set)
 {
-	MaskMaterial = set ? MCHalfVehic : MCVehic;
+	const uint8_t material = set ? MCHalfVehic : MCVehic;
+	if (material == MaskMaterial) return;
+	MaskMaterial = material;
+	// a neighbour that takes its mask out and in also puts parts of this one again
+	if (MaskPut) C4Landscape::Active().MarkChanged(MaskPutRect);
 	// TODO: Redraw
 }
