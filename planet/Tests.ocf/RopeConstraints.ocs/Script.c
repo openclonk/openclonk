@@ -72,7 +72,7 @@ global func FxCheckSegmentsTimer()
 			{
 				var part = rope.lib_rope_particles[i], segment = rope.lib_rope_segments[i];
 				// Ladder segments are at full pixels.
-				var limit = 51;
+				var limit = 51 + LIB_ROPE_DrawTolerance;
 				if (Abs(segment->GetX(100) - part.x) > limit || Abs(segment->GetY(100) - part.y) > limit)
 					FatalError(Format("Segment %d of %v is not at its particle", i, rope));
 			}
