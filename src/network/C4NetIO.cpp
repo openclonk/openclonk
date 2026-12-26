@@ -1158,7 +1158,13 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 			// socket was closed?
 			if (wsaEvents.lNetworkEvents & FD_CLOSE)
 			{
-				const int iErrCode = wsaEvents.iErrorCode[FD_CLOSE_BIT];
+				int iErrCode = wsaEvents.iErrorCode[FD_CLOSE_BIT];
+				// The event reports a reset as "aborted", but also a timeout or a
+				// failure on our side. Reading from the socket tells them apart.
+				char cDummy;
+				if (iErrCode == WSAECONNABORTED && pPeer->Open())
+					if (::recv(sock, &cDummy, 1, 0) == SOCKET_ERROR && HaveConnResetError())
+						iErrCode = WSAECONNRESET;
 				const char *szReason = iErrCode ? GetSocketErrorMsg(iErrCode) : "closed by peer";
 				// close socket
 				pPeer->Close();
