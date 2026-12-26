@@ -382,13 +382,9 @@ void C4Object::UpdateSolidMask(bool fRestoreAttachedObjects)
 		{
 			pSolidMaskData = std::make_unique<C4SolidMask>(this);
 		}
-		else
-		{
-			pSolidMaskData->Remove(false);
-		}
 		// Before the mask is put, or a new one would be fully solid until the next update
 		SetHalfVehicleSolidMask(HalfVehicleSolidMask);
-		pSolidMaskData->Put(true, nullptr, fRestoreAttachedObjects);
+		pSolidMaskData->Update(fRestoreAttachedObjects);
 	}
 	// Otherwise, remove and destroy mask
 	else

@@ -69,6 +69,8 @@ struct C4Landscape::P
 	bool Pix2Light[C4M_MaxTexIndex];
 	int32_t PixCntPitch = 0;
 	std::vector<uint8_t> PixCnt;
+	int32_t ChangeTilePitch = 0;
+	std::vector<uint64_t> ChangeTiles; // NoSave // serial of the last change per tile
 	std::array<C4Rect, C4LS_MaxRelights> Relights;
 	mutable std::array<std::unique_ptr<uint8_t[]>, C4M_MaxTexIndex> BridgeMatConversion; // NoSave //
 
@@ -898,6 +900,8 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 	// set 8bpp-surface only!
 	p->Surface8->SetPix(x, y, fgPix);
 	p->Surface8Bkg->SetPix(x, y, bgPix);
+	if (!PauseChangeTracking && !p->ChangeTiles.empty())
+		p->ChangeTiles[y / ChangeTileSize * p->ChangeTilePitch + x / ChangeTileSize] = ChangeSerial;
 	// note for relight
 	if (p->pLandscapeRender)
 	{
@@ -930,12 +934,17 @@ bool C4Landscape::CheckInstability(int32_t tx, int32_t ty, int32_t recursion_cou
 	if (MatValid(mat)) {
 		const C4Material &material = C4Game::Active().MaterialMap.Map[mat];
 		if (material.Instable)
+		{
+			++InstabilityCount;
 			return C4Game::Active().MassMover.Create(tx, ty);
+		}
 		// Get rid of single pixels
 		else if (DensitySolid(material.Density) && !material.KeepSinglePixels && recursion_count < 10)
 			if ((!::GBackSolid(tx, ty + 1)) + (!::GBackSolid(tx, ty - 1)) + (!::GBackSolid(tx + 1, ty)) + (!::GBackSolid(tx - 1, ty)) >= 3)
 			{
+				++InstabilityCount;
 				if (!ClearPix(tx, ty)) return false;
+				MarkChanged(C4Rect(tx, ty, 1, 1));
 				// Diggable material drops; other material just gets removed
 				if (material.DigFree) C4Game::Active().PXS.Create(mat, itofix(tx), itofix(ty));
 				// check other pixels around this
@@ -961,6 +970,39 @@ void C4Landscape::CheckInstabilityRange(int32_t tx, int32_t ty)
 		CheckInstability(tx + 1, ty);
 	}
 }
+
+template<typename Fn>
+void C4Landscape::ForChangeTiles(const C4Rect &rect, Fn fn) const
+{
+	if (p->ChangeTiles.empty()) return;
+	ForLandscapeRect(*this, rect, [&](C4Rect part)
+	{
+		part.Intersect(C4Rect(0, 0, GetWidth(), GetHeight()));
+		if (!part.Wdt || !part.Hgt) return;
+		for (int32_t y = part.y / ChangeTileSize; y <= (part.y + part.Hgt - 1) / ChangeTileSize; ++y)
+			for (int32_t x = part.x / ChangeTileSize; x <= (part.x + part.Wdt - 1) / ChangeTileSize; ++x)
+				fn(p->ChangeTiles[y * p->ChangeTilePitch + x]);
+	});
+}
+
+void C4Landscape::MarkChanged(const C4Rect &rect)
+{
+	ForChangeTiles(rect, [this](uint64_t &tile) { tile = ChangeSerial; });
+}
+
+void C4Landscape::MarkAllChanged()
+{
+	p->ChangeTilePitch = (GetWidth() + ChangeTileSize - 1) / ChangeTileSize;
+	p->ChangeTiles.assign(p->ChangeTilePitch * ((GetHeight() + ChangeTileSize - 1) / ChangeTileSize), ChangeSerial);
+}
+
+bool C4Landscape::HasChangedSince(const C4Rect &rect, uint64_t serial) const
+{
+	bool changed = p->ChangeTiles.empty();
+	ForChangeTiles(rect, [&](uint64_t tile) { changed |= tile > serial; });
+	return changed;
+}
+
 void C4Landscape::DrawMaterialRect(int32_t mat, int32_t tx, int32_t ty, int32_t wdt, int32_t hgt)
 {
 	int32_t cx, cy;
@@ -1425,6 +1467,7 @@ void C4Landscape::Clear(bool fClearMapCreator, bool fClearSky, bool fClearRender
 	// clear pixel count
 	p->PixCnt.clear();
 	p->PixCntPitch = 0;
+	p->ChangeTiles.clear();
 	// clear bridge material conversion temp buffers
 	for (auto &conv : p->BridgeMatConversion)
 		conv.reset();
@@ -1637,6 +1680,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	int32_t PixCntWidth = (GetWidth() + 16) / 17;
 	p->PixCntPitch = (GetHeight() + 14) / 15;
 	p->PixCnt.resize(PixCntWidth * p->PixCntPitch);
+	MarkAllChanged();
 
 	// map to big surface and sectionize it
 	// (not for shaders though - they require continous textures)
@@ -4074,6 +4118,7 @@ void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool
 		BoundingBox.Intersect(C4Rect(0, 0, Width, Height));
 		if (!BoundingBox.Wdt || !BoundingBox.Hgt) return;
 	}
+	d->MarkChanged(BoundingBox);
 	if (pLandscapeRender)
 	{
 		// Include the material bias on the opposite side of each seam.
@@ -4372,6 +4417,8 @@ void C4Landscape::UpdatePixMaps()
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? C4Game::Active().MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (C4Game::Active().MaterialMap.Map[p->Pix2Mat[i]].Light>0);
 	p->Pix2Place[0] = 0;
+	// pixels may have got other materials
+	if (!p->ChangeTiles.empty()) MarkAllChanged();
 	// clear bridge mat conversion buffers
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);
 }
