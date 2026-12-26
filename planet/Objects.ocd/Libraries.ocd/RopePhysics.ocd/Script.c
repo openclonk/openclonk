@@ -9,6 +9,7 @@
 static const LIB_ROPE_Iterations = 10;
 static const LIB_ROPE_Precision = 100;
 static const LIB_ROPE_SegmentLength = 5;
+static const LIB_ROPE_DrawTolerance = 2; // Segments follow their particle if it moved further than this (in 1/LIB_ROPE_Precision pixels).
 static const LIB_ROPE_LandscapeMoveDirs = [[0, 1], [1, 0], [1, 1], [0, 2], [1, 2], [2, 0], [2, 1], [2, 2], [0, 3], [1, 3], [2, 3], [3, 0], [3, 1], [3, 2], [0, 4], 
                                            [1, 4], [2, 4], [3, 3], [4, 0], [4, 1], [4, 2], [0, 5], [1, 5], [2, 5], [3, 4], [3, 5], [4, 3], [4, 4], [5, 0], [5, 1], 
                                            [5, 2], [5, 3], [0, 6], [1, 6], [2, 6], [3, 6], [4, 5], [5, 4], [6, 0], [6, 1], [6, 2], [6, 3], [0, 7], [1, 7], [2, 7], 
@@ -332,7 +333,7 @@ private func UpdateSegmentOverlays() { }
 private func UpdateLines() {}
 
 // Returns for every segment whether it has to be drawn again, i.e. whether its own particle or one of the two before it
-// moved or one of the rope ends turned. UpdateLines can skip all other segments.
+// moved noticeably or one of the rope ends turned. UpdateLines can skip all other segments.
 private func GetChangedSegments()
 {
 	var rotation = 0;
@@ -346,8 +347,9 @@ private func GetChangedSegments()
 	var changed = [], moved, moved_1 = false, moved_2 = false;
 	for (var i = 0; i < lib_rope_particle_count; i++)
 	{
+		// Even a resting rope trembles by some hundredths of a pixel.
 		var part = lib_rope_particles[i];
-		moved = part.x != part.drawn_x || part.y != part.drawn_y;
+		moved = part.drawn_x == nil || Abs(part.x - part.drawn_x) > LIB_ROPE_DrawTolerance || Abs(part.y - part.drawn_y) > LIB_ROPE_DrawTolerance;
 		if (moved)
 		{
 			part.drawn_x = part.x;
