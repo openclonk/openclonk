@@ -634,34 +634,15 @@ bool C4PlayerList::HasPlayerInTeamSelection()
 void C4PlayerList::RecheckPlayerSort(C4Player *pForPlayer)
 {
 	if (!pForPlayer || !First) return;
-	int iNumber = pForPlayer->Number;
-	// get entry that should be the previous
-	// (use '<=' to run past pForPlayer itself)
-	C4Player *pPrev = First;
-	while (pPrev->Next && pPrev->Next->Number <= iNumber)
-		pPrev=pPrev->Next;
-	// if it's correctly sorted, pPrev should point to pForPlayer itself
-	if (pPrev == pForPlayer) return;
-	// otherwise, pPrev points to the entry that should be the new previous
-	// or to First if pForPlayer should be the head entry
-	// re-link it there
-	// first remove from old link pos
-	C4Player **pOldLink = &First;
-	while (*pOldLink && *pOldLink != pForPlayer) pOldLink = &((*pOldLink)->Next);
-	if (*pOldLink) *pOldLink = pForPlayer->Next;
-	// then link into new
-	if (pPrev == First && pPrev->Number > iNumber)
-	{
-		// at head
-		pForPlayer->Next = pPrev;
-		First = pForPlayer;
-	}
-	else
-	{
-		// after prev
-		pForPlayer->Next = pPrev->Next;
-		pPrev->Next = pForPlayer;
-	}
+	// unlink the player, so that all others are in order
+	C4Player **pLink = &First;
+	while (*pLink && *pLink != pForPlayer) pLink = &((*pLink)->Next);
+	if (*pLink) *pLink = pForPlayer->Next;
+	// then link it in behind the last player with a lower number
+	pLink = &First;
+	while (*pLink && (*pLink)->Number <= pForPlayer->Number) pLink = &((*pLink)->Next);
+	pForPlayer->Next = *pLink;
+	*pLink = pForPlayer;
 }
 
 int32_t ValidPlr(int32_t plr)

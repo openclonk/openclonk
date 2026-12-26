@@ -1,4 +1,5 @@
-/* Many players with different hostilities. Loading the game must restore them,
+/* Many players with different hostilities. They must be in the order of their
+   numbers, and loading the game must restore them,
    see tools/ci_savegame.py, which saves at frame 100. */
 
 // Numbers of the players that each player is hostile to
@@ -42,8 +43,11 @@ func CheckPlayers()
 {
 	if (GetPlayerCount() != GetLength(HOSTILITIES)) FatalError(Format("%d players", GetPlayerCount()));
 	for (var player = 0; player < GetLength(HOSTILITIES); player++)
+	{
+		if (GetPlayerByIndex(player) != player) FatalError(Format("Player %d at index %d", GetPlayerByIndex(player), player));
 		for (var opponent = 0; opponent < GetLength(HOSTILITIES); opponent++)
 			if (Hostile(player, opponent, true) != (GetIndexOf(HOSTILITIES[player], opponent) != -1))
 				FatalError(Format("Wrong hostility of player %d towards player %d", player, opponent));
+	}
 	Log("Players checked");
 }
