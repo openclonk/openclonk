@@ -114,6 +114,10 @@ C4StringTable::C4StringTable()
 	P[P_Hgt] = "Hgt";
 	P[P_wdt] = "wdt";
 	P[P_hgt] = "hgt";
+	P[P_oldx] = "oldx";
+	P[P_oldy] = "oldy";
+	P[P_mass] = "mass";
+	P[P_friction] = "friction";
 	P[P_Vertices] = "Vertices";
 	P[P_Edges] = "Edges";
 	P[P_LineWidth] = "LineWidth";

@@ -747,6 +747,73 @@ static long FnDistance(C4PropList * _this, long iX1, long iY1, long iX2, long iY
 	return Distance(iX1,iY1,iX2,iY2);
 }
 
+// One pass of the length constraint of Library_Rope over all neighbouring rope particles, which are
+// proplists with x, y and mass. Pulls particles together that are further apart than segment_length
+// (last_length for the final pair). Integers only, with the overflow behaviour of script operators:
+// ropes are part of the synchronized game state.
+static void FnConstrainRopeLength(C4PropList * _this, C4ValueArray *particles, int32_t segment_length, int32_t last_length)
+{
+	if (!particles) throw C4AulExecError("ConstrainRopeLength: no particles given");
+	struct Particle
+	{
+		C4PropList *props{nullptr};
+		int32_t x{0}, y{0}, mass{0};
+		bool moved{false};
+
+		void Load(const C4Value &value)
+		{
+			props = value.getPropList();
+			if (!props) throw C4AulExecError("ConstrainRopeLength: particle is not a proplist");
+			if (props->IsFrozen()) throw C4AulExecError("ConstrainRopeLength: particle is readonly");
+			x = props->GetPropertyInt(P_x);
+			y = props->GetPropertyInt(P_y);
+			mass = props->GetPropertyInt(P_mass);
+			moved = false;
+		}
+		void Move(int32_t dx, int32_t dy)
+		{
+			if (!mass) return;
+			x = WrappingAdd(x, WrappingMul(dx, mass));
+			y = WrappingAdd(y, WrappingMul(dy, mass));
+			moved = true;
+		}
+		void Store()
+		{
+			if (!moved) return;
+			props->SetProperty(P_x, C4VInt(x));
+			props->SetProperty(P_y, C4VInt(y));
+		}
+	};
+	const int32_t count = particles->GetSize();
+	if (count < 2) return;
+	Particle part, next;
+	part.Load(particles->GetItem(0));
+	for (int32_t i = 1; i < count; ++i, part = next)
+	{
+		next.Load(particles->GetItem(i));
+		const int32_t rest_length = (i == count - 1) ? last_length : segment_length;
+		int32_t dx = WrappingSub(next.x, part.x);
+		int32_t dy = WrappingSub(next.y, part.y);
+		const int32_t length = FnSqrt(nullptr, WrappingAdd(WrappingMul(dx, dx), WrappingMul(dy, dy)));
+		if (length >= rest_length)
+		{
+			const int32_t divisor = WrappingMul(length, WrappingAdd(part.mass, next.mass));
+			if (!divisor)
+			{
+				part.Store();
+				throw C4AulExecError("ConstrainRopeLength: division by zero");
+			}
+			const int32_t stretch = WrappingSub(length, rest_length);
+			dx = int64_t(WrappingMul(dx, stretch)) / divisor;
+			dy = int64_t(WrappingMul(dy, stretch)) / divisor;
+			part.Move(dx, dy);
+			next.Move(WrappingSub(0, dx), WrappingSub(0, dy));
+		}
+		part.Store();
+	}
+	next.Store();
+}
+
 static long FnBoundBy(C4PropList * _this, long iVal, long iRange1, long iRange2)
 {
 	return Clamp(iVal,iRange1,iRange2);
@@ -1190,6 +1257,7 @@ void InitCoreFunctionMap(C4AulScriptEngine *pEngine)
 	F(RegexMatch);
 	F(RegexSplit);
 	F(Distance);
+	F(ConstrainRopeLength);
 	F(Angle);
 	F(GetChar);
 	F(GetType);

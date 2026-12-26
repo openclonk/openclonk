@@ -25,6 +25,8 @@ local lib_rope_segments;       // List of rope segments.
 local lib_rope_objects;        // List of rope objects, first entry is the start of the rope, second entry is the end of the rope; format for entry: [object, bool fixed].
 local lib_rope_length_auto;    // Automatic rope length (true/false).
 local lib_rope_max_length;     // Maximum rope length.
+local lib_rope_redraw;         // Set to draw all segments again, even if no particle moved.
+local lib_rope_drawn_rotation; // Rotation of the rope ends when the segments were drawn.
 
 public func GetRopeGravity()
 {
@@ -329,6 +331,35 @@ private func UpdateSegmentOverlays() { }
 */
 private func UpdateLines() {}
 
+// Returns for every segment whether it has to be drawn again, i.e. whether its own particle or one of the two before it
+// moved or one of the rope ends turned. UpdateLines can skip all other segments.
+private func GetChangedSegments()
+{
+	var rotation = 0;
+	for (var end in lib_rope_objects)
+		if (end[0])
+			rotation = rotation * 360 + end[0]->GetR();
+	var redraw = lib_rope_redraw || rotation != lib_rope_drawn_rotation;
+	lib_rope_drawn_rotation = rotation;
+	lib_rope_redraw = false;
+
+	var changed = [], moved, moved_1 = false, moved_2 = false;
+	for (var i = 0; i < lib_rope_particle_count; i++)
+	{
+		var part = lib_rope_particles[i];
+		moved = part.x != part.drawn_x || part.y != part.drawn_y;
+		if (moved)
+		{
+			part.drawn_x = part.x;
+			part.drawn_y = part.y;
+		}
+		changed[i] = redraw || moved || moved_1 || moved_2;
+		moved_2 = moved_1;
+		moved_1 = moved;
+	}
+	return changed;
+}
+
 // The procedure of a time step. Should be called with a timercall or an effect!
 public func TimeStep()
 {
@@ -370,19 +401,16 @@ private func Verlet()
 	for (var i = 0; i < 2; i++ || j--)
 		SetParticleToObject(j, i);
 
-	// Verlet
-	var start = 1;
-	for (var i = start; i < lib_rope_particle_count; i++)
+	// Get the speed out of the distance moved relative to the last position.
+	for (var i = 1; i < lib_rope_particle_count; i++)
 	{
 		var part = lib_rope_particles[i];
-		var temp_x = part.x;
-		var temp_y = part.y;
-		// Verlet step, get speed out of distance moved relativ to the last position.
-		lib_rope_particles[i].x += part.x - part.oldx + part.accx;
-		lib_rope_particles[i].y += part.y - part.oldy + part.accy;
-		lib_rope_particles[i].oldx = temp_x;
-		lib_rope_particles[i].oldy = temp_y;
-		lib_rope_particles[i].friction = 0;
+		var x = part.x, y = part.y;
+		part.x = x + x - part.oldx + part.accx;
+		part.y = y + y - part.oldy + part.accy;
+		part.oldx = x;
+		part.oldy = y;
+		part.friction = 0;
 	}
 	return;
 }
@@ -418,12 +446,12 @@ private func SatisfyConstraints()
 	}
 	// Apply friction for those who have the notifier for it.
 	// Friction just means that the velocity is divided by 2 to simulate a frictional force.
-	for (var i = 0; i < lib_rope_particle_count; i++)
+	for (var part in lib_rope_particles)
 	{
-		if (!lib_rope_particles[i].friction)
+		if (!part.friction)
 			continue;
-		lib_rope_particles[i].oldx = (lib_rope_particles[i].oldx + lib_rope_particles[i].x) / 2;
-		lib_rope_particles[i].oldy = (lib_rope_particles[i].oldy + lib_rope_particles[i].y) / 2;
+		part.oldx = (part.oldx + part.x) / 2;
+		part.oldy = (part.oldy + part.y) / 2;
 	}
 	return;
 }
@@ -440,75 +468,13 @@ public func ConstraintObjects()
 public func ConstraintLength()
 {
 	// Satisfy all stick constraints (move the particles to fit the length).
-	var normal_restlength = LIB_ROPE_SegmentLength * LIB_ROPE_Precision;
-	var restlength, invmass1, invmass2, delta1, delta2, delta_length;
-	for (var i = 0; i < lib_rope_particle_count - 1; i++)
-	{
-		// Keep length, normal length between two points.
-		restlength = normal_restlength;
-		if (i == lib_rope_particle_count - 2)
-			restlength = GetLastLength();
-		// Calculate difference.
-		delta1 = lib_rope_particles[i + 1].x - lib_rope_particles[i].x;
-		delta2 = lib_rope_particles[i + 1].y - lib_rope_particles[i].y;
-		delta_length = Sqrt(delta1**2 + delta2**2);
-		if (delta_length < restlength)
-			continue;			
-		// Get coordinates and inverse masses.
-		invmass1 = lib_rope_particles[i].mass;
-		invmass2 = lib_rope_particles[i + 1].mass;
-		delta1 = delta1 * (delta_length - restlength) / (delta_length * (invmass1 + invmass2));
-		delta2 = delta2 * (delta_length - restlength) / (delta_length * (invmass1 + invmass2));
-		// Set new positions.
-		lib_rope_particles[i    ].x += delta1 * invmass1;
-		lib_rope_particles[i    ].y += delta2 * invmass1;
-		lib_rope_particles[i + 1].x -= delta1 * invmass2;
-		lib_rope_particles[i + 1].y -= delta2 * invmass2;
-	}
-	return;
+	return ConstrainRopeLength(lib_rope_particles, LIB_ROPE_SegmentLength * LIB_ROPE_Precision, GetLastLength());
 }
 
 public func ConstraintLandscape()
 {
-	for (var i = 0; i < lib_rope_particle_count; i++)
-	{
-		// Don't touch the ground.
-		if (GBackSolid(GetPartX(i) - GetX(), GetPartY(i) - GetY()))
-		{
-			// Moving left?
-			var xdir = -1;
-			if (lib_rope_particles[i].x < lib_rope_particles[i].oldx)
-				xdir = 1;
-			var ydir = -1;
-			// Moving up?
-			if (lib_rope_particles[i].y < lib_rope_particles[i].oldy)
-				ydir = 1;
-			var found = false;
-			// Look for all possible places where the particle could move (from nearest to furthest).
-			for (var pos in LIB_ROPE_LandscapeMoveDirs)
-			{
-				if (!GBackSolid(GetPartX(i) - GetX() + xdir * pos[0], GetPartY(i) - GetY() + ydir * pos[1]))
-				{
-					// Calculate the new position (if we don't move in a direction don't overwrite the old value).
-					if (pos[0])
-						lib_rope_particles[i].x = (GetPartX(i) + xdir * pos[0]) * LIB_ROPE_Precision - xdir * LIB_ROPE_Precision / 2 + xdir;
-					if (pos[1])
-						lib_rope_particles[i].y = (GetPartY(i) + ydir * pos[1]) * LIB_ROPE_Precision - ydir * LIB_ROPE_Precision / 2 + ydir;
-					// Notifier for applying friction after the constraints.
-					lib_rope_particles[i].friction = 1; 
-					found = true;
-					break;
-				}
-			}
-			// No possibility to move the particle out? Then reset it. The old position should be valid.
-			if (!found)
-			{
-				lib_rope_particles[i].x = lib_rope_particles[i].oldx;
-				lib_rope_particles[i].y = lib_rope_particles[i].oldy;	
-			}
-		}
-	}
-	return;
+	// Move all particles out of the ground.
+	return ConstrainRopeLandscape(lib_rope_particles, LIB_ROPE_Precision, LIB_ROPE_LandscapeMoveDirs);
 }
 
 // Returns the length of the rope.

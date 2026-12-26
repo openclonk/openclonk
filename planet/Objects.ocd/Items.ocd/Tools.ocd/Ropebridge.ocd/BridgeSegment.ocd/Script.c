@@ -61,11 +61,13 @@ public func LoosePlank()
 	SetGraphics(nil, nil, 6);
 }
 
-public func GetLoadWeight()
+public func GetLoadWeight(bool unloaded)
 {
 	if (!has_plank)
 		return 10;
 	var weight = 50;
+	if (unloaded)
+		return weight;
 	for (var obj in FindObjects(Find_AtRect(-3, -10, 6, 10), Find_Exclude(this), Find_NoContainer()))
 		if (obj->GetID() != Ropebridge_Segment && obj->GetID() != Ropebridge_Post && obj->GetID() != BridgePlank)
 			if (obj->GetContact(-1, 8))
