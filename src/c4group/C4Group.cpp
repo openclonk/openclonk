@@ -1270,7 +1270,7 @@ bool C4Group::Save(bool reopen)
 	C4GroupHeader header_buffer = Head;
 	MemScramble((uint8_t*)&header_buffer, sizeof(C4GroupHeader));
 	if (!temp_file.Write((uint8_t*)&header_buffer, sizeof(C4GroupHeader))
-	 || !temp_file.Write((uint8_t*)save_core.data(), Head.Entries*sizeof(C4GroupEntryCore)))
+	 || (!save_core.empty() && !temp_file.Write((uint8_t*)save_core.data(), Head.Entries*sizeof(C4GroupEntryCore))))
 	{
 		temp_file.Close();
 		return Error("Close: ...");
