@@ -19,10 +19,15 @@ with the same sync values (the ones the network compares to detect
 desyncs). A case can end the runs early, before ProfileSlice logs its
 checksum, then only the sync values are compared.
 
+A case can also play the scenario packed. The save is a packed group then,
+which is written in a different way than a folder.
+
 Every server process gets its own temp directory: the engine picks temp file
 names that processes running side by side can share.
 
-usage: ci_savegame.py <build dir> [--jobs=N] [seed:length:frame[:end frame] ...]
+usage: ci_savegame.py <build dir> [--jobs=N] [seed:length:frame[:end frame[:packed]] ...]
+
+An end frame of 0 is the end of the game, packed is 0 or 1.
 """
 import concurrent.futures
 import os
@@ -47,7 +52,7 @@ TIMEOUT = 300 * TIMEOUT_SCALE
 # objects. At frame 30 the eliminated player is still in the game. The
 # engine removes it at frame 59, so at frame 58 a resumed game that removed
 # it a frame or more too early is one object short.
-CASES = [(42, 1, 1000), (7, 1, 1500), (42, 1, 30, 58)]
+CASES = [(42, 1, 1000), (7, 1, 1500), (42, 1, 30, 58), (42, 1, 1000, 0, 1)]
 
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
 CHECKSUM = re.compile(r'ProfileSlice: checksum=(\d+)')
@@ -108,19 +113,27 @@ def sync_values(text):
 	return re.sub(r' Ctrl \d+', '', match.group(1)) if match else None
 
 
-def run(server, seed, length, frame, end=None):
+def run(server, seed, length, frame, end=None, packed=False):
 	"""Save at the given frame and resume, return (ok, message, logs)."""
 	userdata = make_userdata()
 	player = make_player(userdata)
 	try:
+		scenario = SCENARIO
+		if packed:
+			scenario = os.path.join(userdata, os.path.basename(SCENARIO))
+			shutil.copytree(SCENARIO, scenario)
+			c4group = os.path.join(os.path.dirname(server), 'c4group' + ('.exe' if WINDOWS else ''))
+			subprocess.run([c4group, scenario, '-p'], check=True, stdout=subprocess.DEVNULL)
 		save = os.path.join(userdata, 'Save.ocs')
 		quit = '--quit-after-frames=%d' % (end or end_frame(length))
 		saving = run_server(server, userdata, ['--seed=%d' % seed, '--scenpar=Length=%d' % length, quit,
-		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO, player], 'saving')
+		                                       '--save-at-frame=%d:%s' % (frame, save), scenario, player], 'saving')
 		logs = [('saving run', saving)]
 		problems = []
 		if 'Saved game at frame %d' % frame not in saving:
 			problems.append('no savegame written')
+		elif packed and not os.path.isfile(save):
+			problems.append('savegame is not packed')
 		else:
 			# Same seed: loading reseeds the random number generator with it.
 			# The player file is saved when the player is removed. After that
@@ -166,7 +179,9 @@ def main():
 	failed = False
 	for case, (ok, message, logs) in zip(cases, results):
 		seed, length, frame = case[:3]
-		ending = ', ended at frame %d' % case[3] if len(case) > 3 else ''
+		ending = ', ended at frame %d' % case[3] if len(case) > 3 and case[3] else ''
+		if len(case) > 4 and case[4]:
+			ending += ', packed'
 		print('seed %d, length %d, saved at frame %d%s: %s - %s' % (seed, length, frame, ending, message, 'ok' if ok else 'FAILED'))
 		if not ok:
 			failed = True

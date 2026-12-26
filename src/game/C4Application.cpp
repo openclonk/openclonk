@@ -1030,7 +1030,7 @@ void C4Application::SaveGameAtSyncPoint()
 	C4Game::Active().Synchronize(false, [this]
 	{
 		C4GameSaveSavegame save;
-		if (save.Save(SaveAtFramePath.c_str()))
+		if (save.Save(SaveAtFramePath.c_str()) && save.Close())
 			LogF("Saved game at frame %d to %s", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
 		else
 			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
