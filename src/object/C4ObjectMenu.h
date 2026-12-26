@@ -53,9 +53,9 @@ public:
 
 	enum CallbackType { CB_None=0, CB_Object, CB_Scenario };
 protected:
-	C4Object *Object;
-	C4Object *ParentObject;
-	C4Object *RefillObject;
+	C4ObjectPtr Object;
+	C4ObjectPtr ParentObject;
+	C4ObjectPtr RefillObject;
 	int32_t RefillObjectContentsCount;
 	CallbackType eCallbackType;
 	bool UserMenu; // set for script created menus; user menus do CloseQuery and MenuSelection callbacks

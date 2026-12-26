@@ -259,7 +259,7 @@ void C4ValueArray::SetItem(int32_t iElem, const C4Value &Value)
 // Keep explicit initial sizes exact, but amortize repeated appends.
 static int32_t GrownCapacity(int32_t capacity, int32_t required)
 {
-	return std::max(required, std::min<int32_t>(C4ValueArray::MaxSize, capacity + capacity / 2));
+	return std::max(required, std::min((int32_t)C4ValueArray::MaxSize, capacity + capacity / 2));
 }
 
 void C4ValueArray::SetSize(int32_t inSize)

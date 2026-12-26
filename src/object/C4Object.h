@@ -143,6 +143,7 @@ public:
 	uint32_t OCF;
 	int32_t Category;
 	C4ObjectPtr Contained;
+	bool PointedTo{false}; // Set by C4ObjectPtr and never reset: another object may hold a pointer to this one - NoSave
 	uint32_t Marker; // Rebuilt/transient search marker used by Objects::CrossCheck and C4FindObject - NoSave
 
 	// --- Position, velocity & adjacent render interpolation ---

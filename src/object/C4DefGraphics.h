@@ -260,7 +260,7 @@ public:
 	bool IsValid(const C4Object *pForObj) const;
 
 	C4DrawTransform *GetTransform() { return &Transform; }
-	C4Object *GetOverlayObject() const { return OverlayObj; }
+	const C4ObjectPtr &GetOverlayObject() const { return OverlayObj; }
 	int32_t GetID() const { return iID; }
 	void SetID(int32_t aID) { iID = aID; }
 	void SetPhase(int32_t iToPhase);
