@@ -74,7 +74,7 @@ public:
 	C4SolidMask * Next;
 
 	void Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRestoreAttachment);    // put mask to landscape
-	void Remove(bool fBackupAttachment); // remove mask from landscape
+	void Remove(bool fBackupAttachment, bool fCauseInstability = true); // remove mask from landscape
 	void Draw(C4TargetFacet &cgo);           // draw the solidmask (dbg display)
 
 	bool IsPut() { return MaskPut; }
