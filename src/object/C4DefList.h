@@ -31,9 +31,12 @@ public:
 public:
 	bool LoadFailure;
 	typedef std::map<C4ID, C4Def*> Table;
-	Table table;
+	Table table; // quick access by ID, always matches the list
 protected:
 	C4Def *FirstDef;
+	// Definitions by position in the list. Built by the first GetDef or GetDefCount
+	// after a change; every change of the list has to clear it.
+	std::vector<C4Def *> def_index;
 	// Localized names of definition parent groups that do not contain a definition themselves
 	// Loaded for editor definition list
 	std::map<std::string, std::string> localized_group_folder_names;
@@ -78,6 +81,9 @@ public:
 	float GetFontImageAspect(const char* szImageTag) override;
 private:
 	std::unique_ptr<StdMeshSkeletonLoader> SkeletonLoader;
+
+	const std::vector<C4Def *> &GetDefIndex();
+	bool Unlink(C4Def *def); // take a definition out of the list without deleting it
 };
 
 C4Def *C4Id2Def(C4ID id);

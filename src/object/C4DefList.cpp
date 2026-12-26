@@ -204,25 +204,33 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 	// Add new def
 	pDef->Next=FirstDef;
 	FirstDef=pDef;
+	table[pDef->id] = pDef;
+	def_index.clear();
 
 	return true;
 }
 
 bool C4DefList::Remove(C4ID id)
 {
-	C4Def *cdef,*prev;
-	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
-		if (cdef->id==id)
-		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
-			return true;
-		}
-	return false;
+	// Not ID2Def: this must also find a definition without an ID
+	Table::iterator it = table.find(id);
+	if (it == table.end()) return false;
+	C4Def *def = it->second;
+	table.erase(it);
+	Unlink(def);
+	delete def;
+	return true;
 }
 
 void C4DefList::Remove(C4Def *def)
+{
+	if (!Unlink(def)) return;
+	// A failed reload may have changed the ID, so the table entry cannot be found by it
+	BuildTable();
+	delete def;
+}
+
+bool C4DefList::Unlink(C4Def *def)
 {
 	C4Def *cdef,*prev;
 	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
@@ -230,9 +238,10 @@ void C4DefList::Remove(C4Def *def)
 		{
 			if (prev) prev->Next=cdef->Next;
 			else FirstDef=cdef->Next;
-			delete cdef;
-			return;
+			def_index.clear();
+			return true;
 		}
+	return false;
 }
 
 void C4DefList::Clear()
@@ -244,8 +253,9 @@ void C4DefList::Clear()
 		delete cdef;
 	}
 	FirstDef=nullptr;
-	// clear quick access table
+	// clear quick access tables
 	table.clear();
+	def_index.clear();
 	// clear localized group names table
 	localized_group_folder_names.clear();
 	// clear loaded skeletons
@@ -255,21 +265,8 @@ void C4DefList::Clear()
 C4Def* C4DefList::ID2Def(C4ID id)
 {
 	if (id==C4ID::None) return nullptr;
-	if (table.empty())
-	{
-		// table not yet built: search list
-		C4Def *cdef;
-		for (cdef=FirstDef; cdef; cdef=cdef->Next)
-			if (cdef->id==id) return cdef;
-	}
-	else
-	{
-		Table::const_iterator it = table.find(id);
-		if (it != table.end())
-			return it->second;
-	}
-	// none found
-	return nullptr;
+	Table::const_iterator it = table.find(id);
+	return it != table.end() ? it->second : nullptr;
 }
 
 C4Def * C4DefList::GetByName(const std::string & name)
@@ -286,24 +283,24 @@ int32_t C4DefList::GetIndex(C4ID id)
 	return -1;
 }
 
+const std::vector<C4Def *> &C4DefList::GetDefIndex()
+{
+	if (def_index.empty())
+		for (C4Def *def = FirstDef; def; def = def->Next)
+			def_index.push_back(def);
+	return def_index;
+}
+
 int32_t C4DefList::GetDefCount()
 {
-	C4Def *cdef; int32_t ccount=0;
-	for (cdef=FirstDef; cdef; cdef=cdef->Next)
-		ccount++;
-	return ccount;
+	return GetDefIndex().size();
 }
 
 C4Def* C4DefList::GetDef(int32_t iIndex)
 {
-	C4Def *pDef; int32_t iCurrentIndex;
-	if (iIndex<0) return nullptr;
-	for (pDef=FirstDef,iCurrentIndex=-1; pDef; pDef=pDef->Next)
-	{
-		iCurrentIndex++;
-		if (iCurrentIndex==iIndex) return pDef;
-	}
-	return nullptr;
+	const std::vector<C4Def *> &defs = GetDefIndex();
+	if (iIndex < 0 || static_cast<size_t>(iIndex) >= defs.size()) return nullptr;
+	return defs[iIndex];
 }
 
 std::vector<C4Def*> C4DefList::GetAllDefs(C4String *filter_property) const
@@ -383,6 +380,7 @@ int32_t C4DefList::CheckEngineVersion(int32_t ver1, int32_t ver2)
 		}
 		else prev=cdef;
 	}
+	if (rcount) BuildTable();
 	return rcount;
 }
 
@@ -406,6 +404,7 @@ int32_t C4DefList::CheckRequireDef()
 		}
 	}
 	while (rcount != rcount2);
+	if (rcount) BuildTable();
 	return rcount;
 }
 
@@ -420,6 +419,7 @@ void C4DefList::Default()
 	FirstDef=nullptr;
 	LoadFailure=false;
 	table.clear();
+	def_index.clear();
 }
 
 bool C4DefList::Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem)
@@ -476,12 +476,8 @@ void C4DefList::SortByPriority()
 {
 	// Sort all definitions by DefinitionPriority property (descending)
 	// Build vector of definitions
-	int32_t n = GetDefCount();
-	if (!n) return;
-	std::vector<C4Def *> def_vec;
-	def_vec.reserve(n);
-	for (C4Def *def = FirstDef; def; def = def->Next)
-		def_vec.push_back(def);
+	std::vector<C4Def *> def_vec = GetDefIndex();
+	if (def_vec.empty()) return;
 	// Sort it
 	std::stable_sort(def_vec.begin(), def_vec.end(), [](C4Def *a, C4Def *b) {
 		return b->GetPropertyInt(P_DefinitionPriority) < a->GetPropertyInt(P_DefinitionPriority);
@@ -497,6 +493,7 @@ void C4DefList::SortByPriority()
 		prev_def = def;
 	}
 	if (prev_def) prev_def->Next = nullptr;
+	def_index = std::move(def_vec);
 }
 
 void C4DefList::CallEveryDefinition()
@@ -520,6 +517,7 @@ void C4DefList::CallEveryDefinition()
 void C4DefList::BuildTable()
 {
 	table.clear();
+	def_index.clear();
 	for (C4Def *def = FirstDef; def; def = def->Next)
 		table.insert(std::make_pair(def->id, def));
 }

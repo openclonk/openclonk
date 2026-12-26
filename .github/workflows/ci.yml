@@ -63,6 +63,8 @@ jobs:
           name: sync-values-linux
           path: sync-values-linux.txt
           retention-days: 7
+      - name: Definition reload
+        run: python3 tools/ci_reload.py build
       - name: Savegame round trip
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
