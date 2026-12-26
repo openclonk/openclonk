@@ -123,12 +123,33 @@ public func FxIntHangTimer()
 	// Do a time step of the rope library.
 	TimeStep();
 	// Then apply forces from objects standing on the bridge.
+	var unloaded = !FindObject(Find_LoadArea());
  	for (var i = 1; i < lib_rope_particle_count - 1; i++)
  	{
    		lib_rope_particles[i].accx = 0;
-   		lib_rope_particles[i].accy = lib_rope_segments[i]->~GetLoadWeight();
+   		lib_rope_particles[i].accy = lib_rope_segments[i]->~GetLoadWeight(unloaded);
    	}
    	return FX_OK;
+}
+
+// Finds all objects which might stand on any of the planks.
+private func Find_LoadArea()
+{
+	var part = lib_rope_particles[0];
+	var x1 = part.x, x2 = x1, y1 = part.y, y2 = y1;
+	for (part in lib_rope_particles)
+	{
+		x1 = Min(x1, part.x);
+		x2 = Max(x2, part.x);
+		y1 = Min(y1, part.y);
+		y2 = Max(y2, part.y);
+	}
+	x1 = x1 / LIB_ROPE_Precision - 5;
+	y1 = y1 / LIB_ROPE_Precision - 12;
+	x2 = x2 / LIB_ROPE_Precision + 5;
+	y2 = y2 / LIB_ROPE_Precision + 2;
+	return Find_And(Find_AtRect(x1 - GetX(), y1 - GetY(), x2 - x1, y2 - y1), Find_NoContainer(),
+		Find_Not(Find_ID(Ropebridge_Segment)), Find_Not(Find_ID(Ropebridge_Post)), Find_Not(Find_ID(BridgePlank)));
 }
 
 // To be overloaded for special segment behaviour.
@@ -196,11 +217,26 @@ public func DrawPlank(array start, array end, int i)
 
 public func UpdateLines()
 {
-	var oldangle = Angle(lib_rope_particles[1].x, lib_rope_particles[1].y, lib_rope_particles[0].x, lib_rope_particles[0].y);
+	var oldangle;
+	var changed = GetChangedSegments();
 	for (var i = 1; i < lib_rope_particle_count; i++)
 	{
+		if (!changed[i])
+		{
+			oldangle = nil;
+			continue;
+		}
 		var segment = lib_rope_segments[i];
 		var particle = lib_rope_particles[i];
+		// Calculate the angle to the previous segment and the angle of that segment.
+		var prev_particle = lib_rope_particles[i - 1];
+		var angle = Angle(particle.x, particle.y, prev_particle.x, prev_particle.y);
+		if (oldangle == nil)
+		{
+			oldangle = angle;
+			if (i > 1)
+				oldangle = Angle(prev_particle.x, prev_particle.y, lib_rope_particles[i - 2].x, lib_rope_particles[i - 2].y);
+		}
 		// Update the position of the segment.
 		if (segment)
 		{
@@ -209,59 +245,37 @@ public func UpdateLines()
 				segment->GetDouble()->SetPosition(particle.x, particle.y, 0, LIB_ROPE_Precision);
 		}
 		
-		// Calculate the angle to the previous segment.
-		var prev_particle = lib_rope_particles[i - 1];
-		var angle = Angle(particle.x, particle.y, prev_particle.x, prev_particle.y);
-
 		// Every segment has not its graphics, but the graphics of the previous segment (or achor for the first).
 		// Otherwise the drawing order would be wrong an we would get lines over segments.
-		
+
 		// Draw the segment as an overlay for the following segment (only the last segment has two graphics: its and the previous).
-		segment->SetR(90 + angle);
-		// Draw the left line.
-		var start = GetRopeConnectPosition(i, 0, 0, angle, oldangle);
-		var end = GetRopeConnectPosition(i, 0, 1, angle, oldangle);
-    	var end1 = start;
-    	DrawRopeLine(start, end, i, 2);
-    	if (segment->HasPlank())
-      		DrawPlank(start, end, i);
-    
-		// Draw the right line.
-		var start = GetRopeConnectPosition(i, 1, 0, angle, oldangle);
-		var end = GetRopeConnectPosition(i, 1, 1, angle, oldangle);
-		var end2 = start;
-    	DrawRopeLine(start, end, i, 3);
-    	
-		// Draw the upper left line.
-		var start = GetRopeConnectPosition(i, 0, 0, angle, oldangle);
-		var end = GetRopeConnectPosition(i, 0, 1, angle, oldangle);
-		var end3 = start[:];
-		start[1] -= 800;
-		end[1] -= 800;
-		DrawRopeLine(start, end, i, 4);
-	
-		// Draw the upper right line.
-		var start = GetRopeConnectPosition(i, 1, 0, angle, oldangle);
-		var end = GetRopeConnectPosition(i, 1, 1, angle, oldangle);
-		var end4 = start[:];
-		start[1] -= 800;
-		end[1] -= 800;
-		DrawRopeLine(start, end, i, 5);
-	    
-	    if (i > 1)
-	    {
-			// Draw the upper left line.
-			var start = end1;
-			var end = end3;
-			end[1] -= 800;
-			DrawRopeLine(start, end, i, 7);
-	      
-			// Draw the upper right line.
-			var start = end2;
-			var end = end4;
-			end[1] -= 800;
-			DrawRopeLine(start, end, i, 8);
-	    }
+		// Turning moves the solid mask, so only do it if necessary.
+		if (segment->GetR() != Normalize(90 + angle, -180))
+			segment->SetR(90 + angle);
+		var left_start = GetRopeConnectPosition(i, 0, 0, angle, oldangle);
+		var left_end = GetRopeConnectPosition(i, 0, 1, angle, oldangle);
+		var right_start = GetRopeConnectPosition(i, 1, 0, angle, oldangle);
+		var right_end = GetRopeConnectPosition(i, 1, 1, angle, oldangle);
+		// The upper ropes are eight pixels above the lower ones.
+		var upper_left_start = [left_start[0], left_start[1] - 800];
+		var upper_left_end = [left_end[0], left_end[1] - 800];
+		var upper_right_start = [right_start[0], right_start[1] - 800];
+		var upper_right_end = [right_end[0], right_end[1] - 800];
+
+		// Draw the lower lines and the plank between them.
+		DrawRopeLine(left_start, left_end, i, 2);
+		if (segment->HasPlank())
+			DrawPlank(left_start, left_end, i);
+		DrawRopeLine(right_start, right_end, i, 3);
+		// Draw the upper lines.
+		DrawRopeLine(upper_left_start, upper_left_end, i, 4);
+		DrawRopeLine(upper_right_start, upper_right_end, i, 5);
+		// Draw the lines which connect them.
+		if (i > 1)
+		{
+			DrawRopeLine(left_start, upper_left_start, i, 7);
+			DrawRopeLine(right_start, upper_right_start, i, 8);
+		}
 		// Remember the angle.
 		oldangle = angle;
 	}
@@ -270,6 +284,7 @@ public func UpdateLines()
 
 public func UpdateSegmentOverlays()
 {
+	lib_rope_redraw = true;
 	for (var i = 1; i < GetLength(lib_rope_segments); i++)
 	{
     	var segment = lib_rope_segments[i];

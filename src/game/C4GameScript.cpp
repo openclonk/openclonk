@@ -516,6 +516,49 @@ static bool FnGBackSolid(C4PropList * _this, long x, long y)
 	return GBackSolid(x, y);
 }
 
+// One pass of the landscape constraint of Library_Rope: moves rope particles out of solid material.
+// Particles are proplists with x, y, oldx and oldy in 1/precision pixels. move_dirs lists the offsets
+// to try, nearest first, for a particle that moved left and up; they are mirrored for the other directions.
+static void FnConstrainRopeLandscape(C4PropList * _this, C4ValueArray *particles, int32_t precision, C4ValueArray *move_dirs)
+{
+	if (!particles || !move_dirs) throw C4AulExecError("ConstrainRopeLandscape: particles and move directions needed");
+	if (precision <= 0) throw C4AulExecError("ConstrainRopeLandscape: precision must be positive");
+	for (int32_t i = 0; i < particles->GetSize(); ++i)
+	{
+		C4PropList *part = particles->GetItem(i).getPropList();
+		if (!part) throw C4AulExecError("ConstrainRopeLandscape: particle is not a proplist");
+		const int32_t part_x = part->GetPropertyInt(P_x), part_y = part->GetPropertyInt(P_y);
+		const int32_t x = WrappingAdd(part_x, precision / 2) / precision;
+		const int32_t y = WrappingAdd(part_y, precision / 2) / precision;
+		if (!GBackSolid(x, y)) continue;
+		if (part->IsFrozen()) throw C4AulExecError("ConstrainRopeLandscape: particle is readonly");
+		// Look for a free pixel against the direction of movement.
+		const int32_t old_x = part->GetPropertyInt(P_oldx), old_y = part->GetPropertyInt(P_oldy);
+		const int32_t xdir = (part_x < old_x) ? 1 : -1;
+		const int32_t ydir = (part_y < old_y) ? 1 : -1;
+		bool found = false;
+		for (int32_t j = 0; j < move_dirs->GetSize() && !found; ++j)
+		{
+			const C4ValueArray *dir = move_dirs->GetItem(j).getArray();
+			if (!dir) throw C4AulExecError("ConstrainRopeLandscape: move direction is not an array");
+			const int32_t dx = dir->GetItem(0).getInt(), dy = dir->GetItem(1).getInt();
+			if (GBackSolid(x + xdir * dx, y + ydir * dy)) continue;
+			// Don't overwrite the coordinate of a direction the particle does not move in.
+			if (dx) part->SetProperty(P_x, C4VInt((x + xdir * dx) * precision - xdir * precision / 2 + xdir));
+			if (dy) part->SetProperty(P_y, C4VInt((y + ydir * dy) * precision - ydir * precision / 2 + ydir));
+			// The rope applies friction to these particles after all constraints.
+			part->SetProperty(P_friction, C4VInt(1));
+			found = true;
+		}
+		// No possibility to move the particle out? Then reset it. The old position should be valid.
+		if (!found)
+		{
+			part->SetProperty(P_x, C4VInt(old_x));
+			part->SetProperty(P_y, C4VInt(old_y));
+		}
+	}
+}
+
 static bool FnGBackSemiSolid(C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
@@ -2821,6 +2864,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetAverageTextureColor);
 	F(GetMaterialCount);
 	F(GBackSolid);
+	F(ConstrainRopeLandscape);
 	F(GBackSemiSolid);
 	F(GBackLiquid);
 	F(GBackSky);

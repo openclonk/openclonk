@@ -222,3 +222,71 @@ TEST_F(AulPredefFunctionTest, ComputeHash)
 	// The raw BLAKE2b-160 digest of "abc" is 384264f676f39536840523f284921cdc68b6846b.
 	EXPECT_EQ(C4VString("i6}fHCjQ$SGASQ>GPWtgxTSOf"), RunExpr("_Crypto->_ComputeHash(\"abc\", 25)"));
 }
+
+TEST_F(AulPredefFunctionTest, ConstrainRopeLength)
+{
+	// Links longer than allowed are shortened according to the masses, others are left alone
+	EXPECT_EQ(C4Value(true), RunCode(
+		"var r = [{x=0,y=0,mass=0}, {x=1000,y=0,mass=1}, {x=1100,y=0,mass=true}];"
+		"ConstrainRopeLength(r, 500, 700);"
+		"return DeepEqual(r, [{x=0,y=0,mass=0}, {x=500,y=0,mass=1}, {x=1100,y=0,mass=true}]);"));
+	EXPECT_EQ(C4Value(true), RunCode(
+		"var r = [{x=0,y=0,mass=1}, {x=0,y=1000,mass=1}];"
+		"ConstrainRopeLength(r, 0, 500);"
+		"return r[0].y == 250 && r[1].y == 750;"));
+
+	// Must match the script calculation bit by bit, including overflows for very long links
+	EXPECT_EQ(C4Value(true), RunScript(R"(
+static seed;
+func Rnd(int range) { seed = seed * 1103515245 + 12345; return ((seed >> 16) & 32767) * range / 32768 - range / 2; }
+func Reference(array r, int segment_length, int last_length)
+{
+	for (var i = 0; i < GetLength(r) - 1; i++)
+	{
+		var restlength = segment_length;
+		if (i == GetLength(r) - 2) restlength = last_length;
+		var delta1 = r[i + 1].x - r[i].x;
+		var delta2 = r[i + 1].y - r[i].y;
+		var delta_length = Sqrt(delta1**2 + delta2**2);
+		if (delta_length < restlength) continue;
+		var invmass1 = r[i].mass;
+		var invmass2 = r[i + 1].mass;
+		delta1 = delta1 * (delta_length - restlength) / (delta_length * (invmass1 + invmass2));
+		delta2 = delta2 * (delta_length - restlength) / (delta_length * (invmass1 + invmass2));
+		r[i].x += delta1 * invmass1;
+		r[i].y += delta2 * invmass1;
+		r[i + 1].x -= delta1 * invmass2;
+		r[i + 1].y -= delta2 * invmass2;
+	}
+}
+func Main()
+{
+	seed = 1;
+	for (var range in [1500, 4000, 32000])
+		for (var run = 0; run < 100; run++)
+		{
+			var a = [], b = [], x = 0, y = 0;
+			for (var i = 0; i < 2 + run % 20; i++)
+			{
+				x += Rnd(range) * (1 + 3 * (range == 32000));
+				y += Rnd(range) * (1 + 3 * (range == 32000));
+				var mass = 1 + run % 3;
+				if (!i) mass = 0;
+				a[i] = {x = x, y = y, mass = mass};
+				b[i] = {x = x, y = y, mass = mass};
+			}
+			for (var pass = 0; pass < 10; pass++)
+			{
+				Reference(a, 500, 250 + run * 5);
+				ConstrainRopeLength(b, 500, 250 + run * 5);
+			}
+			if (!DeepEqual(a, b)) return false;
+		}
+	return true;
+}
+)"));
+
+	EXPECT_THROW(RunExpr("ConstrainRopeLength(nil, 500, 500)"), C4AulExecError);
+	EXPECT_THROW(RunExpr("ConstrainRopeLength([{x=0}, nil], 500, 500)"), C4AulExecError);
+	EXPECT_THROW(RunExpr("ConstrainRopeLength([{x=0}, {x=1000}], 500, 500)"), C4AulExecError);
+}

@@ -1,0 +1,12 @@
+[Head]
+Title=Rope constraints
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+Sky=Clouds2
+MapWidth=60
+MapHeight=40
+MapZoom=8
