@@ -386,8 +386,9 @@ void C4Object::UpdateSolidMask(bool fRestoreAttachedObjects)
 		{
 			pSolidMaskData->Remove(false);
 		}
-		pSolidMaskData->Put(true, nullptr, fRestoreAttachedObjects);
+		// Before the mask is put, or a new one would be fully solid until the next update
 		SetHalfVehicleSolidMask(HalfVehicleSolidMask);
+		pSolidMaskData->Put(true, nullptr, fRestoreAttachedObjects);
 	}
 	// Otherwise, remove and destroy mask
 	else

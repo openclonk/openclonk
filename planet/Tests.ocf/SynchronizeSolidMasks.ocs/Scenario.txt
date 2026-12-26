@@ -1,0 +1,11 @@
+[Head]
+Title=Synchronize solid masks
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapWidth=40,0,40,40
+MapHeight=30,0,30,30
+MapZoom=10
