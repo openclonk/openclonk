@@ -20,6 +20,7 @@
 #include <cstdint>
 
 #include "landscape/C4Landscape.h"
+#include "landscape/fow/C4FoWAmbientMap.h"
 
 /**
 	This class manages a texture that holds the ambient light intensity
@@ -33,10 +34,8 @@ public:
 	unsigned int Tex{0};
 
 private:
-	// Parameters
-	double Resolution{0.};
-	double Radius{0.};
-	double FullCoverage{0.};
+	// Calculates the contents of the texture
+	C4FoWAmbientMap Map;
 	// Landscape size
 	unsigned int LandscapeX{0};
 	unsigned int LandscapeY{0};
@@ -64,7 +63,9 @@ public:
 	// needs to be illuminated for full ambient light intensity.
 	void CreateFromLandscape(const C4Landscape& landscape, double resolution, double radius, double full_coverage);
 
-	// Update the map after the landscape has changed in the region indicated by update.
+	// Update the map after the landscape has changed in the region indicated by update,
+	// which has to be inside the landscape. SolidMasks must be removed from the region:
+	// what is read here stays in the map until the next change.
 	void UpdateFromLandscape(const C4Landscape& landscape, const C4Rect& update);
 
 	// Fills a 2x3 matrix to transform fragment coordinates to ambient map texture coordinates

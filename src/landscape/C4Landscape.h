@@ -221,8 +221,8 @@ public:
 	int32_t GetBackDensity(int32_t x, int32_t y) const;
 	int32_t GetBackPlacement(int32_t x, int32_t y) const;
 
-	bool GetLight(int32_t x, int32_t y);
-	bool _GetLight(int32_t x, int32_t y);
+	bool GetLight(int32_t x, int32_t y) const;
+	bool _GetLight(int32_t x, int32_t y) const;
 
 	bool _FastSolidCheck(int32_t x, int32_t y) const;
 	static int32_t FastSolidCheckNextX(int32_t x);
