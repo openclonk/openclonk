@@ -18,6 +18,8 @@
 #ifndef INC_StdSurface8
 #define INC_StdSurface8
 
+#include <functional>
+
 class CSurface8
 {
 public:
