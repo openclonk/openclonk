@@ -220,6 +220,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/landscape/fow/C4FoWRegion.h
 	src/landscape/C4Landscape.h
 	src/landscape/C4LandscapeRender.h
+	src/landscape/C4LandscapeRows.h
 	src/landscape/C4Map.cpp
 	src/landscape/C4MapCreatorS2.cpp
 	src/landscape/C4MapCreatorS2.h

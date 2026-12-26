@@ -97,6 +97,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4ControlPreSendTest.cpp
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
+        C4LandscapeRowsTest.cpp
         C4NetIOTest.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
