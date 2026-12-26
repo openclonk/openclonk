@@ -131,7 +131,7 @@ void C4Network2ResCore::CompileFunc(StdCompiler *pComp)
 // *** C4Network2ResLoad
 
 C4Network2ResLoad::C4Network2ResLoad(int32_t inChunk, int32_t inByClient)
-		: iChunk(inChunk), Timestamp(time(nullptr)), iByClient(inByClient), pNext(nullptr)
+		: iChunk(inChunk), Timestamp(time(nullptr)), tRequested(C4TimeMilliseconds::Now()), iByClient(inByClient), pNext(nullptr)
 {
 
 }
@@ -237,24 +237,51 @@ void C4Network2ResChunkData::Clear()
 	}
 }
 
-int32_t C4Network2ResChunkData::GetChunkToRetrieve(const C4Network2ResChunkData &Available, int32_t iLoadingCnt, int32_t *pLoading) const
+int32_t C4Network2ResChunkData::GetChunkToRetrieve(const C4Network2ResChunkData &Available, std::vector<int32_t> Loading) const
 {
-	// (this version is highly calculation-intensitive, yet the most satisfactory
-	//  solution I could find)
-
-	// find everything that should not be retrieved
-	C4Network2ResChunkData ChData; Available.GetNegative(ChData);
-	ChData.Merge(*this);
-	for (int32_t i = 0; i < iLoadingCnt; i++)
-		ChData.AddChunk(pLoading[i]);
+	std::sort(Loading.begin(), Loading.end());
+	// find everything that is available, but neither present nor being loaded
+	std::vector<std::pair<int32_t, int32_t>> Missing; // (start, length)
+	int32_t iMissingCnt = 0;
+	const ChunkRange *pPresent = pChunkRanges;
+	auto pLoading = Loading.begin();
+	for (const ChunkRange *pRange = Available.pChunkRanges; pRange; pRange = pRange->Next)
+	{
+		const int32_t iEnd = pRange->Start + pRange->Length;
+		for (int32_t iPos = pRange->Start; iPos < iEnd; )
+		{
+			// find the next chunks to leave out
+			while (pPresent && pPresent->Start + pPresent->Length <= iPos) pPresent = pPresent->Next;
+			while (pLoading != Loading.end() && *pLoading < iPos) ++pLoading;
+			int32_t iUntil = iEnd, iNext = iEnd;
+			if (pPresent && pPresent->Start < iUntil)
+			{
+				iUntil = pPresent->Start;
+				iNext = pPresent->Start + pPresent->Length;
+			}
+			if (pLoading != Loading.end() && *pLoading < iUntil)
+			{
+				iUntil = *pLoading;
+				iNext = *pLoading + 1;
+			}
+			if (iUntil > iPos)
+			{
+				Missing.emplace_back(iPos, iUntil - iPos);
+				iMissingCnt += iUntil - iPos;
+			}
+			iPos = iNext;
+		}
+	}
 	// nothing to retrieve?
-	if (ChData.isComplete()) return -1;
-	// invert to get everything that should be retrieved
-	C4Network2ResChunkData ChData2; ChData.GetNegative(ChData2);
+	if (!iMissingCnt) return -1;
 	// select chunk (random)
-	uint32_t iRetrieveChunk = UnsyncedRandom(ChData2.getPresentChunkCnt());
-	// return
-	return ChData2.getPresentChunk(iRetrieveChunk);
+	int32_t iNr = UnsyncedRandom(iMissingCnt);
+	for (const auto &[iStart, iLength] : Missing)
+	{
+		if (iNr < iLength) return iStart + iNr;
+		iNr -= iLength;
+	}
+	return -1;
 }
 
 bool C4Network2ResChunkData::MergeRanges(ChunkRange *pRange)
@@ -275,33 +302,6 @@ bool C4Network2ResChunkData::MergeRanges(ChunkRange *pRange)
 	iChunkRangeCnt--; iPresentChunkCnt -= iOverlap;
 	// ok
 	return true;
-}
-
-void C4Network2ResChunkData::GetNegative(C4Network2ResChunkData &Target) const
-{
-	// clear target
-	Target.SetIncomplete(iChunkCnt);
-	// add all ranges that are missing
-	int32_t iFreeStart = 0;
-	for (ChunkRange *pRange = pChunkRanges; pRange; pRange = pRange->Next)
-	{
-		// add range
-		Target.AddChunkRange(iFreeStart, pRange->Start - iFreeStart);
-		// safe new start
-		iFreeStart = pRange->Start + pRange->Length;
-	}
-	// add last range
-	Target.AddChunkRange(iFreeStart, iChunkCnt - iFreeStart);
-}
-
-int32_t C4Network2ResChunkData::getPresentChunk(int32_t iNr) const
-{
-	for (ChunkRange *pRange = pChunkRanges; pRange; pRange = pRange->Next)
-		if (iNr < pRange->Length)
-			return iNr + pRange->Start;
-		else
-			iNr -= pRange->Length;
-	return -1;
 }
 
 void C4Network2ResChunkData::CompileFunc(StdCompiler *pComp)
@@ -342,7 +342,7 @@ C4Network2Res::C4Network2Res(C4Network2ResList *pnParent)
 		fTempFile(false), fStandaloneFailed(false),
 		iRefCnt(0), fRemoved(false),
 		iLastReqTime(0),
-		fLoading(false),
+		fLoading(false), fReloading(false),
 		pCChunks(nullptr), iDiscoverStartTime(0), pLoads(nullptr), iLoadCnt(0),
 		pNext(nullptr),
 		pParent(pnParent)
@@ -497,6 +497,7 @@ bool C4Network2Res::SetLoad(const C4Network2ResCore &nCore) // by main thread
 	fRemoved = false;
 	iLastReqTime = time(nullptr);
 	fLoading = true;
+	fReloading = false;
 	// No discovery yet
 	iDiscoverStartTime = 0;
 	return true;
@@ -869,8 +870,7 @@ void C4Network2Res::OnStatus(const C4Network2ResChunkData &rChunkData, C4Network
 	pChunks->ClientID = pBy->getClientID();
 	pChunks->Chunks = rChunkData;
 	// check load
-	if (!StartLoad(pChunks->ClientID, pChunks->Chunks))
-		RemoveCChunks(pCChunks);
+	StartNewLoads();
 }
 
 void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
@@ -878,6 +878,7 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 	if (!fLoading) return;
 	// correct resource?
 	if (rChunk.getResID() != getResID()) return;
+	const C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
 	// add resource data
 	CStdLock FileLock(&FileCSec);
 	bool fSuccess = rChunk.AddTo(this, pParent->getIOClass());
@@ -894,7 +895,16 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 		{
 			pNext = pLoad->Next();
 			if (static_cast<uint32_t>(pLoad->getChunk()) == rChunk.getChunkNr())
+			{
+				// adjust the window (but not by the last chunk, which may be small)
+				if (rChunk.getChunkNr() + 1 < Core.getChunkCnt())
+					if (C4Network2IOConnection *pConn = pParent->getIOClass()->GetMsgConnection(pLoad->getByClient()))
+					{
+						pConn->getResWindow().OnChunk(pParent->getLoadCnt(pLoad->getByClient()), pLoad->getRequestTime(), tNow);
+						pConn->DelRef();
+					}
 				RemoveLoad(pLoad);
+			}
 		}
 	}
 	// complete?
@@ -912,18 +922,19 @@ bool C4Network2Res::DoLoad()
 	if (iLoadCnt)
 	{
 		// check for load timeouts
-		int32_t iLoadsRemoved = 0;
 		for (C4Network2ResLoad *pLoad = pLoads, *pNext; pLoad; pLoad = pNext)
 		{
 			pNext = pLoad->Next();
 			if (pLoad->CheckTimeout())
 			{
+				if (C4Network2IOConnection *pConn = pParent->getIOClass()->GetMsgConnection(pLoad->getByClient()))
+				{
+					pConn->getResWindow().OnTimeout();
+					pConn->DelRef();
+				}
 				RemoveLoad(pLoad);
-				iLoadsRemoved++;
 			}
 		}
-		// start new loads
-		if (iLoadsRemoved) StartNewLoads();
 	}
 	else
 	{
@@ -932,6 +943,8 @@ bool C4Network2Res::DoLoad()
 			if (difftime(time(nullptr), iDiscoverStartTime) > C4NetResDiscoverTimeout)
 				return false;
 	}
+	// start new loads
+	StartNewLoads();
 	// ok
 	return true;
 }
@@ -1017,8 +1030,8 @@ void C4Network2Res::StartNewLoads()
 				break;
 			}
 	}
-	// start new load until maximum count reached
-	while (iLoadCnt + 1 <= C4NetResMaxLoad)
+	// start new loads until the windows of all sources are full
+	for (;;)
 	{
 		int32_t ioLoadCnt = iLoadCnt;
 		// search someone
@@ -1040,23 +1053,31 @@ void C4Network2Res::StartNewLoads()
 bool C4Network2Res::StartLoad(int32_t iFromClient, const C4Network2ResChunkData &Available)
 {
 	assert(pParent && pParent->getIOClass());
-	// all slots used? ignore
-	if (iLoadCnt + 1 >= C4NetResMaxLoad) return true;
-	// is there already a load by this client? ignore
-	for (C4Network2ResLoad *pPos = pLoads; pPos; pPos = pPos->Next())
-		if (pPos->getByClient() == iFromClient)
-			return true;
-	// find chunk to retrieve
-	int32_t iLoads[C4NetResMaxLoad]; int32_t i = 0;
+	// collect active loads and their sources
+	std::vector<int32_t> Loading, Sources;
+	Loading.reserve(iLoadCnt);
 	for (C4Network2ResLoad *pLoad = pLoads; pLoad; pLoad = pLoad->Next())
-		iLoads[i++] = pLoad->getChunk();
-	int32_t iRetrieveChunk = Chunks.GetChunkToRetrieve(Available, i, iLoads);
-	// nothing? ignore
-	if (iRetrieveChunk < 0 || (uint32_t)iRetrieveChunk >= Core.getChunkCnt())
-		return true;
+	{
+		Loading.push_back(pLoad->getChunk());
+		if (std::find(Sources.begin(), Sources.end(), pLoad->getByClient()) == Sources.end())
+			Sources.push_back(pLoad->getByClient());
+	}
+	const bool fNewSource = std::find(Sources.begin(), Sources.end(), iFromClient) == Sources.end();
+	// already loading from enough others? ignore
+	if (fNewSource && Sources.size() >= C4NetResMaxSources) return true;
 	// search message connection for client
 	C4Network2IOConnection *pConn = pParent->getIOClass()->GetMsgConnection(iFromClient);
 	if (!pConn) return false;
+	// Window full? ignore. Each resource may always have one load per source, so
+	// that large resources do not keep small ones waiting.
+	if (!fNewSource && pParent->getLoadCnt(iFromClient) >= pConn->getResWindow().getSize())
+		{ pConn->DelRef(); return true; }
+	// find chunk to retrieve
+	int32_t iRetrieveChunk = Chunks.GetChunkToRetrieve(Available, std::move(Loading));
+	// nothing (or not yet)? ignore
+	if (iRetrieveChunk < 0 || (uint32_t)iRetrieveChunk >= Core.getChunkCnt() ||
+	    !pConn->getResWindow().Request(C4TimeMilliseconds::Now()))
+		{ pConn->DelRef(); return true; }
 	// send request
 	if (!pConn->Send(MkC4NetIOPacket(PID_NetResReq, C4PacketResRequest(Core.getID(), iRetrieveChunk))))
 		{ pConn->DelRef(); return false; }
@@ -1080,6 +1101,17 @@ void C4Network2Res::EndLoad()
 {
 	// clear loading data
 	ClearLoad();
+	// damaged? load again, but only once
+	uint32_t iCRC32;
+	if (!GetFileCRC(File.c_str(), &iCRC32) || iCRC32 != Core.getFileCRC())
+	{
+		C4Application::Instance().InteractiveThread.ThreadLog("Network: %s has been damaged on the way!", Core.getFileName());
+		Chunks.SetIncomplete(Core.getChunkCnt());
+		fLoading = true;
+		if (fReloading) Remove();
+		fReloading = true;
+		return;
+	}
 	// set complete
 	fLoading = false;
 	// call handler
@@ -1211,10 +1243,10 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	}
 	// calculate offset and size
 	int32_t iOffset = iChunk * Core.getChunkSize();
-	if (iOffset + Data.getSize() > Core.getFileSize())
+	if (iChunk >= Core.getChunkCnt() || Data.getSize() != std::min(Core.getFileSize() - iOffset, Core.getChunkSize()))
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Adding %d bytes at offset %d exceeds expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): %d bytes at offset %d are not a chunk of the expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
 #endif
 		return false;
 	}
@@ -1641,6 +1673,16 @@ bool C4Network2ResList::SendDiscover(C4Network2IOConnection *pTo) // by both
 	}
 	else
 		return pTo->Send(MkC4NetIOPacket(PID_NetResDis, Pkt));
+}
+
+int32_t C4Network2ResList::getLoadCnt(int32_t iByClient) const
+{
+	int32_t iCnt = 0;
+	for (const C4Network2Res *pRes = pFirst; pRes; pRes = pRes->pNext)
+		for (const C4Network2ResLoad *pLoad = pRes->pLoads; pLoad; pLoad = pLoad->Next())
+			if (pLoad->getByClient() == iByClient)
+				iCnt++;
+	return iCnt;
 }
 
 void C4Network2ResList::OnResComplete(C4Network2Res *pRes)

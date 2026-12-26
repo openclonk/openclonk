@@ -284,6 +284,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/network/C4Network2Res.cpp
 	src/network/C4Network2ResDlg.cpp
 	src/network/C4Network2Res.h
+	src/network/C4Network2ResWindow.h
 	src/network/C4Network2Stats.cpp
 	src/network/C4Network2Stats.h
 	src/network/C4Packet2.cpp
