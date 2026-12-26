@@ -1105,8 +1105,10 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 #endif
 					if (::ioctlsocket(pPeer->GetSocket(), FIONREAD, &iBytesToRead) == SOCKET_ERROR)
 					{
+						const bool fReset = HaveConnResetError();
 						pPeer->Close();
 						if (pCB) pCB->OnDisconn(pPeer->GetAddr(), this, GetSocketErrorMsg());
+						if (pCB && fReset) pCB->OnPeerClosed(pPeer->GetAddr(), this);
 						break;
 					}
 					// The following two lines of code will make sure that if the variable

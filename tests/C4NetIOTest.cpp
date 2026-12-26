@@ -148,6 +148,7 @@ namespace
 	struct UDPEvents : public C4NetIO::CBClass
 	{
 		std::vector<C4NetIO::addr_t> Connected, Disconnected, PeerClosed;
+		std::string DisconnReason;
 		std::vector<std::pair<C4NetIO::addr_t, std::string>> Packets;
 		bool OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO::addr_t &AddrConnect, const C4NetIO::addr_t *pOwnAddr, C4NetIO *pNetIO) override
 		{
@@ -157,6 +158,7 @@ namespace
 		void OnDisconn(const C4NetIO::addr_t &AddrPeer, C4NetIO *pNetIO, const char *szReason) override
 		{
 			Disconnected.push_back(AddrPeer);
+			DisconnReason = szReason ? szReason : "";
 		}
 		void OnPeerClosed(const C4NetIO::addr_t &AddrPeer, C4NetIO *pNetIO) override
 		{
@@ -214,7 +216,7 @@ TEST_F(C4NetIOTest, TCPPeerClosed)
 		for (int i = 0; i < 100 && HostEvents.Disconnected.empty(); i++)
 			ExecuteFor({&Host, &Client}, 10);
 		EXPECT_EQ(HostEvents.Disconnected.size(), 1u);
-		EXPECT_EQ(HostEvents.PeerClosed, HostEvents.Connected);
+		EXPECT_EQ(HostEvents.PeerClosed, HostEvents.Connected) << (fReset ? "reset: " : "closed: ") << HostEvents.DisconnReason;
 		EXPECT_EQ(ClientEvents.Disconnected.size(), 1u);
 		EXPECT_TRUE(ClientEvents.PeerClosed.empty());
 	}
