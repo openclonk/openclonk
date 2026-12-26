@@ -225,7 +225,7 @@ protected:
 	int32_t iLastReqTime;
 
 	// loading
-	bool fLoading;
+	bool fLoading, fReloading;
 	struct ClientChunks { C4Network2ResChunkData Chunks; int32_t ClientID; ClientChunks *Next; }
 	*pCChunks;
 	time_t iDiscoverStartTime;

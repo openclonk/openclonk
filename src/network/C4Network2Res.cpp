@@ -342,7 +342,7 @@ C4Network2Res::C4Network2Res(C4Network2ResList *pnParent)
 		fTempFile(false), fStandaloneFailed(false),
 		iRefCnt(0), fRemoved(false),
 		iLastReqTime(0),
-		fLoading(false),
+		fLoading(false), fReloading(false),
 		pCChunks(nullptr), iDiscoverStartTime(0), pLoads(nullptr), iLoadCnt(0),
 		pNext(nullptr),
 		pParent(pnParent)
@@ -497,6 +497,7 @@ bool C4Network2Res::SetLoad(const C4Network2ResCore &nCore) // by main thread
 	fRemoved = false;
 	iLastReqTime = time(nullptr);
 	fLoading = true;
+	fReloading = false;
 	// No discovery yet
 	iDiscoverStartTime = 0;
 	return true;
@@ -1100,6 +1101,17 @@ void C4Network2Res::EndLoad()
 {
 	// clear loading data
 	ClearLoad();
+	// damaged? load again, but only once
+	uint32_t iCRC32;
+	if (!GetFileCRC(File.c_str(), &iCRC32) || iCRC32 != Core.getFileCRC())
+	{
+		C4Application::Instance().InteractiveThread.ThreadLog("Network: %s has been damaged on the way!", Core.getFileName());
+		Chunks.SetIncomplete(Core.getChunkCnt());
+		fLoading = true;
+		if (fReloading) Remove();
+		fReloading = true;
+		return;
+	}
 	// set complete
 	fLoading = false;
 	// call handler
@@ -1231,10 +1243,10 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	}
 	// calculate offset and size
 	int32_t iOffset = iChunk * Core.getChunkSize();
-	if (iOffset + Data.getSize() > Core.getFileSize())
+	if (iChunk >= Core.getChunkCnt() || Data.getSize() != std::min(Core.getFileSize() - iOffset, Core.getChunkSize()))
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Adding %d bytes at offset %d exceeds expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): %d bytes at offset %d are not a chunk of the expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
 #endif
 		return false;
 	}
