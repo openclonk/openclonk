@@ -1225,6 +1225,11 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 		bool modulateImage{false};
 		bool hasTransform{false};
 		C4DrawTransform transform;
+
+		C4BlitPart GetBlitPart() const
+		{
+			return {float(facet.X), float(facet.Y), float(facet.Wdt), float(facet.Hgt), x, y, w, h};
+		}
 	};
 	std::vector<PendingItem> items;
 	items.reserve(64);
@@ -1346,6 +1351,10 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 		}
 	}
 
+	C4Draw &draw = *C4Application::Instance().pDraw;
+	// Glyphs of the same atlas surface, color and markup are drawn together, but always in order
+	C4BlitBatch batch(draw, sfcDest, items.size());
+
 	// Pass 1: draw crisp drop shadows behind the entire line so neighboring
 	// glyphs' shadows never darken adjacent foreground pixels
 	if (fDoShadow)
@@ -1357,19 +1366,19 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 			const uint32_t textAlpha = (item.color >> 24) & 0xffu;
 			const uint32_t shadowAlpha = (textAlpha * 225u) / 255u;
 			if (!shadowAlpha) continue;
-			C4Application::Instance().pDraw->ActivateBlitModulation(shadowAlpha << 24);
+			C4BlitPart part = item.GetBlitPart();
 			if (item.hasTransform)
 			{
 				C4DrawTransform shadowTrf = item.transform;
 				shadowTrf.mat[2] += shadowOff;
 				shadowTrf.mat[5] += shadowOff;
-				C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
-				            sfcDest, item.x, item.y, item.w, item.h, true, &shadowTrf);
+				batch.Add(item.facet.Surface, part, shadowAlpha << 24, &shadowTrf);
 			}
 			else
 			{
-				C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
-				            sfcDest, item.x + shadowOff, item.y + shadowOff, item.w, item.h, true, nullptr);
+				part.tx += shadowOff;
+				part.ty += shadowOff;
+				batch.Add(item.facet.Surface, part, shadowAlpha << 24);
 			}
 		}
 	}
@@ -1377,23 +1386,21 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 	// Pass 2: draw foreground glyphs and inline images
 	for (auto &item : items)
 	{
-		if (!item.imgTag.empty())
+		if (item.imgTag.empty())
 		{
-			if (item.modulateImage)
-				C4Application::Instance().pDraw->ActivateBlitModulation(item.color);
-			else
-				C4Application::Instance().pDraw->DeactivateBlitModulation();
-			C4Facet fct;
-			fct.Set(sfcDest, item.x, item.y, item.w, item.h);
-			pCustomImages->DrawFontImage(item.imgTag.c_str(), fct, item.hasTransform ? &item.transform : nullptr);
+			batch.Add(item.facet.Surface, item.GetBlitPart(), item.color, item.hasTransform ? &item.transform : nullptr);
+			continue;
 		}
+		batch.Flush();
+		if (item.modulateImage)
+			draw.ActivateBlitModulation(item.color);
 		else
-		{
-			C4Application::Instance().pDraw->ActivateBlitModulation(item.color);
-			C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
-			            sfcDest, item.x, item.y, item.w, item.h, true, item.hasTransform ? &item.transform : nullptr);
-		}
+			draw.DeactivateBlitModulation();
+		C4Facet fct;
+		fct.Set(sfcDest, item.x, item.y, item.w, item.h);
+		pCustomImages->DrawFontImage(item.imgTag.c_str(), fct, item.hasTransform ? &item.transform : nullptr);
 	}
+	batch.Flush();
 
 	// reset blit modulation
 	if (fWasModulated)
