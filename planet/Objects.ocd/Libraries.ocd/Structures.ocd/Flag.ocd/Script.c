@@ -24,6 +24,9 @@
 // A static variable is used to keep track of all flags.
 static LIB_FLAG_FlagList;
 
+// The last hostility or team change and the flags which still expect its callback.
+static LIB_FLAG_AllianceChange;
+
 // Radius of new flag of this type, unless overwritten by SetFlagRadius().
 local DefaultFlagRadius = 200;
 
@@ -90,11 +93,14 @@ public func RedrawFlagRadius()
 	if (LandscapeWrapX()) half_width = LandscapeWidth() / 2;
 	if (LandscapeWrapY()) half_height = LandscapeHeight() / 2;
 
-	// Make a list of all other flags.
+	// Make a list of all other flags which reach the border of this flag. Leave some room
+	// for the rounded marker positions. Blocking areas are not circles and always checked.
 	var other_flags = [];
 	for (var flag in LIB_FLAG_FlagList) 
 	{
 		if (!flag || flag == this) 
+			continue;
+		if (flag->~IsFlagpole() && WorldDistance(GetX(), GetY(), flag->GetX(), flag->GetY()) > lib_flag.radius + flag->GetFlagRadius() + 5)
 			continue;
 		PushBack(other_flags, flag);
 	}
@@ -302,50 +308,8 @@ public func RefreshLinkedFlags()
 	if (GetType(LIB_FLAG_FlagList) != C4V_Array) 
 		return;
 		
-	// Construct a list fo currently linked flags (to this flag).
-	var current_linked_flags = [];
-	var owner = GetOwner();
-	// Do this by iterating over all directly linked flags and go outward from this flag.
-	var iterate_flags = [this];
-	// Once the list of iterated flags is empty we are done.
-	while (GetLength(iterate_flags))
-	{
-		// Store all the flags found in the last iteration which are not this flag.
-		for (var flag in iterate_flags) 
-			if (flag != this)
-				PushBack(current_linked_flags, flag);
-		// Find the new iteration of flags which are connected to the flags in the previous iteration.
-		var previous_iterate_flags = iterate_flags;
-		iterate_flags = [];
-		for (var prev_flag in previous_iterate_flags)
-		{
-			for (var flag in LIB_FLAG_FlagList)
-			{
-				if (!flag)
-					continue;				
-				// A new connected flag must be allied.
-				if (!IsAllied(flag->GetOwner(), owner)) 
-					continue;
-				// And must not be an already found flag or this flag.
-				if (GetIndexOf(current_linked_flags, flag) != -1 || flag == this) 
-					continue;
-				// Neither may it be an already found flag in this loop.	
-				if (GetIndexOf(iterate_flags, flag) != -1) 
-					continue;
-				// Last, check whether the new flag is really connected to the previous flag.
-				if (ObjectDistance(prev_flag, flag) > prev_flag->GetFlagRadius() + flag->GetFlagRadius()) 
-					continue;
-				PushBack(iterate_flags, flag);
-			}
-		}
-	}
-	
-	// Update the linked flags of this flag.
-	lib_flag.linked_flags = current_linked_flags;
-	
-	// Update the linked flags for all other linked flags as well.
-	for (var other in lib_flag.linked_flags)
-		other->CopyLinkedFlags(this, lib_flag.linked_flags);
+	// Store the currently connected flags for this flag and for all of them.
+	SetLinkedFlags(FindLinkedFlags());
 
 	// Since the connected flags have been updated it is necessary to update the power helper as well.
 	// Create a new power network for ths flag since we don't know whether flag links have been lost.
@@ -355,6 +319,43 @@ public func RefreshLinkedFlags()
 	GetPowerSystem()->RefreshAllPowerNetworks();
 	// Debugging logs.
 	//LogFlags();
+	return;
+}
+
+// Returns all allied flags which are connected to this flag, directly or via other flags.
+public func FindLinkedFlags()
+{
+	// A connected flag must be allied.
+	var owner = GetOwner();
+	var allied_flags = [];
+	for (var flag in LIB_FLAG_FlagList)
+		if (flag && flag != this && IsAllied(flag->GetOwner(), owner))
+			PushBack(allied_flags, flag);
+	// Go outward from this flag, starting with the directly connected flags.
+	var linked_flags = [];
+	var from = this;
+	for (var next = 0; from; from = linked_flags[next++])
+	{
+		var radius = from->GetFlagRadius();
+		for (var i = 0; i < GetLength(allied_flags); ++i)
+		{
+			// Skip flags which have been found already.
+			var flag = allied_flags[i];
+			if (!flag || ObjectDistance(from, flag) > radius + flag->GetFlagRadius())
+				continue;
+			PushBack(linked_flags, flag);
+			allied_flags[i] = nil;
+		}
+	}
+	return linked_flags;
+}
+
+// Sets the linked flags of this flag and updates all of these flags as well.
+public func SetLinkedFlags(array linked_flags)
+{
+	lib_flag.linked_flags = linked_flags;
+	for (var other in linked_flags)
+		other->CopyLinkedFlags(this, linked_flags);
 	return;
 }
 
@@ -395,12 +396,7 @@ protected func OnHostilityChange(int player1, int player2, bool hostile, bool ol
 {
 	// Debugging logs.
 	//Log("FLAG - OnHostilityChange(): flag = %v, player1 = %d, player2 = %d, hostile = %v, old_hostility = %v", this, player1, player2, hostile, old_hostility);
-	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
-	// Refresh the ownership of the flag's surroundings.
-	RefreshOwnershipOfSurrounding();
-	// Linked flags - refresh links for this flag.
-	RefreshLinkedFlags();
+	OnAllianceChange(["OnHostilityChange", player1, player2, hostile, old_hostility]);
 	return _inherited(player1, player2, hostile, old_hostility);
 }
 
@@ -409,13 +405,91 @@ protected func OnTeamSwitch(int player, int new_team, int old_team)
 {
 	// Debugging logs.
 	//Log("FLAG - OnTeamSwitch(): flag = %v, player = %d, new_team = %d, old_team = %d", this, player, new_team, old_team);
-	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
-	// Refresh the ownership of the flag's surroundings.
-	RefreshOwnershipOfSurrounding();
-	// Linked flags - refresh links for this flag.
-	RefreshLinkedFlags();		
+	OnAllianceChange(["OnTeamSwitch", player, new_team, old_team]);
 	return _inherited(player, new_team, old_team, ...);
+}
+
+// All flags receive the callback for a hostility or team change one after another. The first
+// one refreshes all of them, since the change affects them all at the same time.
+private func OnAllianceChange(array change)
+{
+	PushBack(change, FrameCounter());
+	if (LIB_FLAG_AllianceChange && DeepEqual(LIB_FLAG_AllianceChange.change, change))
+	{
+		var index = GetIndexOf(LIB_FLAG_AllianceChange.flags, this);
+		if (index != -1)
+		{
+			RemoveArrayIndex(LIB_FLAG_AllianceChange.flags, index);
+			return;
+		}
+	}
+	// This includes flags which are moving or under construction. The order is that of the callbacks.
+	var flags = FindObjects(Find_Category(C4D_Environment), Find_Property("lib_flag"), Find_Func("IsFlagpole"));
+	if (GetIndexOf(flags, this) == -1)
+		PushBack(flags, this);
+	// Remember the change first: ownership callbacks may cause the next one.
+	LIB_FLAG_AllianceChange = {change = change, flags = flags[:]};
+	RemoveArrayValue(LIB_FLAG_AllianceChange.flags, this);
+	RefreshFlags(flags);
+	return;
+}
+
+// Does the same as refreshing the radius, surroundings and links of the given flags one by one.
+private func RefreshFlags(array flags)
+{
+	// Redrawing may increase construction times to resolve ties, repeat it until that is done.
+	var old_times, times = GetFlagConstructionTimes();
+	for (var i = 0; i < GetLength(flags) && !DeepEqual(times, old_times); ++i)
+	{
+		RedrawAllFlagRadiuses();
+		old_times = times;
+		times = GetFlagConstructionTimes();
+	}
+	for (var flag in flags)
+		if (flag)
+			flag->RefreshOwnershipOfSurrounding();
+
+	// The links found last are the valid ones if alliances overlap: the links of an ally of two
+	// hostile players depend on the order. A flag has no say if a later flag of the same owner
+	// finds it, because that one finds the same flags.
+	var networks = [];
+	var overruled = [];
+	for (var i = GetLength(flags) - 1; i >= 0; --i)
+	{
+		var flag = flags[i];
+		if (!flag || GetIndexOf(overruled, flag) != -1)
+			continue;
+		var linked_flags = flag->FindLinkedFlags();
+		PushBack(networks, {flag = flag, linked_flags = linked_flags});
+		for (var other in linked_flags)
+			if (other->GetOwner() == flag->GetOwner())
+				PushBack(overruled, other);
+	}
+	for (var i = GetLength(networks) - 1; i >= 0; --i)
+	{
+		networks[i].flag->SetLinkedFlags(networks[i].linked_flags);
+		networks[i].flag->SetPowerHelper(GetPowerSystem()->CreateNetwork(), true, false);
+	}
+	// A flag which is neither notified nor linked keeps its outdated links. If it has no network,
+	// the power system would create one and put all flags from these links into it.
+	for (var flag in LIB_FLAG_FlagList)
+		if (flag && flag->~IsFlagpole() && !flag->GetPowerHelper())
+			flag->SetPowerHelper(GetPowerSystem()->CreateNetwork());
+	// Fill the new power networks before the refresh removes the empty ones.
+	for (var i = GetLength(LIB_POWR_Networks) - 1; i >= 0; --i)
+		if (LIB_POWR_Networks[i])
+			GetPowerSystem()->RefreshPowerNetwork(LIB_POWR_Networks[i]);
+	GetPowerSystem()->RefreshAllPowerNetworks();
+	return;
+}
+
+private func GetFlagConstructionTimes()
+{
+	var times = [];
+	for (var flag in LIB_FLAG_FlagList)
+		if (flag)
+			PushBack(times, flag->GetFlagConstructionTime());
+	return times;
 }
 
 
