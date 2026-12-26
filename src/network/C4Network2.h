@@ -74,11 +74,17 @@ protected:
 	C4NetGameState eState{GS_None};
 	int32_t iCtrlMode;
 	int32_t iTargetCtrlTick{-1};
+	// Players and teams at the start of the game, counted by the host only: the player infos
+	// of a client that is still loading may already include players who joined later
+	int32_t iStartupPlayerCount{0};
+	int32_t iStartupTeamCount{0};
 
 public:
 	C4NetGameState  getState()            const { return eState; }
 	int32_t         getCtrlMode()         const { return iCtrlMode; }
 	int32_t         getTargetCtrlTick()   const { return iTargetCtrlTick; }
+	int32_t         getStartupPlayerCount() const { return iStartupPlayerCount; }
+	int32_t         getStartupTeamCount() const { return iStartupTeamCount; }
 	const char     *getStateName()        const;
 	const char     *getDescription()      const;
 
@@ -91,6 +97,7 @@ public:
 	void Set(C4NetGameState eState, int32_t iTargetCtrlTick);
 	void SetCtrlMode(int32_t iCtrlMode);
 	void SetTargetTick(int32_t iTargetCtrlTick);
+	void SetStartupCounts(int32_t iPlayerCount, int32_t iTeamCount);
 	void Clear();
 
 	void CompileFunc(StdCompiler *pComp, bool fReference);

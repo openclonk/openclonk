@@ -97,9 +97,15 @@ void C4Network2Status::SetTargetTick(int32_t inTargetCtrlTick)
 	iTargetCtrlTick = inTargetCtrlTick;
 }
 
+void C4Network2Status::SetStartupCounts(int32_t iPlayerCount, int32_t iTeamCount)
+{
+	iStartupPlayerCount = iPlayerCount; iStartupTeamCount = iTeamCount;
+}
+
 void C4Network2Status::Clear()
 {
 	eState = GS_None; iTargetCtrlTick = -1;
+	iStartupPlayerCount = iStartupTeamCount = 0;
 }
 
 void C4Network2Status::CompileFunc(StdCompiler *pComp)
@@ -121,7 +127,11 @@ void C4Network2Status::CompileFunc(StdCompiler *pComp, bool fReference)
 	pComp->Value(mkNamingAdapt(mkIntPackAdapt(iCtrlMode), "CtrlMode", -1));
 
 	if (!fReference)
+	{
 		pComp->Value(mkNamingAdapt(mkIntPackAdapt(iTargetCtrlTick), "TargetTick", -1));
+		pComp->Value(mkNamingAdapt(mkIntPackAdapt(iStartupPlayerCount), "StartupPlayerCount", 0));
+		pComp->Value(mkNamingAdapt(mkIntPackAdapt(iStartupTeamCount), "StartupTeamCount", 0));
+	}
 }
 
 // *** C4Network2
@@ -523,6 +533,12 @@ bool C4Network2::DoLobby()
 bool C4Network2::Start()
 {
 	if (!isEnabled() || !isHost()) return false;
+	// first start (not the end of a pause): count the players for everyone
+	if (!C4Game::Active().IsRunning)
+	{
+		int32_t iPlayerCount = C4Game::Active().PlayerInfos.GetStartupCount();
+		Status.SetStartupCounts(iPlayerCount, C4Game::Active().Teams.GetStartupTeamCount(iPlayerCount));
+	}
 	// change mode: go
 	ChangeGameStatus(GS_Go, C4Application::Instance().Control.ControlTick);
 	return true;
