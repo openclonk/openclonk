@@ -54,7 +54,7 @@ jobs:
           cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_MANIFEST_FEATURES="client;editor"
           cmake --build build --config RelWithDebInfo --target openclonk openclonk-server c4group groups
           # Music is not part of the "groups" target on Windows
-          build\c4group.exe planet\Music.ocg -t build\Music.ocg
+          build\c4group.exe planet\Music.ocg -tz build\Music.ocg
       - name: Determinism check (with the packed game data)
         run: python tools/ci_checksum.py build 42:1:568891 7:1:625545 42:4:136088
       - name: Package

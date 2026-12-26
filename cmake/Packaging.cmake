@@ -103,7 +103,7 @@ if(NOT C4GROUP_TOOL_ONLY AND (NOT APPLE OR TARGET openclonk))
 		else()
 			add_custom_command(
 				OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${group}
-				COMMAND "${native_c4group}" ARGS "${CMAKE_CURRENT_SOURCE_DIR}/planet/${group}" -t "${CMAKE_CURRENT_BINARY_DIR}/${group}"
+				COMMAND "${native_c4group}" ARGS "${CMAKE_CURRENT_SOURCE_DIR}/planet/${group}" -tz "${CMAKE_CURRENT_BINARY_DIR}/${group}"
 				MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/planet/${group}
 				DEPENDS "${native_c4group}"
 				VERBATIM
