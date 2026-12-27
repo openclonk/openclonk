@@ -3,8 +3,8 @@
 	Builds many layouts of flags for four players and changes hostilities, teams,
 	owners and flags. After every hostility or team change, the links, markers,
 	ownership and power networks must match a plain recalculation for each flag.
-	All states must also match the ones recorded before the flags were refreshed
-	only once per change.
+	All states must also match the ones recorded when every flag still redrew all
+	markers and replaced its power network after each change.
 */
 
 static const TEST_Rounds = 25;
@@ -498,7 +498,7 @@ func CheckMarkers(object flag)
 		FatalError(Format("Round %d: wrong markers for %v", test_round, flag));
 }
 
-// Copied from the log of a run without the common refresh.
+// Copied from the log of a run in which every flag did the full work.
 func GetRecordedHashes()
 {
 	return [848391, 1367660, 54128, 690250, 1840332, 121992, 1477169, 1119795, 1226205, 21751, 1890677, 960952, 326902, 406293, 1381525, 1980039, 1898904, 530175, 1928204, 1824173, 1309073, 1154939, 874473, 357398, 1108054];
