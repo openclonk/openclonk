@@ -26,7 +26,7 @@ Use `?scenario=Sandbox&player=test` to start with a fresh **Test Player** every 
 python -m http.server 8000 --bind 127.0.0.1 --directory out/wasm/web
 ```
 
-Deploy the shell, runtime, and manifest together under a versioned HTTPS release URL. Serve pack URLs as immutable, the manifest with revalidation, `.mjs` as JavaScript, and `.wasm` as `application/wasm`. WebGL 2 is required. The game and editor remain separate, and the browser launcher currently offers single-player.
+Deploy the shell, runtime, and manifest together under a versioned HTTPS release URL. Serve pack URLs as immutable, the manifest with revalidation, `.mjs` as JavaScript, and `.wasm` as `application/wasm`. WebGL 2 and WebAssembly exception handling are required. The game and editor remain separate, and the browser launcher currently offers single-player.
 
 ## Sync to tonky.cc
 

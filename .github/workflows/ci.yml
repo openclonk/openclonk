@@ -168,6 +168,10 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 $CMAKE_LAUNCHERS
           cmake --build build-web --target web-assets
           ccache -s
+      - name: Check for native WebAssembly exceptions
+        run: |
+          # Only -fwasm-exceptions creates a tag section. -fexceptions makes scripts several times slower.
+          emsdk/upstream/bin/llvm-objdump -h build-web/web/openclonk.wasm | grep -w TAG
       - name: Web shell and asset packer tests
         working-directory: tools/web
         run: |
