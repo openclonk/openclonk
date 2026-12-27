@@ -128,6 +128,9 @@ public:
 	// Tick timing
 	bool GameTick();
 	void Draw();
+	// duration and end of the last Draw(), used to skip frames in network catch-up
+	int32_t LastDrawMs{0};
+	C4TimeMilliseconds LastDrawEnd;
 	// System.ocg helper funcs
 	bool OpenSystemGroup() { return SystemGroup.IsOpen() || SystemGroup.Open(C4CFN_System); }
 	void CloseSystemGroup() { SystemGroup.Close(); }

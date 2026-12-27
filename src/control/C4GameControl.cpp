@@ -353,6 +353,10 @@ void C4GameControl::Ticks()
 			if (Network.GetBehind(ControlTick) >= 25)
 				if (C4Game::Active().FrameCounter % ((Network.GetBehind(ControlTick) + 15) / 20))
 					C4Game::Active().DoSkipFrame = true;
+			// slow drawing must not keep us from catching up
+			const int32_t iFramesBehind = Network.GetBehind(ControlTick) * ControlRate - C4Game::Active().FrameCounter % ControlRate - Network.getControlPreSend();
+			if (SkipDrawForCatchUp(iFramesBehind, C4TimeMilliseconds::Now() - C4Application::Instance().LastDrawEnd, C4Application::Instance().LastDrawMs))
+				C4Game::Active().DoSkipFrame = true;
 		}
 }
 

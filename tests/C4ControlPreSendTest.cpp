@@ -229,6 +229,44 @@ TEST(C4ControlPreSendTest, OverflowLimitScalesWithPreSend)
 	EXPECT_EQ(ComputeControlOverflowLimit(9, 3), 5);
 }
 
+TEST(C4ControlPreSendTest, SlowDrawingClientCatchesUp)
+{
+	// A client joins 60 frames behind a host that plays 38 frames per second. The host activates it
+	// when it is at most 20 frames behind, no matter how long the client takes to draw a frame.
+	constexpr int32_t iGameTickMs = 26, iClientTickMs = 4;
+	for (int32_t iDrawMs : {2, 10, 17, 30, 60, 150, 400})
+	{
+		SCOPED_TRACE(iDrawMs);
+		int32_t iNow = 0, iFrame = 0, iLastDraw = -1000, iLastDrawMs = 0, iMaxGap = 0;
+		while (60 + iNow / iGameTickMs - iFrame > 15 && iNow < 20000)
+		{
+			iNow += iClientTickMs;
+			++iFrame;
+			if (SkipDrawForCatchUp(60 + iNow / iGameTickMs - iFrame, iNow - iLastDraw, iLastDrawMs))
+				continue;
+			iNow += iDrawMs;
+			iMaxGap = std::max(iMaxGap, iLastDrawMs ? iNow - iLastDraw : 0);
+			iLastDraw = iNow;
+			iLastDrawMs = iDrawMs;
+		}
+		EXPECT_LT(iNow, 5000);
+		// still shows pictures: at most 250 ms of game between two draws
+		EXPECT_LE(iMaxGap, 250 + iClientTickMs + iDrawMs);
+	}
+}
+
+TEST(C4ControlPreSendTest, NoSkippedDrawsWithinNetworkJitter)
+{
+	// Less than 10 frames behind: draw every frame, even right after a slow draw
+	EXPECT_FALSE(SkipDrawForCatchUp(0, 0, 100));
+	EXPECT_FALSE(SkipDrawForCatchUp(9, 0, 100));
+	EXPECT_TRUE(SkipDrawForCatchUp(10, 0, 100));
+	// Drawing takes a quarter of the time, and a single very slow draw does not blank the screen for long
+	EXPECT_TRUE(SkipDrawForCatchUp(50, 59, 20));
+	EXPECT_FALSE(SkipDrawForCatchUp(50, 60, 20));
+	EXPECT_FALSE(SkipDrawForCatchUp(50, 250, 2000));
+}
+
 TEST(C4ControlPreSendTest, AdaptiveControlRequestInterval)
 {
 	EXPECT_EQ(ComputeControlRequestIntervalMs(0), 500u);

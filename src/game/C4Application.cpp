@@ -1040,6 +1040,7 @@ void C4Application::SaveGameAtSyncPoint()
 void C4Application::Draw()
 {
 	// Graphics
+	const C4TimeMilliseconds tDrawStart = C4TimeMilliseconds::Now();
 
 	// Fullscreen mode
 	if (!isEditor)
@@ -1047,6 +1048,9 @@ void C4Application::Draw()
 	// Console mode
 	else
 		Console.Execute();
+
+	LastDrawEnd = C4TimeMilliseconds::Now();
+	LastDrawMs = LastDrawEnd - tDrawStart;
 
 	C4DebugControl::Get().Poll(GetAppStateName(), RenderFrameCounter);
 	C4DebugControl::Get().OnAfterDraw();

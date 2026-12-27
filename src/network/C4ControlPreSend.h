@@ -164,6 +164,18 @@ inline int32_t ComputeControlOverflowLimit(int32_t iPreSendFrames, int32_t iCont
 	return std::max<int32_t>(iBaseLimit, iPreSendTicks + 2);
 }
 
+// Decide whether a client that is catching up runs its next frame without drawing. After each draw,
+// it plays on for three times as long as the draw took, so that drawing takes a quarter of the time
+// (more if a draw takes over 83 ms, see iMaxPause). Must start well below C4NetMaxBehind4Activation,
+// or a client that draws slowly never gets close enough to the host to be activated. Being a few
+// frames behind is normal (network jitter).
+inline bool SkipDrawForCatchUp(int32_t iFramesBehind, int32_t iMsSinceDraw, int32_t iDrawMs)
+{
+	constexpr int32_t iMinBehind = 10; // (frames)
+	constexpr int32_t iMaxPause = 250; // (ms) - always show several pictures per second
+	return iFramesBehind >= iMinBehind && iMsSinceDraw < std::min<int32_t>(3 * iDrawMs, iMaxPause);
+}
+
 // Compute adaptive application-level PID_ControlReq interval in ms.
 inline uint32_t ComputeControlRequestIntervalMs(int32_t iAvgControlSendTimeUs, uint32_t iMinMs = 500, uint32_t iMaxMs = 2000)
 {
