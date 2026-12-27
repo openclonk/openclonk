@@ -131,6 +131,10 @@ public:
 
 	static StdMeshMatrix Upper3x4(const StdProjectionMatrix& matrix);
 
+	// Whether a rectangle at z=0 is projected completely outside of the view.
+	// Returns false in doubt, e.g. close to the border or for invalid coordinates.
+	bool IsRectOutsideView(float x1, float y1, float x2, float y2) const;
+
 	float& operator()(int i, int j) { return a[i][j]; }
 	float operator()(int i, int j) const { return a[i][j]; }
 

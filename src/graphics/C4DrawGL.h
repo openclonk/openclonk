@@ -269,6 +269,7 @@ public:
 	bool OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) override; // reinit clipper for new resolution
 	// Clipper
 	bool UpdateClipper() override; // set current clipper to render target
+	bool IsRectOutsideView(C4Surface *sfcTarget, float x1, float y1, float x2, float y2) override;
 	const StdProjectionMatrix& GetProjectionMatrix() const { return ProjectionMatrix; }
 
 	// Apply an output-space transform to all parts of a draw, including meshes.

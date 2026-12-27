@@ -74,6 +74,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         "../src/lib/StdMeshMath.cpp"
         "../src/lib/StdMeshMath.h"
         "math/PlanetGeometryTest.cpp"
+        "math/StdProjectionMatrixTest.cpp"
         "math/StdMeshVectorTest.cpp"
         "math/StdMeshQuaternionTest.cpp"
         )
