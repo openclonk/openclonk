@@ -47,6 +47,7 @@ them at once: a test of multi-homed hosts.
 
 usage: ci_network.py <build dir>
 """
+import ctypes
 import os
 import random
 import shutil
@@ -84,9 +85,9 @@ HOST_END_FRAME = END_FRAME + 1000
 # this time, which takes a few seconds on a slow CI runner.
 LOBBY_SECONDS = int(10 * TIMEOUT_SCALE)
 TIMEOUT = 180 * TIMEOUT_SCALE
-# Windows has no signal to pause a process, and in the long lobby of slow builds
-# the host would drop the paused client (after 30 seconds without an answer).
-PAUSE_SLOW_CLIENT = not WINDOWS and TIMEOUT_SCALE == 1
+# In the long lobby of slow builds, the host would drop the paused client (after
+# 30 seconds without an answer).
+PAUSE_SLOW_CLIENT = TIMEOUT_SCALE == 1
 MAX_PAUSE = 20
 
 DESYNC_LINES = ['Synchronization loss']
@@ -152,7 +153,21 @@ class Process:
 		self.log = open(self.log_path, 'w')
 		# The server quits when stdin closes (except on Windows), so keep a
 		# pipe open.
-		self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT)
+		# Processes that share a temp folder can pick the same temp file names.
+		env = dict(os.environ, TMPDIR=self.userdata, TMP=self.userdata, TEMP=self.userdata)
+		self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, env=env)
+
+	def pause(self):
+		if WINDOWS:
+			ctypes.windll.ntdll.NtSuspendProcess(ctypes.c_void_p(int(self.proc._handle)))
+		else:
+			self.proc.send_signal(signal.SIGSTOP)
+
+	def resume(self):
+		if WINDOWS:
+			ctypes.windll.ntdll.NtResumeProcess(ctypes.c_void_p(int(self.proc._handle)))
+		else:
+			self.proc.send_signal(signal.SIGCONT)
 
 	def text(self, path=None):
 		try:
@@ -233,17 +248,18 @@ class Process:
 
 def pause_while_joining(client, deadline):
 	"""Pause a client that is connected to the host but not ready in the lobby yet.
-	The host starts the game without waiting for such a client. This state is short,
+	The host starts the game without waiting for such a client. It has the infos of
+	the players so far already, so it sees the later ones as changes. This state is short,
 	so run the client in small steps and look at its log while it is stopped.
 	False if the client was too fast: then it takes part like the others."""
 	while time.time() < deadline and client.proc.poll() is None:
-		client.proc.send_signal(signal.SIGSTOP)
+		client.pause()
 		time.sleep(0.005)
 		text = client.text(client.full_log_path)
-		if 'Network: host host connected' in text and 'Network: status lobby' not in text:
+		if 'Network: loading Network/DynProfileSlice.ocs' in text and 'status lobby (tick 0)' not in text:
 			return True
-		client.proc.send_signal(signal.SIGCONT)
-		if 'Network: status lobby' in text:
+		client.resume()
+		if 'status lobby (tick 0)' in text:
 			print('slow client was not paused in time')
 			return False
 		time.sleep(0.005)
@@ -266,6 +282,11 @@ def check(processes, host, lobby, leavers, joiner):
 		errors = ERROR_LINE.findall(text) + [line for line in DESYNC_LINES if line in text]
 		if errors:
 			problems.append('%s: %d error(s), first: %s' % (p.name, len(errors), errors[0]))
+	# Outdated infos from a slow client must not make the host join players again.
+	for p in lobby + [joiner]:
+		joins = texts[host.name].count('Player join: Player%s\n' % p.name.capitalize())
+		if joins != (1 if p.player else 0):
+			problems.append('%s: player joined %d times' % (p.name, joins))
 	# The lobby clients take part from the start, the runtime joiner does not.
 	for p in lobby:
 		if 'ProfileSlice: start' not in texts[p.name]:
@@ -325,7 +346,7 @@ def main():
 				paused = pause_while_joining(slow, deadline)
 				if paused:
 					# On a busy machine the others may take too long
-					resume = threading.Timer(MAX_PAUSE, slow.proc.send_signal, [signal.SIGCONT])
+					resume = threading.Timer(MAX_PAUSE, slow.resume)
 					resume.daemon = True
 					resume.start()
 			if not host.wait_for('Client slow connected', deadline):
@@ -343,7 +364,8 @@ def main():
 				if not host.wait_for('Client joiner connected', deadline):
 					problems.append('joiner: did not connect')
 				if paused:
-					slow.proc.send_signal(signal.SIGCONT)
+					resume.cancel()
+					slow.resume()
 		if not problems:
 			for p in processes:
 				p.wait(deadline)
