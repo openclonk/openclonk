@@ -51,12 +51,21 @@ class Game:
 				raise RuntimeError('the game did not start')
 			time.sleep(0.1)
 
+	def eval(self, code):
+		answer = send_command(self.endpoint, {'cmd': 'eval', 'code': code}, TIMEOUT)
+		if not answer.get('ok'):
+			raise RuntimeError('%s: %s' % (code, answer))
+		return answer['value']
+
+	def count_objects(self):
+		return self.eval('ObjectCount(Find_Category(C4D_All))')
+
 	def check(self, values, count=None):
 		"""Compare the definitions, return the number of all definitions."""
-		answer = send_command(self.endpoint, {'cmd': 'eval', 'code': 'Scenario->CheckDefinitions(%s)' % values}, TIMEOUT)
-		if not answer.get('ok') or (count and answer.get('value') != count):
-			raise RuntimeError('expected %s definitions with %s: %s' % (count, values, answer))
-		return answer['value']
+		value = self.eval('Scenario->CheckDefinitions(%s)' % values)
+		if count and value != count:
+			raise RuntimeError('%s definitions instead of %s' % (value, count))
+		return value
 
 	def reload(self, name, expected=True):
 		answer = send_command(self.endpoint, {'cmd': 'reload', 'kind': 'def', 'target': name}, TIMEOUT)
@@ -80,31 +89,56 @@ class Game:
 
 def test(game):
 	count = game.check([770106, 770104, 770103, 770101])
+	objects = game.count_objects()
+	game.eval('for (var i = 0; i < 3; ++i) { CreateObject(DefListTest_First); CreateObject(DefListTest_Second); }')
 
-	# A reloaded definition keeps its place.
+	# A reloaded definition keeps its place and its objects.
 	game.edit('3Second.ocd', 'Value', 770113)
 	game.reload('DefListTest_Second')
 	game.check([770106, 770104, 770113, 770101], count)
+	if game.count_objects() != objects + 6:
+		raise RuntimeError('objects were lost')
 
-	# It is found by its new ID only.
+	# Reloading also sorts the list again.
+	game.write('3Second.ocd', 'Script.c', 'local DefinitionPriority = 1;\n')
+	game.reload('DefListTest_Second')
+	game.check([770113, 770106, 770104, 770101], count)
+
+	# A definition is found by its new ID only. Its objects keep the old one, so do not have any.
+	game.eval('RemoveAll(Find_ID(DefListTest_First))')
 	game.edit('4SecondFirst.ocd', 'id', 'DefListTest_Renamed')
 	game.reload('DefListTest_First')
 	game.reload('DefListTest_First', False)
 	game.edit('4SecondFirst.ocd', 'Value', 770114)
 	game.reload('DefListTest_Renamed')
-	game.check([770106, 770114, 770113, 770101], count)
+	game.check([770113, 770106, 770114, 770101], count)
 
-	# A definition that fails to load is removed.
+	# With two definitions of the same ID, the first one is found.
+	game.edit('4SecondFirst.ocd', 'id', 'DefListTest_Second')
+	game.reload('DefListTest_Renamed')
+	game.edit('3Second.ocd', 'Value', 770123)
+	game.edit('4SecondFirst.ocd', 'Value', 770124)
+	game.reload('DefListTest_Second')
+	game.check([770123, 770106, 770114, 770101], count)
+
+	# A definition that fails to load is removed, and its objects with it.
 	game.remove('3Second.ocd', 'DefCore.txt')
 	game.reload('DefListTest_Second', False)
 	game.check([770106, 770114, 770101], count - 1)
+	if game.count_objects() != objects:
+		raise RuntimeError('objects of the removed definition are left')
 	game.reload('DefListTest_Second', False)
 
-	# The same after its new ID was already read.
+	# The other one with that ID is found after the next successful reload.
+	game.reload('Rock')
+	game.reload('DefListTest_Second')
+	game.check([770106, 770124, 770101], count - 1)
+
+	# Another failure, after the new ID was already read.
 	game.edit('4SecondFirst.ocd', 'id', 'DefListTest_Broken')
 	game.write('4SecondFirst.ocd', 'SolidMask.png', 'not an image')
-	game.reload('DefListTest_Renamed', False)
-	game.reload('DefListTest_Renamed', False)
+	game.reload('DefListTest_Second', False)
+	game.reload('DefListTest_Second', False)
 	game.reload('DefListTest_Broken', False)
 	game.check([770106, 770101], count - 2)
 

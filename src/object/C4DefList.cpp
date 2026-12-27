@@ -204,7 +204,7 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 	// Add new def
 	pDef->Next=FirstDef;
 	FirstDef=pDef;
-	table[pDef->id] = pDef;
+	if (!table_complete) table[pDef->id] = pDef;
 	def_index.clear();
 
 	return true;
@@ -213,24 +213,19 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 bool C4DefList::Remove(C4ID id)
 {
 	// Not ID2Def: this must also find a definition without an ID
-	Table::iterator it = table.find(id);
-	if (it == table.end()) return false;
-	C4Def *def = it->second;
-	table.erase(it);
-	Unlink(def);
-	delete def;
+	C4Def *def = nullptr;
+	Table::const_iterator it = table.find(id);
+	if (it != table.end())
+		def = it->second;
+	else if (table_complete)
+		// may have been added after the table was built: search list
+		for (def = FirstDef; def && def->id != id; def = def->Next) {}
+	if (!def) return false;
+	Remove(def);
 	return true;
 }
 
 void C4DefList::Remove(C4Def *def)
-{
-	if (!Unlink(def)) return;
-	// A failed reload may have changed the ID, so the table entry cannot be found by it
-	BuildTable();
-	delete def;
-}
-
-bool C4DefList::Unlink(C4Def *def)
 {
 	C4Def *cdef,*prev;
 	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
@@ -239,9 +234,14 @@ bool C4DefList::Unlink(C4Def *def)
 			if (prev) prev->Next=cdef->Next;
 			else FirstDef=cdef->Next;
 			def_index.clear();
-			return true;
+			// A failed reload may have changed the ID
+			Table::iterator it = table.find(def->id);
+			if (it == table.end() || it->second != def)
+				it = std::find_if(table.begin(), table.end(), [def](const Table::value_type &entry) { return entry.second == def; });
+			if (it != table.end()) table.erase(it);
+			delete cdef;
+			return;
 		}
-	return false;
 }
 
 void C4DefList::Clear()
@@ -255,6 +255,7 @@ void C4DefList::Clear()
 	FirstDef=nullptr;
 	// clear quick access tables
 	table.clear();
+	table_complete = false;
 	def_index.clear();
 	// clear localized group names table
 	localized_group_folder_names.clear();
@@ -419,6 +420,7 @@ void C4DefList::Default()
 	FirstDef=nullptr;
 	LoadFailure=false;
 	table.clear();
+	table_complete = false;
 	def_index.clear();
 }
 
@@ -520,6 +522,7 @@ void C4DefList::BuildTable()
 	def_index.clear();
 	for (C4Def *def = FirstDef; def; def = def->Next)
 		table.insert(std::make_pair(def->id, def));
+	table_complete = !table.empty();
 }
 
 void C4DefList::AppendAndIncludeSkeletons()

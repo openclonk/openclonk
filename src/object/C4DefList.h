@@ -31,9 +31,12 @@ public:
 public:
 	bool LoadFailure;
 	typedef std::map<C4ID, C4Def*> Table;
-	Table table; // quick access by ID, always matches the list
+	Table table; // quick access by ID
 protected:
 	C4Def *FirstDef;
+	// Set by BuildTable after loading. Definitions added later get into the table
+	// with the next BuildTable, as their scripts are not linked before.
+	bool table_complete{false};
 	// Definitions by position in the list. Built by the first GetDef or GetDefCount
 	// after a change; every change of the list has to clear it.
 	std::vector<C4Def *> def_index;
@@ -83,7 +86,6 @@ private:
 	std::unique_ptr<StdMeshSkeletonLoader> SkeletonLoader;
 
 	const std::vector<C4Def *> &GetDefIndex();
-	bool Unlink(C4Def *def); // take a definition out of the list without deleting it
 };
 
 C4Def *C4Id2Def(C4ID id);
