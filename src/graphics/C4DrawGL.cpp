@@ -167,6 +167,15 @@ bool CStdGL::UpdateClipper()
 	return true;
 }
 
+bool CStdGL::IsRectOutsideView(C4Surface *sfcTarget, float x1, float y1, float x2, float y2)
+{
+	// The projection is only valid for the current target
+	if (!Active || ClipAll || !sfcTarget || sfcTarget != RenderTarget) return false;
+	ApplyZoom(x1, y1);
+	ApplyZoom(x2, y2);
+	return ProjectionMatrix.IsRectOutsideView(x1, y1, x2, y2);
+}
+
 bool CStdGL::PrepareRendering(C4Surface * sfcToSurface)
 {
 	// call from gfx thread only!

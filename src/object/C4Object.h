@@ -380,6 +380,7 @@ public:
 	void UpdateLight();
 	void SetAudibilityAt(C4TargetFacet &cgo, int32_t iX, int32_t iY, int32_t player);
 	bool IsVisible(int32_t iForPlr, bool fAsOverlay) const;  // return whether an object is visible for the given player
+	bool IsOutsideView(const C4TargetFacet &cgo, float offX, float offY) const; // return whether nothing would be seen of an object drawn at this position
 	void SetRotation(int32_t nr);
 	void PrepareDrawing() const;  // set blit modulation and/or additive blitting
 	void FinishedDrawing() const; // reset any modulation

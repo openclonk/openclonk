@@ -140,6 +140,8 @@ public:
 	bool ApplyPrimaryClipper(C4Surface * sfcSurface);
 	bool DetachPrimaryClipper(C4Surface * sfcSurface);
 	virtual bool UpdateClipper() = 0; // set current clipper to render target
+	// Whether nothing drawn to the surface within this rectangle can be seen. Uses the current zoom; returns false in doubt.
+	virtual bool IsRectOutsideView(C4Surface *sfcTarget, float x1, float y1, float x2, float y2) { return false; }
 	// Surface
 	bool GetSurfaceSize(C4Surface * sfcSurface, int &iWdt, int &iHgt);
 	void Grayscale(C4Surface * sfcSfc, int32_t iOffset = 0);
