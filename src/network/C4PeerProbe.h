@@ -22,11 +22,11 @@
 class C4PeerProbe
 {
 public:
-	// An idle peer still sends several packets per second (pings, answers to
-	// ours, acknowledgements), and lost ones again after at most a second. So a
-	// peer that is alive is not silent for this time plus some round trips.
-	static constexpr int SilenceBase = 1000; // ms
-	static constexpr int SilenceRoundTrips = 3;
+	// A peer that is alive sends several packets per second (pings, answers to
+	// ours, acknowledgements). The limit is much longer, so that it also
+	// survives a short outage: a reset does not need to come from the peer, and
+	// what broke the connection may take the network down for some seconds.
+	static constexpr int MaxSilence = 5000; // ms
 
 	bool isActive() const { return fActive; }
 
@@ -61,7 +61,7 @@ public:
 		}
 		else
 			iSilence += iInterval;
-		return iSilence > SilenceBase + SilenceRoundTrips * iPingTime;
+		return iSilence > MaxSilence;
 	}
 
 private:

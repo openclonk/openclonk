@@ -51,10 +51,42 @@ namespace
 
 TEST(C4PeerProbeTest, SilentPeerIsGoneSoon)
 {
-	EXPECT_EQ(ProbeRun(0).GiveUpTime(), 1250);
-	EXPECT_EQ(ProbeRun(50).GiveUpTime(), 1250);
-	EXPECT_EQ(ProbeRun(200).GiveUpTime(), 1750);
-	EXPECT_EQ(ProbeRun(400).GiveUpTime(), 2250);
+	for (int iPing : {0, 50, 200, 400, 2000})
+		EXPECT_EQ(ProbeRun(iPing).GiveUpTime(), 5250);
+}
+
+TEST(C4PeerProbeTest, ShortOutageAfterReset)
+{
+	// Reset, then nothing gets through for a while, then the peer sends again.
+	for (int iPing : {0, 50, 400})
+		for (int iOutage : {1000, 2000, 3000, 4000, 5000})
+		{
+			ProbeRun Run(iPing);
+			for (int i = 0; i < iOutage / Interval; i++)
+				EXPECT_FALSE(Run.Check()) << iOutage;
+			Run.tLastRecv = Run.iNow + 1;
+			EXPECT_FALSE(Run.Check()) << iOutage;
+			Run.tLastRecv = Run.tLastPong = Run.iNow + 1 + iPing;
+			EXPECT_FALSE(Run.Check()) << iOutage;
+			EXPECT_FALSE(Run.Probe.isActive()) << iOutage;
+		}
+}
+
+TEST(C4PeerProbeTest, RepeatedResets)
+{
+	// More resets neither add up for a peer that is alive...
+	ProbeRun Alive(50);
+	for (int i = 0; i < 200; i++)
+	{
+		Alive.Probe.Start(Alive.iNow);
+		if (i % 8 == 0) Alive.tLastRecv = Alive.tLastPong = Alive.iNow + 60;
+		EXPECT_FALSE(Alive.Check());
+	}
+	// ...nor give one that is gone more time.
+	ProbeRun Gone(50);
+	int iChecks = 1;
+	while (!Gone.Check() && iChecks < 200) { Gone.Probe.Start(Gone.iNow); iChecks++; }
+	EXPECT_EQ(iChecks * Interval, 5250);
 }
 
 TEST(C4PeerProbeTest, InactiveOrUnknownRoundTripTime)

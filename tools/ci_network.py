@@ -32,10 +32,14 @@ Loading the game takes the joiner several seconds, more on a busy machine,
 and the other clients quit at a fixed frame, so the scenario runs its last
 phase slowly until the joiner's player has joined (--scenpar=WaitForJoin).
 
-Then a second, short game: one client is stopped for a while and has to stay
-in the game, another one is killed and has to be removed soon. Its TCP
-connections close, but UDP stays silent, and everybody else waits until the
-host gives it up (after 30 seconds if it had to wait for the ping timeout).
+Then a second, short game. Two clients reach the host through proxies that can
+reset their TCP connection, like a router might. One has to stay in the game
+when it is stopped for a while, and when it is stopped for a shorter while and
+its connection is reset at the same time. The other one has to stay when only
+its connection is reset. The third client is killed and has to be removed
+soon. Its TCP connections close, but UDP stays silent, and everybody else
+waits until the host gives it up (after 30 seconds if it had to wait for the
+ping timeout).
 
 The test must not use the internet: no masterserver or league signup, no
 netpuncher, no LAN discovery. All ports are picked at random among
@@ -51,12 +55,15 @@ usage: ci_network.py <build dir>
 """
 import os
 import random
+import select
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 from ci_checksum import TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
@@ -85,10 +92,15 @@ HOST_END_FRAME = END_FRAME + 1000
 # this time, which takes a few seconds on a slow CI runner.
 LOBBY_SECONDS = int(10 * TIMEOUT_SCALE)
 TIMEOUT = 120 * TIMEOUT_SCALE
-# Seconds a client is stopped, and until a killed one must be removed: far
-# below the ping timeout of 30 seconds, far above what it takes (about 1.5).
-STOP_SECONDS = 5
+# Seconds a client is stopped: far below the ping timeout of 30 seconds, but
+# longer than the silence that is allowed after its connection was reset
+# (C4PeerProbe::MaxSilence, 5 seconds). With a reset, well below that.
+STOP_SECONDS = 7
+RESET_STOP_SECONDS = 3
+# Seconds until a killed client must be removed (it takes about 5.5), and until
+# a client that was reset would have been removed.
 CRASH_REMOVE_SECONDS = 15
+RESET_WATCH_SECONDS = 8
 
 DESYNC_LINES = ['Synchronization loss']
 SHUTDOWN_LINE = 'Engine shut down.'
@@ -109,6 +121,58 @@ def free_ports(count):
 			continue
 		return ports
 	raise RuntimeError('no free ports found')
+
+
+class Proxy(threading.Thread):
+	"""Forward TCP connections to a local port, and reset them on demand."""
+
+	def __init__(self, target, replace=(b'', b'')):
+		super().__init__(daemon=True)
+		self.target, self.replace = target, replace
+		self.peers = {}  # both sockets of every connection -> the other one
+		self.resets = 0
+		self.do_reset = threading.Event()
+		self.server = socket.create_server(('127.0.0.1', 0))
+		self.port = self.server.getsockname()[1]
+		self.start()
+
+	def run(self):
+		while True:
+			if self.do_reset.is_set():
+				self.resets += len(self.peers) // 2
+				for s in list(self.peers):
+					self.close(s, True)
+				self.do_reset.clear()
+			for s in select.select([self.server] + list(self.peers), [], [], 0.05)[0]:
+				try:
+					if s is self.server:
+						client = s.accept()[0]
+						host = socket.create_connection(('127.0.0.1', self.target))
+						self.peers.update({client: host, host: client})
+					elif s in self.peers:
+						data = s.recv(1 << 16)
+						if data:
+							self.peers[s].sendall(data.replace(*self.replace) if self.replace[0] else data)
+						else:
+							self.close(s)
+				except OSError:
+					self.close(s)
+
+	def close(self, s, reset=False):
+		for s in (s, self.peers.get(s)):
+			if self.peers.pop(s, None):
+				if reset:
+					# A linger time of zero: reset instead of a normal end.
+					s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('HH' if WINDOWS else 'ii', 1, 0))
+				s.close()
+
+	def reset(self):
+		"""Reset all connections on both sides. Return how many there were."""
+		before = self.resets
+		self.do_reset.set()
+		while self.do_reset.is_set():
+			time.sleep(0.01)
+		return self.resets - before
 
 
 class Process:
@@ -221,6 +285,17 @@ class Process:
 		with open(self.stacks_path, 'w') as f:
 			f.write('no thread stacks: %s\n' % ('; '.join(report) or 'no debugger for this platform'))
 
+	def suspend(self, stop):
+		"""Stop the whole process, or let it go on."""
+		if WINDOWS:
+			import ctypes
+			ntdll = ctypes.windll.ntdll
+			function = ntdll.NtSuspendProcess if stop else ntdll.NtResumeProcess
+			if function(ctypes.c_void_p(int(self.proc._handle))) != 0:
+				raise RuntimeError('cannot stop or resume a process')
+		else:
+			self.proc.send_signal(signal.SIGSTOP if stop else signal.SIGCONT)
+
 	def kill(self):
 		if self.proc and self.proc.poll() is None:
 			self.proc.kill()
@@ -268,35 +343,69 @@ def check(processes, host, lobby, leaver, joiner):
 	return problems, sums
 
 
-def crash_game(host, clients, refserver):
-	"""Play until everyone is in, stop one client for a while, kill another."""
-	stopped, killed = clients[0], clients[-1]
+def crash_game(host, clients, refserver, tcp):
+	"""Play until everyone is in, disturb two clients, kill the third."""
+	shaky, player, killed = clients
 	deadline = time.time() + TIMEOUT
-	removed = 'Client %s removed'
+	# The first two connect to the host through a proxy each: they get the list
+	# of the host's addresses through another one that changes the TCP port in
+	# it. (Only the first connection: then the host tells them its real port.)
+	proxies = {p: Proxy(tcp) for p in (shaky, player)}
+	refservers = {p: Proxy(refserver, (b':%d' % tcp, b':%d' % proxies[p].port)).port for p in proxies}
+
+	def stays(what, seconds):
+		time.sleep(seconds)
+		if ' removed (' in host.text() or host.proc.poll() is not None or \
+		   any('host disconnected' in p.text(p.full_log_path) for p in clients):
+			return ['a client did not stay in the game: ' + what]
+		print('stayed in the game: ' + what)
+		return []
+
 	try:
 		host.start(['--lobby=%d' % LOBBY_SECONDS, '--seed=%d' % SEED,
 		            '--scenpar=Length=50', '--scenpar=Speed=36', SCENARIO])
 		if not host.wait_for('Awaiting participants', deadline):
 			return ['host did not open the lobby']
 		for p in clients:
-			p.start(['--join=127.0.0.1:%d' % refserver])
+			p.start(['--join=127.0.0.1:%d' % refservers.get(p, refserver)])
 		if not all(p.wait_for('ProfileSlice: start', deadline) for p in [host] + clients):
 			return ['crash game did not start']
 		time.sleep(3)
-		if not WINDOWS:
-			stopped.proc.send_signal(signal.SIGSTOP)
-			time.sleep(STOP_SECONDS)
-			stopped.proc.send_signal(signal.SIGCONT)
-			time.sleep(3)
-		if ' removed (' in host.text():
-			return ['a client was removed before one was killed']
+
+		shaky.suspend(True)
+		time.sleep(STOP_SECONDS)
+		shaky.suspend(False)
+		problems = stays('stopped for %ds' % STOP_SECONDS, 3)
+		if problems:
+			return problems
+
+		shaky.suspend(True)
+		was_reset = proxies[shaky].reset()
+		time.sleep(RESET_STOP_SECONDS)
+		shaky.suspend(False)
+		if not was_reset:
+			return ['%s was not connected through the proxy' % shaky.name]
+		problems = stays('TCP reset, and stopped for %ds' % RESET_STOP_SECONDS, RESET_WATCH_SECONDS)
+		if problems:
+			return problems
+
+		if not proxies[player].reset():
+			return ['%s was not connected through the proxy' % player.name]
+		problems = stays('TCP reset', RESET_WATCH_SECONDS)
+		if problems:
+			return problems
+
+		log_size = len(host.text(host.full_log_path))
 		start = time.time()
 		killed.proc.kill()
-		if not host.wait_for(removed % killed.name, start + CRASH_REMOVE_SECONDS):
+		if not host.wait_for('Client %s removed' % killed.name, start + CRASH_REMOVE_SECONDS):
 			return ['%s was not removed within %ds after it was killed' % (killed.name, CRASH_REMOVE_SECONDS)]
-		print('killed %s was removed after %.1fs' % (killed.name, time.time() - start))
+		print('killed client was removed after %.1fs' % (time.time() - start))
+		for line in host.text(host.full_log_path)[log_size:].splitlines():
+			if ' closed (' in line or 'is gone' in line:
+				print('  ' + line)
 		time.sleep(2)
-		if removed % stopped.name in host.text() or host.proc.poll() is not None:
+		if any('Client %s removed' % p.name in host.text() for p in proxies) or host.proc.poll() is not None:
 			return ['the game did not go on after a client was killed']
 		return []
 	finally:
@@ -349,12 +458,12 @@ def main():
 			p.kill()
 			keep_log(p.log_path, 'network-' + p.name)
 	if not problems:
-		names = ['crashhost', 'stopped', 'player', 'killed']
+		names = ['crashhost', 'shaky', 'player', 'killed']
 		ports = free_ports(2 * len(names) + 1)
 		refserver = ports.pop()
 		crash = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name != 'crashhost')
 		         for i, name in enumerate(names)]
-		problems = crash_game(crash[0], crash[1:], refserver)
+		problems = crash_game(crash[0], crash[1:], refserver, ports[0])
 		if problems:
 			processes = crash
 	if problems:
