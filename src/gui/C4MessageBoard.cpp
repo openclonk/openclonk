@@ -196,16 +196,16 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 
 void C4MessageBoard::EnsureLastMessage()
 {
-	// Ingore if startup or typein
+	// Ignore if startup
 	if (Startup) return;
-	// scroll until end of log
-	for (int i = 0; i < 100; i++)
-	{
-		C4Application::Instance().GraphicsSystem.Execute();
-		Execute();
-		if (iBackScroll < 0) break;
-		Delay=0;
-	}
+	// jump to end of log; same state as Tick() leaves after the last message
+	iBackScroll = -1;
+	Fader = iLineHgt;
+	Delay = -1;
+	// make sure it is readable even if older messages have faded out already
+	ScreenFader = std::min(ScreenFader, 0.0f);
+	// a single frame is enough: the caller is about to block
+	C4Application::Instance().GraphicsSystem.Execute();
 }
 
 void C4MessageBoard::AddLog(const char *szMessage)
