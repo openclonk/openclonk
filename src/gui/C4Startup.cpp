@@ -70,6 +70,7 @@ bool C4StartupGraphics::Init()
 	fctContext.Set(fctContext.Surface,0,0,fctContext.Hgt,fctContext.Hgt);
 	if (!LoadFile(fctScenSelIcons, "StartupScenSelIcons")) return false;
 	fctScenSelIcons.Wdt = fctScenSelIcons.Hgt; // icon width is determined by icon height
+	if (!LoadFile(fctAIWarning, "StartupAIWarning")) return false;
 	if (!LoadFile(fctScenSelTitleOverlay, "StartupScenSelTitleOv")) return false;
 	if (!LoadFile(fctOptionsIcons, "StartupOptionIcons")) return false;
 	fctOptionsIcons.Set(fctOptionsIcons.Surface, 0,0,fctOptionsIcons.Hgt,fctOptionsIcons.Hgt);
