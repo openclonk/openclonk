@@ -212,6 +212,7 @@ bool ProcessGroup(const char *FilenamePar)
 						if ((iArg + 1 >= argc))
 						{
 							fprintf(stderr, "Pack failed: too few arguments\n");
+							iResult = 1;
 							break;
 						}
 						++iArg;
@@ -220,16 +221,19 @@ bool ProcessGroup(const char *FilenamePar)
 						if (!hGroup.Close())
 						{
 							fprintf(stderr, "Closing failed: %s\n", hGroup.GetError());
+							iResult = 1;
 						}
 						else if (!EraseItem(argv[iArg]))
 						{
 							fprintf(stderr, "Destination Clear failed\n");
+							iResult = 1;
 							break;
 						}
 						// Pack
 						else if (!(pack_zip ? C4Group_PackDirectoryToZip(szFilename, argv[iArg]) : C4Group_PackDirectoryTo(szFilename, argv[iArg])))
 						{
 							fprintf(stderr, "Pack failed\n");
+							iResult = 1;
 							break;
 						}
 						free(szFilename);
@@ -238,6 +242,7 @@ bool ProcessGroup(const char *FilenamePar)
 						if (!hGroup.Open(szFilename))
 						{
 							fprintf(stderr, "Reopen failed: %s\n", hGroup.GetError());
+							iResult = 1;
 						}
 						break;
 					}
