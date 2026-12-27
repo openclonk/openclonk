@@ -1377,12 +1377,15 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 
 void C4StartupScenSelDlg::ScenListItem::ShowAIContent(C4GUI::Control *)
 {
-	auto *dialog = new C4GUI::Dialog(400, 210, LoadResStr("IDS_DLG_AICONTENT"), false);
-	C4GUI::ComponentAligner area(dialog->GetContainedClientRect(), 10, 10);
+	const auto width = Clamp<int32_t>(C4GUI::GetScreenWdt() / 3, C4GUI_MessageDlgWdtSmall, C4GUI_MessageDlgWdt);
+	const auto height = Clamp<int32_t>(C4GUI::GetScreenHgt() / 3, 180, 300);
+	auto *dialog = new C4GUI::Dialog(width, height, LoadResStr("IDS_DLG_AICONTENT"), false);
+	C4GUI::ComponentAligner area(dialog->GetContainedClientRect(), C4GUI_DefDlgIndent, C4GUI_DefDlgIndent);
 	auto *ok = new C4GUI::OKButton(area.GetFromBottom(C4GUI_ButtonHgt, C4GUI_DefButton2Wdt));
 	dialog->AddElement(ok);
 	dialog->SetFocus(ok, false);
-	auto *details = new C4GUI::TextWindow(area.GetAll(), 0, 0, 0, 100, 4096, "", true);
+	// Allocate line and text storage on demand.
+	auto *details = new C4GUI::TextWindow(area.GetAll(), 0, 0, 0, 0, 0, "", true);
 	details->AddTextLine(pScenListEntry->GetAIContent()->c_str(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
 	dialog->AddElement(details);
 	GetScreen()->ShowRemoveDlg(dialog);

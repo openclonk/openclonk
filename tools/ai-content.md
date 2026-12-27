@@ -10,8 +10,10 @@ If the user points to an existing external resource, you may assume it is human-
 
 ## Keeping AI.txt current
 
-Place a plain UTF-8 `AI.txt` in the root of the affected scenario (`.ocs`), object (`.ocd`), folder (`.ocf`) or other resource group. Use very short free text naming only the generated parts. For example, write `Spaceship graphics` or `Graphics (spaceship, moon base, icons), Music (BGM1)`.
+Place a plain UTF-8 `AI.txt` in the root of the affected scenario (`.ocs`), object (`.ocd`), scenario folder (`.ocf`), resource group (`.ocg`) or ordinary directory. Use very short free text naming only the generated parts. For example, write `Spaceship graphics` or `Graphics (spaceship, moon base, icons), Music (BGM1)`.
 
 Update the file in the same change whenever you add or remove generated content. When the user explicitly replaces generated work with human-made work, remove the corresponding credit. Preserve unrelated disclosures and delete the file when none remain.
 
-Scenario selection shows a warning for each entry with its own `AI.txt`. It does not scan nested objects. If a scenario ships generated assets in a nested group, summarize them in the scenario's file as well.
+The scenario list shows a warning for each entry with its own `AI.txt`. This includes ordinary directories listed in the selector. A directory must have no filename extension and contain a scenario or scenario folder, directly or in a subdirectory, to qualify.
+
+Objects and resource groups have no separate entries in the scenario list. The selector does not collect disclosures from nested groups. If a scenario ships generated assets in a nested group, summarize them in the scenario's `AI.txt` as well.
