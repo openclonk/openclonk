@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Let two clients join a running network game at the same time.
+"""Let several clients join a running network game at the same time.
 
 A dedicated host and two clients play the RuntimeJoin test scenario on
-localhost, see ci_network.py. Then two more clients start together, so the
-second one usually connects while the game still waits to be synchronized for
-the first one.
+localhost, see ci_network.py. Then more clients join:
 
-One synchronization has to serve both. The joining clients load the state that
-was saved during the first one, so if the running game synchronized again
-right away, they would miss that and go out of sync.
+- One client while the host cannot save the game, because its temp folder is
+  missing. The host has to remove it and to let the next clients join.
+- Four clients that start together, so most of them connect while the game
+  still waits to be synchronized for the first one. One of the four is killed
+  as soon as it is connected.
 
-All clients play to the same frame and must end with the same sync values.
+One synchronization has to serve all of them. The joining clients load the
+state that was saved during the first one, so if the running game synchronized
+again right away, they would miss that and go out of sync.
+
+All other clients play to the same frame and must end with the same sync
+values.
 
 usage: ci_join.py <build dir>
 """
@@ -41,7 +46,16 @@ def start_process(process, args):
 	process.start(args)
 
 
-def check(host, clients, joiners):
+def wait_for_log(process, line, deadline):
+	"""Wait for a line that is not printed to the console."""
+	while time.time() < deadline:
+		if line in process.text(process.full_log_path):
+			return True
+		time.sleep(0.01)
+	return False
+
+
+def check(host, clients):
 	problems = []
 	values = {}
 	for p in [host] + clients:
@@ -71,12 +85,13 @@ def main():
 	provide_data(build_dir)
 	start = time.time()
 	root = tempfile.mkdtemp(prefix='oc-ci-join-')
-	names = ['host', 'client1', 'client2', 'joiner1', 'joiner2']
+	names = ['host', 'client1', 'client2', 'joiner1', 'joiner2', 'joiner3', 'dropped', 'refused']
 	ports = free_ports(2 * len(names) + 1)
 	refserver = ports.pop()
 	processes = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name != 'host')
 	             for i, name in enumerate(names)]
-	host, clients, joiners = processes[0], processes[1:], processes[3:]
+	host, clients, joiners = processes[0], processes[1:6], processes[3:7]
+	dropped, refused = processes[6:]
 	problems = []
 	try:
 		deadline = time.time() + TIMEOUT
@@ -91,11 +106,22 @@ def main():
 			if not host.wait_for('RuntimeJoin: waiting for clients', deadline):
 				problems.append('host did not start the game')
 			else:
+				host_tmp = os.path.join(host.userdata, 'tmp')
+				os.rename(host_tmp, host_tmp + '-away')
+				start_process(refused, join)
+				if not wait_for_log(host, 'Client refused removed', deadline):
+					problems.append('host did not remove the client it could not save the game for')
+				refused.kill()
+				os.rename(host_tmp + '-away', host_tmp)
 				for p in joiners:
 					start_process(p, join)
-				for p in processes[1:] + [host]:
+				if not wait_for_log(host, 'Client dropped connected', deadline):
+					problems.append('client to be killed did not connect')
+				dropped.kill()
+				for p in clients + [host]:
 					p.wait(deadline)
-				problems, frames = check(host, clients, joiners)
+				new_problems, frames = check(host, clients)
+				problems += new_problems
 	finally:
 		for p in processes:
 			p.kill()
@@ -109,7 +135,7 @@ def main():
 			print(problem)
 		print('FAILED, logs in %s' % root)
 	else:
-		print('two clients joined, game synchronized in frame %s' % ', '.join(frames))
+		print('three clients joined, game synchronized in frame %s' % ', '.join(frames))
 		print('ok')
 		shutil.rmtree(root, ignore_errors=True)
 	print('%.0fs' % (time.time() - start))
