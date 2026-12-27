@@ -394,6 +394,9 @@ def crash_game(host, clients, refserver, tcp):
 		problems = stays('TCP reset', RESET_WATCH_SECONDS)
 		if problems:
 			return problems
+		if len([line for line in host.text(host.full_log_path).splitlines()
+		        if 'client %s connected (' % player.name in line and '/TCP)' in line]) < 2:
+			return ['%s did not connect over TCP again after the reset' % player.name]
 
 		log_size = len(host.text(host.full_log_path))
 		start = time.time()
