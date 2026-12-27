@@ -1914,15 +1914,9 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 		// Get id from file
 		if ((id = DefFileGetID(filename)))
 		{
-			// Get loaded def or try to load def from file. Other clients in a network game would not have it.
-			def = C4Id2Def(id);
-			if (!def && !C4Application::Instance().Network.isEnabled()
-			 && Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&C4Application::Instance().SoundSystem))
-			{
-				ReLinkScriptEngine();
-				def = C4Id2Def(id);
-			}
-			if (def)
+			// Get loaded def or try to load def from file
+			if ((def = C4Id2Def(id))
+			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&C4Application::Instance().SoundSystem) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -2761,7 +2755,7 @@ bool C4Game::ReloadDef(C4ID id)
 		// better update everything :)
 		for (C4Object *obj : Objects)
 		{
-			if (obj->id == id)
+			if (obj->Status && obj->id == id)
 			{
 				obj->UpdateFace(true);
 			}
