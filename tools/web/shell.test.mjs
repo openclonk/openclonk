@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
-import { ASSET_ROOT, REQUIRED_GROUPS, loadManifest, readBytes, stageAssets, validateManifest } from "./assets.mjs";
+import { ASSET_ROOT, REQUIRED_GROUPS, loadManifest, readBytes, stageAssets, supportsWasmExceptions, validateManifest } from "./assets.mjs";
 import { createProfile, launchArguments, linkedScenarioPath, readImport, storeArchive, uniqueArchiveName } from "./profiles.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
 
@@ -16,6 +16,17 @@ test("direct scenario links accept only bundled scenario names", () => {
   for (const name of ["", "Browser.ocs", "../Tutorial01", "Tutorials.ocf/Tutorial01.ocs", null]) {
     assert.equal(linkedScenarioPath(name), null);
   }
+});
+
+test("the browser check needs WebAssembly exceptions", (t) => {
+  assert.equal(supportsWasmExceptions(), true);
+  const probe = t.mock.method(WebAssembly, "validate", () => false);
+  assert.equal(supportsWasmExceptions(), false);
+  probe.mock.restore();
+  const original = globalThis.WebAssembly;
+  t.after(() => { globalThis.WebAssembly = original; });
+  delete globalThis.WebAssembly;
+  assert.equal(supportsWasmExceptions(), false);
 });
 
 function sampleRelease() {

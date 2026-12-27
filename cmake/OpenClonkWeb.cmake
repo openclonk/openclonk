@@ -6,8 +6,9 @@ if(Audio_TK STREQUAL "OpenAL")
 	list(APPEND oc_web_ports -sUSE_OGG=1 -sUSE_VORBIS=1)
 	list(APPEND oc_web_link_libs -lopenal)
 endif()
-target_compile_options(openclonk-web-dependencies INTERFACE ${oc_web_ports} -fexceptions)
-target_link_options(openclonk-web-dependencies INTERFACE ${oc_web_ports} ${oc_web_link_libs} -fexceptions)
+# -fexceptions would route every call that may throw through a JavaScript wrapper. That makes scripts several times slower.
+target_compile_options(openclonk-web-dependencies INTERFACE ${oc_web_ports} -fwasm-exceptions)
+target_link_options(openclonk-web-dependencies INTERFACE ${oc_web_ports} ${oc_web_link_libs} -fwasm-exceptions)
 
 function(oc_configure_web_client target)
 	set(web_dir "${CMAKE_CURRENT_BINARY_DIR}/web")
