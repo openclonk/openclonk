@@ -36,6 +36,9 @@ public:
 
 	C4Facet Output;
 private:
+	static constexpr int EndOfLog = -1; // iBackScroll: not scrolled back, newest message shown
+	static constexpr int DelayNotSet = -1; // Delay: not calculated yet for the current message
+
 	float ScreenFader;
 	bool Startup;
 	// mode 0:
