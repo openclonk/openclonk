@@ -819,7 +819,11 @@ void C4ConsoleGUIState::DeleteConsoleWindow()
 
 void C4ConsoleGUIState::Execute(bool redraw_only)
 {
-	// Nothing to do - Qt's event loop is handling everything.
+	// Qt's event loop is handling everything else.
+	// Collect changes to the object list and show them once per frame. Not needed while the list is hidden.
+	// Docks behind another tab still count as visible, but have no visible region.
+	if (!redraw_only && object_list_model && !ui.objectListView->viewport()->visibleRegion().isEmpty())
+		object_list_model->Refresh();
 }
 
 // Set action pressed/checked and enabled states
@@ -1111,6 +1115,7 @@ void C4ConsoleGUIState::SetObjectSelection(class C4EditCursorSelection &rSelecti
 	// Reflect selection change in object and definition view
 	C4Def *creator_def = C4Application::Instance().Console.EditCursor.GetCreatorDef();
 	++is_object_selection_updating;
+	object_list_model->Refresh(); // may contain new objects
 	ui.objectListView->selectionModel()->clearSelection();
 	ui.creatorTreeView->selectionModel()->clearSelection();
 	QModelIndex last_idx_obj, last_idx_def, creator_idx;
