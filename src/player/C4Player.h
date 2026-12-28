@@ -173,9 +173,9 @@ public:
 	void AdjustCursorCommand();
 
 	bool DoScore(int32_t iChange);
-	bool Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
+	bool Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *, int32_t iAbsentLowerTeamPlayers);
 	bool ScenarioAndTeamInit(int32_t idTeam);
-	bool ScenarioInit();
+	bool ScenarioInit(int32_t iAbsentLowerTeamPlayers = 0); // number of players with a lower team ID who are not in the game
 	bool FinalInit(bool fInitialScore, bool fResumed = false);
 	bool Save();
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny);

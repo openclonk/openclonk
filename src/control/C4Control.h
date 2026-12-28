@@ -436,7 +436,12 @@ protected:
 	bool fByRes{false};
 	StdBuf PlrData;               // for fByRes == false
 	C4Network2ResCore ResCore;    // for fByRes == true
+	// What the host knows about players who are not in the game when this one joins. The player
+	// infos of the other clients may be older or newer than that.
+	int32_t iAbsentLowerTeamPlayers{0}; // how many of them have a team with a lower ID
+	std::vector<int32_t> PendingClients; // clients of those who are yet to join
 public:
+	static void SetAbsentPlayers(const C4Control &Input); // for all joins in the input of the host
 	DECLARE_C4CONTROL_VIRTUALS
 	bool PreExecute() const override;
 	void PreRec(C4Record *pRecord) override;

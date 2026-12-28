@@ -1,0 +1,7 @@
+[Head]
+Title=Team Start
+Version=8,0
+
+[Landscape]
+MapWidth=100,0,100,100
+MapHeight=50,0,50,50

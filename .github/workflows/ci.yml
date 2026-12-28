@@ -71,6 +71,8 @@ jobs:
         env:
           OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
         run: python3 tools/ci_network.py build
+      - name: Start positions in a network game
+        run: python3 tools/ci_start.py build
       - name: Upload network test logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
@@ -245,6 +247,8 @@ jobs:
         env:
           OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
         run: python3 tools/ci_network.py build
+      - name: Start positions in a network game
+        run: python3 tools/ci_start.py build
       - name: Upload network test logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

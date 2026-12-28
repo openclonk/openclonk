@@ -544,4 +544,6 @@ void C4GameControl::PrepareInput()
 	C4Player *plr; int32_t i=0;
 	while ((plr = C4Game::Active().Players.GetLocalByIndex(i++)))
 		plr->Control.PrepareInput();
+	// player joins: the host counts the other players for everyone
+	C4ControlJoinPlayer::SetAbsentPlayers(Input);
 }

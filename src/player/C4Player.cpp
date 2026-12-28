@@ -287,7 +287,7 @@ void C4Player::Execute()
 }
 
 bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName,
-                    const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers * numbers)
+                    const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers * numbers, int32_t iAbsentLowerTeamPlayers)
 {
 	// safety
 	if (!pInfo)
@@ -385,7 +385,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 			// this callback shall give scripters a chance to do stuff like starting an intro or enabling FoW, which might need to be done
 			C4Game::Active().GRBroadcast(PSF_PreInitializePlayer, &C4AulParSet(Number));
 			// direct init
-			if (Status != PS_TeamSelection) if (!ScenarioInit()) return false;
+			if (Status != PS_TeamSelection) if (!ScenarioInit(iAbsentLowerTeamPlayers)) return false;
 		}
 	}
 
@@ -653,7 +653,7 @@ void C4Player::PlaceReadyMaterial(int32_t tx1, int32_t tx2, int32_t ty, C4Object
 	}
 }
 
-bool C4Player::ScenarioInit()
+bool C4Player::ScenarioInit(int32_t iAbsentLowerTeamPlayers)
 {
 	int32_t ptx,pty;
 
@@ -696,11 +696,11 @@ bool C4Player::ScenarioInit()
 		{
 			int32_t iMaxPos=C4Game::Active().StartupPlayerCount;
 			// Try to initialize PrefPosition using teams. This should put players of a team next to each other.
-			int PrefPosition = 0;
-			C4PlayerInfo *plr;
-			for (int i = 0; (plr = C4Game::Active().PlayerInfos.GetPlayerInfoByIndex(i)) != nullptr; i++)
+			// Do not use the player infos to count them: they are not synchronized.
+			int PrefPosition = iAbsentLowerTeamPlayers;
+			for (C4Player *plr = C4Game::Active().Players.First; plr; plr = plr->Next)
 			{
-				if (plr->GetTeam() < Team)
+				if (plr->Team < Team)
 					PrefPosition++;
 			}
 			// Map preferred position to available positions

@@ -1,0 +1,15 @@
+[Teams]
+Active=true
+TeamDistribution=Free
+
+  [Team]
+  id=1
+  Name=Red
+
+  [Team]
+  id=2
+  Name=Blue
+
+  [Team]
+  id=3
+  Name=Users
