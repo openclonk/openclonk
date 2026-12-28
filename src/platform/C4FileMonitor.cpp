@@ -53,10 +53,14 @@ void C4FileMonitor::StartMonitoring()
 
 void C4FileMonitor::AddDirectory(const char * file)
 {
-	// Add IN_CLOSE_WRITE?
-	int wd = inotify_add_watch(fd, file, IN_CREATE | IN_MODIFY | IN_MOVED_TO | IN_MOVE_SELF | IN_ONLYDIR);
+	CStdLock WatchLock(&WatchCSec);
+	// Wait until a file is closed: IN_CREATE and IN_MODIFY report it while it is still empty or half written
+	int wd = inotify_add_watch(fd, file, IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVE_SELF | IN_ONLYDIR);
 	if (wd == -1)
+	{
 		LogF("inotify_add_watch %s", strerror(errno));
+		return;
+	}
 	watch_descriptors[wd] = file;
 }
 
@@ -64,26 +68,25 @@ bool C4FileMonitor::Execute(int iTimeout, pollfd * pfd) // some other thread
 {
 	if ((pfd->revents & pfd->events) != POLLIN || pfd->fd != fd)
 	  LogF("C4FileMonitor::Execute unexpectedly called %d %d %hd %hd", fd, pfd->fd, pfd->events, pfd->revents);
-	char buf[sizeof(inotify_event) + _MAX_FNAME_LEN];
-	inotify_event* event = new (buf) inotify_event;
-	if (read(fd, buf, sizeof(buf)) > 0)
-	{
-		const char * file = watch_descriptors[event->wd];
-		uint32_t mask = event->mask;
-		C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
-		if (mask & IN_CREATE)
-			Thread.PushEvent(Ev_FileChange, const_cast<char*>(file));
-		if (mask & IN_MODIFY)
-			Thread.PushEvent(Ev_FileChange, const_cast<char*>(file));
-		if (mask & IN_MOVED_TO)
-			Thread.PushEvent(Ev_FileChange, const_cast<char*>(file));
-		if (mask & IN_MOVE_SELF)
-			Thread.PushEvent(Ev_FileChange, const_cast<char*>(file));
-		// FIXME: (*(inotify_event*)buf).name);
-	}
-	else
+	alignas(inotify_event) char buf[sizeof(inotify_event) + _MAX_FNAME_LEN];
+	const ssize_t size = read(fd, buf, sizeof(buf));
+	if (size <= 0)
 	{
 		Log("inotify buffer too small");
+		return true;
+	}
+	// One read can return several events
+	for (const char *pos = buf; pos < buf + size; )
+	{
+		const inotify_event *event = reinterpret_cast<const inotify_event *>(pos);
+		pos += sizeof(inotify_event) + event->len;
+		if (!(event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVE_SELF))) continue;
+		CStdLock WatchLock(&WatchCSec);
+		auto watch = watch_descriptors.find(event->wd);
+		if (watch == watch_descriptors.end()) continue;
+		// The main thread gets its own copy of the path and frees it
+		C4Application::Instance().InteractiveThread.PushEvent(Ev_FileChange, new std::string(watch->second));
+		// FIXME: event->name
 	}
 	return true;
 }
@@ -91,7 +94,8 @@ bool C4FileMonitor::Execute(int iTimeout, pollfd * pfd) // some other thread
 void C4FileMonitor::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData) // main thread
 {
 	if (eEvent != Ev_FileChange) return;
-	pCallback((const char *)pEventData, nullptr);
+	std::unique_ptr<std::string> path(static_cast<std::string *>(pEventData));
+	pCallback(path->c_str(), nullptr);
 }
 
 void C4FileMonitor::GetFDs(std::vector<struct pollfd> & fds)
