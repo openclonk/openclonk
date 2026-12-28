@@ -220,7 +220,7 @@ public:
 	bool PreLobbyInit{false}; // true during pre-InitGame network/lobby phase launched from C4Startup
 	bool PreLobbyChangedLoader{false}; // true if PreLobbyInit replaced the startup loader image
 	// Show errors and allow debug commands?
-	bool DebugMode;
+	bool DebugMode{false};
 	// next mission to be played after this one
 	std::string NextMission, NextMissionText, NextMissionDesc;
 	// debug settings
