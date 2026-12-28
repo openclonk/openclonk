@@ -295,25 +295,6 @@ static void my_output_message (j_common_ptr cinfo)
 	(*cinfo->err->format_message) (cinfo, buffer);
 	LogF("libjpeg: %s", buffer);
 }
-static void jpeg_noop (j_decompress_ptr cinfo) {}
-static const unsigned char end_of_input = JPEG_EOI;
-static boolean fill_input_buffer (j_decompress_ptr cinfo)
-{
-	// The doc says to give fake end-of-inputs if there is no more data
-	cinfo->src->next_input_byte = &end_of_input;
-	cinfo->src->bytes_in_buffer = 1;
-	return (boolean)true;
-}
-static void skip_input_data (j_decompress_ptr cinfo, long num_bytes)
-{
-	cinfo->src->next_input_byte += num_bytes;
-	cinfo->src->bytes_in_buffer -= num_bytes;
-	if (cinfo->src->bytes_in_buffer <= 0)
-	{
-		cinfo->src->next_input_byte = &end_of_input;
-		cinfo->src->bytes_in_buffer = 1;
-	}
-}
 
 static void my_output_message_silent (j_common_ptr) {}
 
@@ -338,15 +319,8 @@ static bool DecodeJPEGFromMemory(const uint8_t *pData, size_t size, C4DecodedIma
 	}
 	jpeg_create_decompress(&cinfo);
 
-	jpeg_source_mgr blub;
-	cinfo.src = &blub;
-	blub.next_input_byte = pData;
-	blub.bytes_in_buffer = size;
-	blub.init_source = jpeg_noop;
-	blub.fill_input_buffer = fill_input_buffer;
-	blub.skip_input_data = skip_input_data;
-	blub.resync_to_restart = jpeg_resync_to_restart;
-	blub.term_source = jpeg_noop;
+	// For a cut-off file, this source inserts the missing end-of-image marker
+	jpeg_mem_src(&cinfo, pData, size);
 
 	jpeg_read_header(&cinfo, (boolean)true);
 	cinfo.out_color_space = JCS_RGB;

@@ -1,0 +1,8 @@
+[Head]
+Title=Broken images
+Version=8,0
+NoInitialize=true
+
+[Landscape]
+MapWidth=64
+MapHeight=64
