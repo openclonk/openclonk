@@ -1119,6 +1119,7 @@ void C4ConsoleGUIState::SetObjectSelection(class C4EditCursorSelection &rSelecti
 	ui.objectListView->selectionModel()->clearSelection();
 	ui.creatorTreeView->selectionModel()->clearSelection();
 	QModelIndex last_idx_obj, last_idx_def, creator_idx;
+	QItemSelection selected_objects; // select all at once; adding them one by one is slow
 	for (C4Value &v : rSelection)
 	{
 		C4PropList *p = v.getPropList();
@@ -1140,11 +1141,12 @@ void C4ConsoleGUIState::SetObjectSelection(class C4EditCursorSelection &rSelecti
 			QModelIndex idx = object_list_model->GetModelIndexByItem(v.getPropList());
 			if (idx.isValid())
 			{
-				ui.objectListView->selectionModel()->select(idx, QItemSelectionModel::Select);
+				selected_objects.select(idx, idx);
 				last_idx_obj = idx;
 			}
 		}
 	}
+	ui.objectListView->selectionModel()->select(selected_objects, QItemSelectionModel::Select);
 	if (last_idx_obj.isValid()) ui.objectListView->scrollTo(last_idx_obj);
 	if (last_idx_def.isValid()) ui.creatorTreeView->scrollTo(last_idx_def);
 	else if (C4Application::Instance().Console.EditCursor.GetMode() == C4CNS_ModeCreateObject)
