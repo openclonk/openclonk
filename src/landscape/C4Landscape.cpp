@@ -58,6 +58,8 @@
 
 struct C4Landscape::P
 {
+	// Only _SetPix2 or code between PrepareChange and FinishChange may change pixels here once the landscape is
+	// loaded. They update the material counts and the renderer, and record the change for resting solid masks.
 	std::unique_ptr<CSurface8> Surface8;
 	std::unique_ptr<CSurface8> Surface8Bkg; // Background material
 	std::unique_ptr<CSurface8> Map;

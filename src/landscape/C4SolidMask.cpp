@@ -366,9 +366,11 @@ void C4SolidMask::Update(bool fRestoreAttachment)
 	                      && MaskPutX == pForObject->GetX() && MaskPutY == pForObject->GetY();
 	// Taking out a mask that rests has side effects only through the instability checks around its pixels. If they found
 	// nothing the last time and the landscape is still the same, they will find nothing again. They look at most three
-	// pixels far (CheckInstabilityRange).
-	if (in_place && Settled && !land.HasChangedSince(C4Rect(MaskPutRect.x - 3, MaskPutRect.y - 3, MaskPutRect.Wdt + 6, MaskPutRect.Hgt + 6), MaskPutSerial))
-		return;
+	// pixels far (CheckInstabilityRange), and DrawChunks can draw one pixel outside of the area it marks as changed.
+	const bool resting = in_place && Settled && !land.HasChangedSince(C4Rect(MaskPutRect.x - 4, MaskPutRect.y - 4, MaskPutRect.Wdt + 8, MaskPutRect.Hgt + 8), MaskPutSerial);
+#ifdef NDEBUG
+	if (resting) return;
+#endif
 	const uint32_t instability_count = land.GetInstabilityCount();
 	Disturbed = false;
 	// A mask that returns to its place leaves the landscape as it was. Do not wake up its neighbours.
@@ -378,6 +380,8 @@ void C4SolidMask::Update(bool fRestoreAttachment)
 	land.PauseChangeTracking = false;
 	if (in_place && Disturbed) land.MarkChanged(MaskPutRect);
 	Settled = in_place && !Disturbed && !Overlapping && instability_count == land.GetInstabilityCount();
+	// Debug builds do the full update even if the mask rests, to find landscape changes that were not recorded.
+	assert(!resting || Settled);
 	MaskPutSerial = land.GetNextChangeSerial();
 }
 
