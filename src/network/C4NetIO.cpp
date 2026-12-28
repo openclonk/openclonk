@@ -3639,6 +3639,13 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 				// But do nothing else - don't interfere with this connection
 				break;
 			}
+			// Connection just opened, and this is the Conn that opened it?
+			// Then it was duplicated, or overtaken by the packets sent after
+			// it. A peer that starts over would send the same, but it repeats
+			// its Conn (every iStdTimeout) until it gets an answer.
+			if (eStatus == CS_Works && iIPacketCounter != pPkt->Nr && pPkt->Nr == iConnIPacketNr &&
+			    tConnected + iStdTimeout > C4TimeMilliseconds::Now())
+				break;
 			// answer from our address the peer sent to (unless known already)
 			SetLocalAddr(PacketLocalAddr);
 			// reinit?
@@ -3646,6 +3653,7 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 			{
 				// close (callback!) ...
 				OnClose("reconnect"); eStatus = CS_Closed;
+				iAckedOPacketCounter = 0;
 				// ... and reconnect
 				Connect(false);
 			}
@@ -3656,7 +3664,7 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		if (fBroadcasted)
 			iRIMCPacketCounter = iIMCPacketCounter = iLastAckedIMCPacketCounter = pPkt->Nr;
 		else
-			iRIPacketCounter = iIPacketCounter = iLastAckedIPacketCounter = pPkt->Nr;
+			iRIPacketCounter = iIPacketCounter = iLastAckedIPacketCounter = iConnIPacketNr = pPkt->Nr;
 		// clear incoming packets
 		IPackets.Clear();
 		IMCPackets.Clear();
@@ -3790,10 +3798,13 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		if (rPacket.getSize() < sizeof(CheckPacketHdr) + (pPkt->AskCount + pPkt->MCAskCount) * sizeof(int)) break;
 		// clear all acknowledged packets
 		CStdLock OutLock(&OutCSec);
+		// (more than we sent? A leftover of an earlier connection)
+		if (pPkt->AckNr > iOPacketCounter) break;
 		C4TimeMilliseconds tAckedSent = OPackets.GetNewestAckedFirstSent(pPkt->AckNr);
 		if (!tAckedSent.IsInfinite())
 			UpdateRTT(std::max<int>(1, C4TimeMilliseconds::Now() - tAckedSent));
 		OPackets.ClearPackets(pPkt->AckNr);
+		iAckedOPacketCounter = std::max<unsigned int>(iAckedOPacketCounter, pPkt->AckNr);
 		if (pPkt->MCAckNr > iMCAckPacketCounter)
 		{
 			iMCAckPacketCounter = pPkt->MCAckNr;
@@ -3807,10 +3818,13 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		unsigned int i;
 		for (i = 0; i < pPkt->AskCount + pPkt->MCAskCount; i++)
 		{
-			int iAsk;
+			unsigned int iAsk;
 			std::memcpy(&iAsk, pAskList + i * sizeof(int), sizeof(iAsk));
-			// packet available?
 			bool fMCPacket = i >= pPkt->AskCount;
+			// acknowledged already? Then a newer check overtook this one, or
+			// it was duplicated: the peer has the packet by now.
+			if (iAsk < (fMCPacket ? iMCAckPacketCounter : iAckedOPacketCounter)) continue;
+			// packet available?
 			CStdLock OutLock(fMCPacket ? &pParent->OutCSec : &OutCSec);
 			Packet *pPkt2Send = (fMCPacket ? pParent->OPackets : OPackets).GetPacketFrgm(iAsk);
 			if (!pPkt2Send) { OutLock.Clear(); Close("starvation"); break; }
@@ -4145,6 +4159,7 @@ void C4NetIOUDP::Peer::OnConn()
 	// reset timeout
 	SetTimeout(TO_INF);
 	// set status
+	if (eStatus != CS_Works) tConnected = C4TimeMilliseconds::Now();
 	eStatus = CS_Works;
 	// do callback
 	C4NetIO::CBClass *pCB = pParent->pCB;
