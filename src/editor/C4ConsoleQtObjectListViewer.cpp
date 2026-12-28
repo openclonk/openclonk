@@ -35,6 +35,7 @@ C4ConsoleQtObjectListModel::C4ConsoleQtObjectListModel()
 	// default font colors
 	clr_deleted.setColor(QApplication::palette().color(QPalette::Mid));
 	clr_effect.setColor(QApplication::palette().color(QPalette::Dark));
+	BuildNodes();
 	// install self for callbacks from ObjectListDlg
 	C4Application::Instance().Console.ObjectListDlg.SetModel(this);
 }
@@ -44,56 +45,62 @@ C4ConsoleQtObjectListModel::~C4ConsoleQtObjectListModel()
 	C4Application::Instance().Console.ObjectListDlg.SetModel(nullptr);
 }
 
-void C4ConsoleQtObjectListModel::Invalidate()
+void C4ConsoleQtObjectListModel::BuildNodes()
 {
-	// Kill any dead object pointers and force redraw
+	// Collect nodes level by level, so the children of a node are always consecutive
+	nodes.clear();
+	node_ids.clear();
+	nodes.push_back({});
+	auto add_node = [this](int32_t parent, C4Object *obj)
+	{
+		if (obj) node_ids[obj] = nodes.size();
+		nodes.push_back({ C4VObj(obj), parent });
+		++nodes[parent].child_count;
+	};
+	// Static entries. Their items are looked up when needed.
+	nodes[NODE_Root].first_child = nodes.size();
+	add_node(NODE_Root, nullptr);
+	add_node(NODE_Root, nullptr);
+	// Main object list after the static entries
+	for (C4Object *obj : C4Game::Active().Objects)
+		if (obj && obj->Status && !obj->Contained)
+			add_node(NODE_Root, obj);
+	// Contained objects. The list grows while it is processed.
+	for (size_t i = NODE_Objects; i < nodes.size(); ++i)
+	{
+		nodes[i].first_child = nodes.size();
+		for (C4Object *contents : nodes[i].item.getObj()->Contents)
+			if (contents && contents->Status)
+				add_node(i, contents);
+	}
+}
+
+void C4ConsoleQtObjectListModel::Refresh()
+{
+	if (!is_outdated) return;
+	is_outdated = false;
 	emit layoutAboutToBeChanged();
-	QModelIndexList list = this->persistentIndexList();
-	for (auto idx : list)
+	// Remember items by value: They are cleared if the object is gone, even if a new object got the same address
+	QModelIndexList old_indices = persistentIndexList(), new_indices;
+	std::vector<C4Value> items;
+	items.reserve(old_indices.size());
+	for (const QModelIndex &idx : old_indices)
+		items.push_back(nodes[idx.internalId()].item);
+	BuildNodes();
+	for (size_t i = 0; i < items.size(); ++i)
 	{
-		if (idx.internalPointer())
-		{
-			QModelIndex new_index = GetModelIndexByItem(static_cast<C4PropList *>(idx.internalPointer()));
-			this->changePersistentIndex(idx, new_index);
-		}
+		bool is_static = old_indices[i].internalId() < NODE_Objects;
+		new_indices.append(is_static ? old_indices[i] : GetModelIndexByItem(items[i].getPropList()));
 	}
-	// index() looks rows up in the current object list, so use its current size
-	int row_count = rowCount(QModelIndex());
-	if (row_count > 0)
-	{
-		QModelIndex topLeft = index(0, 0, QModelIndex());
-		QModelIndex bottomRight = index(row_count - 1, columnCount() - 1, QModelIndex());
-		emit dataChanged(topLeft, bottomRight);
-	}
+	changePersistentIndexList(old_indices, new_indices);
 	emit layoutChanged();
+	// Names may have changed, too
+	emit dataChanged(index(0, 0, QModelIndex()), index(rowCount() - 1, columnCount() - 1, QModelIndex()));
 }
 
 int C4ConsoleQtObjectListModel::rowCount(const QModelIndex & parent) const
 {
-	int result = 0;
-	if (parent.isValid())
-	{
-		// Child row count of object
-		C4PropList *parent_item = GetItemByModelIndex(parent);
-		if (!parent_item) return result;
-		C4Object *obj = parent_item->GetObject();
-		if (!obj || !obj->Status) return result;
-		// Contained objects
-		for (C4Object *contents : obj->Contents)
-			if (contents && contents->Status)
-				++result;
-	}
-	else
-	{
-		// Static lists
-		result = IDX_Objects;
-		// Main object count
-		for (C4Object *obj : C4Game::Active().Objects)
-			if (obj && obj->Status && !obj->Contained)
-				++result;
-		last_row_count = result;
-	}
-	return result;
+	return nodes[parent.internalId()].child_count;
 }
 
 int C4ConsoleQtObjectListModel::columnCount(const QModelIndex & parent) const
@@ -103,7 +110,6 @@ int C4ConsoleQtObjectListModel::columnCount(const QModelIndex & parent) const
 
 QVariant C4ConsoleQtObjectListModel::data(const QModelIndex & index, int role) const
 {
-	// Object list lookup is done in index(). Here we just use the pointer.
 	C4PropList *data = GetItemByModelIndex(index);
 	if (role == Qt::DisplayRole)
 	{
@@ -133,114 +139,42 @@ QVariant C4ConsoleQtObjectListModel::data(const QModelIndex & index, int role) c
 QModelIndex C4ConsoleQtObjectListModel::index(int row, int column, const QModelIndex &parent) const
 {
 	// Current index out of range?
-	if (row < 0 || column != 0) return QModelIndex();
-	int index = row;
-	// Child element or main list?
-	if (parent.isValid())
-	{
-		// Child of valid object?
-		C4PropList *pobj = GetItemByModelIndex(parent);
-		C4Object *container = pobj->GetObject();
-		if (container)
-		{
-			for (C4Object *contents : container->Contents)
-			{
-				if (contents && contents->Status)
-				{
-					if (!index--)
-					{
-						return createIndex(row, column, static_cast<C4PropList *>(contents));
-					}
-				}
-			}
-		}
-	}
-	else
-	{
-		// Static entries
-		if (index == IDX_Global)
-		{
-			return createIndex(row, column, static_cast<C4PropList *>(&C4AulScriptEngine::Active()));
-		}
-		else if (index == IDX_Scenario)
-		{
-			// This may create a null pointer entry. That's OK; it's only for the disabled display before the scenario is loaded
-			return createIndex(row, column, static_cast<C4PropList *>(C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList()));
-		}
-		else
-		{
-			// Main object list after the static entries
-			index -= IDX_Objects;
-			for (C4Object *obj : C4Game::Active().Objects)
-			{
-				if (obj && obj->Status && !obj->Contained)
-				{
-					if (!index--)
-					{
-						return createIndex(row, column, static_cast<C4PropList *>(obj));
-					}
-				}
-			}
-		}
-	}
-	return QModelIndex(); // out of range
+	if (row < 0 || column != 0 || row >= rowCount(parent)) return QModelIndex();
+	return createIndex(row, column, static_cast<quintptr>(nodes[parent.internalId()].first_child + row));
 }
 
 QModelIndex C4ConsoleQtObjectListModel::parent(const QModelIndex &index) const
 {
-	// Find parent of object
 	if (!index.isValid()) return QModelIndex();
-	C4PropList *data = GetItemByModelIndex(index);
-	if (!data) return QModelIndex();
-	C4Object *obj = data->GetObject();
-	if (obj) return GetModelIndexByItem(obj->Contained);
-	// Root item
-	return QModelIndex();
+	return GetModelIndexByNode(nodes[index.internalId()].parent);
+}
+
+QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByNode(int32_t id) const
+{
+	if (id == NODE_Root) return QModelIndex();
+	return createIndex(id - nodes[nodes[id].parent].first_child, 0, static_cast<quintptr>(id));
 }
 
 QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByItem(C4PropList *item) const
 {
-	// Deduce position in model list from item pointer
 	// No position for invalid items
 	if (!item) return QModelIndex();
-	C4Object *obj = item->GetObject();
-	if (obj && !obj->Status) return QModelIndex();
-	// Default position for Global and Scenario object
-	int row;
-	if (item == &C4AulScriptEngine::Active())
-	{
-		row = IDX_Global;
-	}
-	else if (item == C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList())
-	{
-		row = IDX_Scenario;
-	}
-	else if (obj)
-	{
-		// Positions for object items, counted like in rowCount() and index()
-		const C4ObjectList *list = &C4Game::Active().Objects;
-		row = IDX_Objects;
-		if (obj->Contained)
-		{
-			list = &(obj->Contained->Contents);
-			row = 0;
-		}
-		for (C4Object *cobj : *list)
-		{
-			if (cobj == obj) break;
-			if (cobj && cobj->Status && (obj->Contained || !cobj->Contained)) ++row;
-		}
-	}
-	else
-	{
-		return QModelIndex();
-	}
-	return createIndex(row, 0, static_cast<C4PropList *>(item));
+	if (item == &C4AulScriptEngine::Active()) return GetModelIndexByNode(NODE_Global);
+	if (item == C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList()) return GetModelIndexByNode(NODE_Scenario);
+	auto iter = node_ids.find(item);
+	// Entries of deleted objects remain until the next refresh. A new object may have the same address.
+	if (iter == node_ids.end() || nodes[iter->second].item.getPropList() != item) return QModelIndex();
+	return GetModelIndexByNode(iter->second);
 }
 
 C4PropList *C4ConsoleQtObjectListModel::GetItemByModelIndex(const QModelIndex &index) const
 {
-	// Get proplist from model index
+	// Get proplist from model index. Null for objects deleted since the last refresh.
 	if (!index.isValid()) return nullptr;
-	return static_cast<C4PropList *>(index.internalPointer());
+	switch (index.internalId())
+	{
+	case NODE_Global: return &C4AulScriptEngine::Active();
+	case NODE_Scenario: return C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList(); // null before the scenario is loaded
+	default: return nodes[index.internalId()].item.getPropList();
+	}
 }
