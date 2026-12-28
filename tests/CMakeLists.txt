@@ -130,6 +130,8 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         target_link_libraries(tests PRIVATE winmm)
     endif()
     add_test(NAME tests COMMAND tests)
+    # Has its own font class, so it cannot be a part of the program above
+    add_dependencies(tests C4LogBufTest)
 
     create_test(aul_test
         SOURCES
