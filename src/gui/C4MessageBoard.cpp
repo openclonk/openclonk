@@ -229,30 +229,25 @@ void C4MessageBoard::LogNotify()
 	if (C4Application::Instance().pGUI->IsActive() || C4Game::Active().IsPreLobbyInit() || C4Application::Instance().fQuitMsgReceived) return;
 	// Reset
 	iBackScroll=0;
-	// Draw
-	if (C4Application::Instance().pDraw)
+	// Running game: the next frame draws the board anyway, and nothing drawn here would be shown before that
+	if (!Startup || !C4Application::Instance().pDraw) return;
+	// Throttle startup progress redraws and VSync PageFlips (~30 FPS) so loading feels
+	// smooth without blocking on VSync swaps on every log line / 1% progress tick.
+	constexpr uint32_t kStartupFlipIntervalMs = 33;
+	const bool has_loader = C4Application::Instance().GraphicsSystem.pLoaderScreen != nullptr;
+	const auto tNow = C4TimeMilliseconds::Now();
+	const bool loader_just_appeared = has_loader && !bHadLoaderScreen;
+	if (!loader_just_appeared && !tLastStartupFlip.IsInfinite() && tNow < tLastStartupFlip + kStartupFlipIntervalMs)
 	{
-		if (Startup)
-		{
-			// Throttle startup progress redraws and VSync PageFlips (~30 FPS) so loading feels
-			// smooth without blocking on VSync swaps on every log line / 1% progress tick.
-			constexpr uint32_t kStartupFlipIntervalMs = 33;
-			const bool has_loader = C4Application::Instance().GraphicsSystem.pLoaderScreen != nullptr;
-			const auto tNow = C4TimeMilliseconds::Now();
-			const bool loader_just_appeared = has_loader && !bHadLoaderScreen;
-			if (!loader_just_appeared && !tLastStartupFlip.IsInfinite() && tNow < tLastStartupFlip + kStartupFlipIntervalMs)
-			{
-				bStartupDirty = true;
-				return;
-			}
-			tLastStartupFlip = tNow;
-			bHadLoaderScreen = has_loader;
-			bStartupDirty = false;
-		}
-		Draw(Output);
-		// startup: Draw message board only and do page flip
-		if (Startup) C4Application::Instance().FullScreen.pSurface->PageFlip();
+		bStartupDirty = true;
+		return;
 	}
+	tLastStartupFlip = tNow;
+	bHadLoaderScreen = has_loader;
+	bStartupDirty = false;
+	// Draw message board only and do page flip
+	Draw(Output);
+	C4Application::Instance().FullScreen.pSurface->PageFlip();
 }
 
 void C4MessageBoard::FlushStartup()

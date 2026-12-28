@@ -78,6 +78,15 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         "math/StdMeshQuaternionTest.cpp"
         )
 
+    create_test(C4LogBufTest
+        SOURCES
+        "../src/lib/C4LogBuf.cpp"
+        "../src/lib/C4LogBuf.h"
+        "C4LogBufTest.cpp"
+        LIBRARIES
+        libmisc
+        )
+
     if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB AND HARFBUZZ_FOUND)
         create_test(TextShapingTest
             SOURCES

@@ -28,6 +28,7 @@ private:
 	{
 		CStdFont *pFont; // line font
 		uint32_t dwClr;     // line clr
+		int iTextPos;       // start of the line in the string buffer
 		bool fNewParagraph; // if set, this line marks a new paragraph (and is not the wrapped line of a previous par)
 	};
 
