@@ -72,7 +72,7 @@ public:
 
 protected:
 	C4NetGameState eState{GS_None};
-	int32_t iCtrlMode;
+	int32_t iCtrlMode{0};
 	int32_t iTargetCtrlTick{-1};
 
 public:
