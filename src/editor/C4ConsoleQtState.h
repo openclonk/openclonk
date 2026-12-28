@@ -219,6 +219,9 @@ public:
 	// Currently selected single object
 	C4Value action_object;
 
+	// Lines not yet added to the log view
+	QStringList pending_log;
+
 	C4ConsoleGUIState(C4ConsoleGUI *console);
 	~C4ConsoleGUIState();
 
@@ -227,6 +230,7 @@ public:
 	void DeleteConsoleWindow();
 	void Execute(bool redraw_only=false);
 	void Redraw() { Execute(true); }
+	void FlushLog();
 	void UpdateActionStates();
 	void UpdateMatTex();
 	void UpdateBackMatTex();

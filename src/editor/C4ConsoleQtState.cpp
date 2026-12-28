@@ -806,6 +806,7 @@ void C4ConsoleGUIState::DeleteConsoleWindow()
 	player_actions.clear();
 	viewport_actions.clear();
 	viewport_area = nullptr;
+	pending_log.clear();
 
 	disable_shortcut_filter.reset(nullptr);
 	definition_list_model.reset(nullptr);
@@ -820,6 +821,22 @@ void C4ConsoleGUIState::DeleteConsoleWindow()
 void C4ConsoleGUIState::Execute(bool redraw_only)
 {
 	// Nothing to do - Qt's event loop is handling everything.
+}
+
+// Add all pending lines to the log view
+void C4ConsoleGUIState::FlushLog()
+{
+	if (pending_log.isEmpty()) return;
+	QStringList lines;
+	lines.swap(pending_log);
+	// Append text
+	QTextCursor edit(ui.logView->document());
+	edit.beginEditBlock();
+	for (const QString &line : lines) ui.logView->append(line);
+	edit.endEditBlock();
+	// Scroll to end to display it
+	QScrollBar *sb = ui.logView->verticalScrollBar();
+	if (sb) sb->setValue(sb->maximum());
 }
 
 // Set action pressed/checked and enabled states
