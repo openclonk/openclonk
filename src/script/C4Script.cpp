@@ -614,6 +614,23 @@ static C4Value FnDebugLog(C4PropList * _this, C4Value * Pars)
 	return C4VBool(true);
 }
 
+static C4Value FnDebugLogOnce(C4PropList * _this, C4Value * Pars)
+{
+	// The return value must not tell whether the message has been logged, because that differs between clients
+	if (!C4AulScriptEngine::Active().LoggedOnce.insert(FnStringPar(Pars[0].getStr())).second) return C4VBool(true);
+	std::string message = FnStringFormat(_this, Pars[1].getStr(), &Pars[2], 8);
+	// Name the code that called into the script which logs the message
+	C4AulExec &exec = C4AulScriptEngine::Active().AulExec;
+	int level = exec.GetContextDepth() - 1;
+	const C4AulScriptContext *ctx = exec.GetContext(level);
+	const C4ScriptHost *logging_script = ctx ? ctx->Func->pOrgScript : nullptr;
+	while (ctx && (!ctx->Func->pOrgScript || ctx->Func->pOrgScript == logging_script)) ctx = exec.GetContext(--level);
+	if (ctx && ctx->CPos)
+		message += FormatString(" First call: %s (%s:%d)", ctx->Func->GetFullName().c_str(), ctx->Func->pOrgScript->ScriptName.c_str(), ctx->Func->GetLineOfCode(ctx->CPos));
+	DebugLog(message.c_str());
+	return C4VBool(true);
+}
+
 static C4Value FnFormat(C4PropList * _this, C4Value * Pars)
 {
 	return C4VString(FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9));
@@ -1135,6 +1152,7 @@ C4ScriptFnDef C4ScriptFnMap[]=
 	{ "EffectCall",    true, C4V_Any,    { C4V_Object  ,C4V_PropList,C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnEffectCall    },
 	{ "Log",           true, C4V_Bool,   { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnLog      },
 	{ "DebugLog",      true, C4V_Bool,   { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnDebugLog },
+	{ "DebugLogOnce",  true, C4V_Bool,   { C4V_String  ,C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnDebugLogOnce },
 	{ "FatalError",    true, C4V_Nil,    { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFatalError },
 	{ "Format",        true, C4V_String, { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFormat   },
 	{ "Trans_Mul",     true, C4V_Array,  { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnTrans_Mul},

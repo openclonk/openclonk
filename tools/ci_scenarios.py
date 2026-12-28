@@ -20,6 +20,7 @@ that tools/ci_compare_values.py can compare them between platforms.
 usage: ci_scenarios.py [--write-values=<file>] [--once] [--jobs=N] <build dir> [scenario name ...]
 """
 import argparse
+import collections
 import concurrent.futures
 import os
 import re
@@ -39,6 +40,7 @@ TIMEOUT = 180
 #   frames:  frame budget
 #   timeout: seconds before the run counts as hung
 #   expect: regexes for ERROR lines the scenario provokes on purpose
+#   once:    regexes for log lines that must appear, but none of them twice
 #   skip:    reason not to run it at all
 #   unstable: reason why the sync value may differ between two runs; the
 #            values are still printed, but a difference does not fail
@@ -48,6 +50,8 @@ SCENARIOS = {
 	'Benchmarks.ocs': {'frames': 700},
 	# Objects.c refers to object numbers that do not exist (anymore).
 	'ColorfulLights.ocs': {'expect': [r"'->': invalid target type nil"]},
+	# Calls old functions every frame, which must not fill the log.
+	'LegacyFunctions.ocs': {'frames': 200, 'once': [r'legacy function "\w+"', r'Checked all legacy functions']},
 	# Exists to test script error reporting: the syntax error must be logged.
 	'ScriptError1.ocs': {'expect': [r"expected, but found identifier .*Script\.c:18:"]},
 }
@@ -110,6 +114,9 @@ def run(server, name, settings):
 	errors = ERROR_LINE.findall(text)
 	unexpected = [e for e in errors if not any(p.search(e) for p in expected)]
 	missing = [p.pattern for p in expected if not any(p.search(e) for e in errors)]
+	matches = {p: re.findall(p, text) for p in settings.get('once', [])}
+	repeated = [m for found in matches.values() for m, count in collections.Counter(found).items() if count > 1]
+	missing += [p for p, found in matches.items() if not found]
 	problems = []
 	if timed_out:
 		problems.append('timed out after %ds' % timeout)
@@ -122,7 +129,9 @@ def run(server, name, settings):
 	if unexpected:
 		problems.append('%d unexpected error(s): %s' % (len(unexpected), unexpected[0]))
 	if missing:
-		problems.append('expected error not logged: %s' % missing[0])
+		problems.append('expected line not logged: %s' % missing[0])
+	if repeated:
+		problems.append('%d line(s) logged more than once: %s' % (len(repeated), repeated[0]))
 	sync = SYNC_LINE.search(text)
 	value, details = (sync.group(1), sync.group(2)) if sync else (None, None)
 	if problems:

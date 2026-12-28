@@ -22,6 +22,8 @@
 #include "script/C4Value.h"
 #include "script/C4ValueMap.h"
 
+#include <set>
+
 // consts
 #define C4AUL_MAX_Identifier  100 // max length of function identifiers
 
@@ -143,6 +145,10 @@ protected:
 public:
 	int warnCnt{0}, errCnt{0}; // number of warnings/errors
 	int lineCnt{0}; // line count parsed
+
+	// Keys already logged by the script function DebugLogOnce. Only affects the local log:
+	// not saved, not synchronized and not readable by scripts.
+	std::set<std::string> LoggedOnce;
 
 	void BeginBulkLoad() { BulkLoading = true; }
 	void CancelBulkLoad() { BulkLoading = false; DeferredPreparseOrder.clear(); }

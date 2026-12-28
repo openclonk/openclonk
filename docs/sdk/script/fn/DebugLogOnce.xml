@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>DebugLogOnce</title>
+    <category>Messages</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>bool</rtype>
+      <params>
+        <param>
+          <type>string</type>
+          <name>key</name>
+          <desc>Identifies the message. Further calls with the same key do nothing.</desc>
+        </param>
+        <param>
+          <type>string</type>
+          <name>message</name>
+          <desc>Text to be displayed.</desc>
+        </param>
+        <param>
+          <type/>
+          <name>...</name>
+          <desc>Additional parameters for text formatting.</desc>
+          <optional />
+        </param>
+      </params>
+    </syntax>
+    <desc>Logs information as <funclink>DebugLog</funclink> would, but only once per round for each key. If the function was called from another script, the message is followed by the function and line of that call. Messages may be logged again after scripts have been reloaded. The return value is always true.</desc>
+    <related>
+      <funclink>DebugLog</funclink>
+    </related>
+  </func>
+  <author>rgerum</author><date>2026-12</date>
+</funcs>

@@ -38,6 +38,19 @@ TEST_F(AulPredefFunctionTest, Translate)
 	EXPECT_EQ(C4VString("a"), RunExpr("Translate(\"a\")"));
 }
 
+TEST_F(AulPredefFunctionTest, DebugLogOnce)
+{
+	// Each key is logged once per round, and scripts cannot tell whether it was
+	const std::string code = R"(for (var i = 0; i < 3; ++i)
+		if (!DebugLogOnce("a", "a%d", i) || !DebugLogOnce("b", "b%d", i)) return false;
+	return true;)";
+	::testing::NiceMock<LogMock> log;
+	EXPECT_CALL(log, DebugLog(testing::StrEq("a0"))).Times(2);
+	EXPECT_CALL(log, DebugLog(testing::StrEq("b0"))).Times(2);
+	EXPECT_EQ(C4Value(true), RunCode(code));
+	EXPECT_EQ(C4Value(true), RunCode(code));
+}
+
 TEST_F(AulPredefFunctionTest, Min_int_int)
 {
 	// Test that Min(int, int) returns the smaller of two values.

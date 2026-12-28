@@ -9,6 +9,7 @@ import re
 
 PLANET = Path(__file__).resolve().parents[1] / "planet"
 LEGACY = PLANET / "System.ocg/Legacy.c"
+LEGACY_TEST = PLANET / "Tests.ocf/LegacyFunctions.ocs/Script.c"
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|->~?|\w+|[^\s]', re.S)
 
 
@@ -67,7 +68,7 @@ def main():
         raise SystemExit("No legacy declarations found")
     count = 0
     for path in sorted(PLANET.rglob("*.c")):
-        if path == LEGACY:
+        if path in (LEGACY, LEGACY_TEST):
             continue
         source = path.read_text(encoding="utf-8", errors="replace")
         for offset, name in references(source, names):
