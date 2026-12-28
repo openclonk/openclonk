@@ -18,6 +18,8 @@
 
 #include "platform/C4SoundIncludes.h"
 #include "platform/C4SoundSystem.h"
+#include <atomic>
+#include <future>
 
 namespace C4SoundLoaders
 {
@@ -29,6 +31,7 @@ namespace C4SoundLoaders
 		std::vector<uint8_t> sound_data;
 		int format{0};
 		C4SoundHandle final_handle{0};
+		const std::atomic<bool> *cancel{nullptr}; // if given, loaders give up soon after this becomes true
 
 		SoundInfo(): sound_data() {}
 	};
@@ -46,7 +49,32 @@ namespace C4SoundLoaders
 			first_loader = this;
 		}
 		virtual ~SoundLoader() = default;
+		// Called from decoder threads: must not touch the sound device, the log or any other shared state
 		virtual bool ReadInfo(SoundInfo* info, uint8_t* data, size_t data_length, uint32_t options = 0) = 0;
+		// Decode with the first loader that knows the format
+		static bool Decode(SoundInfo* info, uint8_t* data, size_t data_length);
+	};
+
+	// Reads and decodes one sound on a thread of its own. The thread only ever touches this object.
+	class SoundDecoder
+	{
+	public:
+		// Decode from data, or from the file if data is empty
+		SoundDecoder(StdBuf &&data, std::string &&filename);
+		// Gives up and waits for the thread, which reacts within a fraction of a millisecond unless it is reading the file
+		~SoundDecoder();
+		SoundDecoder(const SoundDecoder &) = delete;
+		SoundDecoder &operator=(const SoundDecoder &) = delete;
+		bool IsFinished() const;
+		// Waits if not finished yet. Returns nullptr if the sound is damaged or missing. Call only once.
+		SoundInfo *GetResult();
+	private:
+		bool Run();
+		StdBuf data;
+		std::string filename;
+		SoundInfo info;
+		std::atomic<bool> cancel{false};
+		std::future<bool> result;
 	};
 
 #if AUDIO_TK == AUDIO_TK_OPENAL && !defined(COMPILED_AS_C4LIBRARY)
