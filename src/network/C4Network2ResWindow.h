@@ -22,43 +22,38 @@
 #include <algorithm>
 
 #ifdef OC_PLATFORM_WEB
-// The relay closes connections that exceed 2 MB/s, and the browser side may not
-// have more than 512 KB waiting: at most 320 KB under way, 1.4 MB/s.
-const int32_t C4NetResMaxWindow = 32, // (chunks)
-              C4NetResRequestInterval = 7; // (ms)
+// The relay closes connections that exceed 2 MB/s: request 1.4 MB/s at most.
+const int32_t C4NetResRequestInterval = 7; // (ms)
 #else
-const int32_t C4NetResMaxWindow = 128, // (chunks)
-              C4NetResRequestInterval = 0; // (ms)
+const int32_t C4NetResRequestInterval = 0; // (ms)
 #endif
 
-const int32_t C4NetResMaxQueueDelay = 20, // (ms)
-              C4NetResSlowChunkTime = 10, // (ms)
+const int32_t C4NetResMaxWindow = 16, // (chunks)
+              C4NetResMaxChunkDelay = 15, // (ms)
+              C4NetResMaxQueueDelay = 5, // (ms)
+              C4NetResPingSettleTime = 3000, // (ms)
               C4NetResRequestBurst = 250; // (ms)
 
 // The chunks share the connection with the control of a running game, so they
-// must not queue up on the way. The time from the request to the arrival of a
-// chunk tells: the window grows while it stays near the shortest time seen, and
-// shrinks when all chunks take longer than that.
+// must not make it wait. Several chunks are requested at once only as long as a
+// chunk takes hardly longer than a ping. If the connection of the source is slow
+// or busy with other downloads, or if the ping is not known yet, the chunks are
+// requested one by one. Several downloads share what one alone would use.
 // Used by the network thread only.
 class C4Network2ResWindow
 {
 public:
-	C4Network2ResWindow(int32_t iMaxSize = C4NetResMaxWindow, int32_t iRequestInterval = C4NetResRequestInterval)
-			: iMaxSize(iMaxSize), iRequestInterval(iRequestInterval) {}
+	C4Network2ResWindow(int32_t iRequestInterval = C4NetResRequestInterval) : iRequestInterval(iRequestInterval) {}
 
 private:
-	const int32_t iMaxSize, iRequestInterval;
+	const int32_t iRequestInterval;
 	int32_t iSize{1};
-	bool fStart{true}; // double the size each round trip until chunks queue up
-	int32_t iGrowth{0}; // chunks received since the size grew
-	int32_t iBaseDelay{-1}; // delay without queueing (ms)
-	int32_t iChunkTime{-1}; // time the connection needs to send one chunk (ms, rather too high)
-	C4TimeMilliseconds tLastRequested{C4TimeMilliseconds::NegativeInfinity}, tLastArrival{C4TimeMilliseconds::NegativeInfinity};
-	// chunks requested alone in a row, and their shortest delay
-	int32_t iSingleCnt{0}, iSingleDelay{0};
-	// chunks requested since the last decision
+	int32_t iGrowth{0}; // chunks received in time since the size changed
+	int32_t iMinPing{-1}, iMinDelay{-1}; // shortest ping, and shortest delay of a chunk (ms)
+	// chunks requested since the last decision, and how many of them were late (or very late)
 	C4TimeMilliseconds tRound{C4TimeMilliseconds::NegativeInfinity};
-	int32_t iRoundCnt{0}, iRoundDelay{0};
+	int32_t iRoundCnt{0}, iRoundLate{0}, iRoundVeryLate{0};
+	C4TimeMilliseconds tSettled{C4TimeMilliseconds::NegativeInfinity}; // when the ping can be relied on
 	C4TimeMilliseconds tNextRequest{C4TimeMilliseconds::NegativeInfinity};
 
 public:
@@ -73,68 +68,52 @@ public:
 		return true;
 	}
 
-	// A chunk has arrived. iLoading: chunks that were under way, including this one
-	void OnChunk(int32_t iLoading, C4TimeMilliseconds tRequested, C4TimeMilliseconds tNow)
+	// A chunk has arrived. iLoading: chunks that were under way, including this one.
+	// iClients: clients that load the resource, including this one
+	// iPing: ping time of the connection, -1 if not known
+	void OnChunk(int32_t iLoading, int32_t iClients, int32_t iPing, C4TimeMilliseconds tRequested, C4TimeMilliseconds tNow)
 	{
+		if (iPing < 0 && iMinPing < 0) tSettled = tNow + C4NetResPingSettleTime;
+		if (iPing >= 0 && (iMinPing < 0 || iPing < iMinPing)) iMinPing = iPing;
+		if (iMinPing < 0) return;
 		const int32_t iDelay = std::max<int32_t>(tNow - tRequested, 0);
-		if (iBaseDelay < 0 || iDelay < iBaseDelay)
-			iBaseDelay = iDelay;
-		// Still late when requested one by one? Then the way has changed. (Not at
-		// once: these may be the chunks of other clients that queue up.)
-		if (iSize > 1 || tRequested < tRound)
-			iSingleCnt = 0;
-		else
-		{
-			iSingleDelay = iSingleCnt ? std::min(iSingleDelay, iDelay) : iDelay;
-			if (++iSingleCnt >= 16)
-			{
-				if (iSingleDelay > iBaseDelay + C4NetResMaxQueueDelay)
-				{
-					iBaseDelay = iSingleDelay;
-					fStart = true;
-				}
-				iSingleCnt = 0;
-			}
-		}
-		// Chunks requested together arrive one after the other
-		if (tRequested == tLastRequested)
-		{
-			const int32_t iTime = std::max<int32_t>(tNow - tLastArrival, 0);
-			iChunkTime = iChunkTime < 0 ? iTime : std::min(iTime, iChunkTime + 1);
-		}
-		tLastRequested = tRequested;
-		tLastArrival = tNow;
-		const int32_t iMaxDelay = iBaseDelay + C4NetResMaxQueueDelay;
-		// Grow, if the window is in use. (Chunks requested later will take longer:
-		// after doubling the size, twice as long.)
-		if (iDelay <= (fStart ? iBaseDelay + C4NetResMaxQueueDelay / 2 : iMaxDelay) && iLoading >= iSize && iSize < iMaxSize)
-			if (fStart || ++iGrowth >= 8)
+		if (iMinDelay < 0 || iDelay < iMinDelay) iMinDelay = iDelay;
+		// Some systems send a few chunks slowly if the way is long
+		const bool fFew = iSize < 4;
+		const bool fVeryLate = iDelay > iMinPing + (fFew ? std::max(C4NetResMaxChunkDelay, iMinPing / 4) : C4NetResMaxChunkDelay);
+		const bool fLate = fVeryLate || (!fFew && iDelay > iMinDelay + C4NetResMaxQueueDelay);
+		// Use up to 20 Mbit/s: this is much faster than one by one if the way is long,
+		// and there is nothing to gain if it is short.
+		int32_t iMaxSize = std::min(C4NetResMaxWindow, 1 + iMinPing / (4 * std::max(iClients, 1)));
+		// The first ping may have waited for the chunks of others
+		if (iClients > 1 && tNow < tSettled) iMaxSize = 1;
+		iSize = std::min(iSize, iMaxSize);
+		// Grow, if the window is in use
+		if (fLate)
+			{ if (iSize == 1) iGrowth = 0; }
+		else if (iLoading >= iSize && iSize < iMaxSize)
+			if (++iGrowth >= 4)
 			{
 				++iSize;
 				iGrowth = 0;
 			}
-		// Several chunks in a row were late? A lost packet delays only some.
+		// All of several chunks late? A lost packet delays only some.
 		if (tRequested < tRound) return;
-		iRoundDelay = iRoundCnt ? std::min(iRoundDelay, iDelay) : iDelay;
-		if (++iRoundCnt < std::min(iSize, 16)) return;
-		if (iRoundDelay > iMaxDelay)
+		++iRoundCnt; iRoundLate += fLate; iRoundVeryLate += fVeryLate;
+		if (iRoundCnt < std::min(iSize, 8)) return;
+		if (iRoundLate == iRoundCnt && iSize > 1)
 		{
-			// leave out what is queued
-			iSize = std::max({iSize * iBaseDelay / iRoundDelay, iSize / 2, 1});
-			// On a fast connection this was a loss rather than a queue. But several
-			// clients that share a slow one would all double again, and fill the queue.
-			fStart = iSize == 1 && iChunkTime <= C4NetResSlowChunkTime;
+			iSize = iRoundVeryLate == iRoundCnt ? 1 : iSize / 2;
 			iGrowth = 0;
 		}
 		tRound = tNow;
-		iRoundCnt = 0;
+		iRoundCnt = iRoundLate = iRoundVeryLate = 0;
 	}
 
 	// Chunks were lost
 	void OnTimeout()
 	{
 		iSize = 1;
-		fStart = true;
 	}
 };
 

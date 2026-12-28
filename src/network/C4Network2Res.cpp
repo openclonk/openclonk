@@ -879,6 +879,10 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 	// correct resource?
 	if (rChunk.getResID() != getResID()) return;
 	const C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
+	// count clients that load this resource, too
+	int32_t iClients = 1;
+	for (const ClientChunks *pChunks = pCChunks; pChunks; pChunks = pChunks->Next)
+		if (!pChunks->Chunks.isComplete()) ++iClients;
 	// add resource data
 	CStdLock FileLock(&FileCSec);
 	bool fSuccess = rChunk.AddTo(this, pParent->getIOClass());
@@ -896,11 +900,12 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 			pNext = pLoad->Next();
 			if (static_cast<uint32_t>(pLoad->getChunk()) == rChunk.getChunkNr())
 			{
-				// adjust the window (but not by the last chunk, which may be small)
-				if (rChunk.getChunkNr() + 1 < Core.getChunkCnt())
+				// Adjust the window (but not by the last chunk, which may be small).
+				// Other clients than the host are always asked for one chunk at a time.
+				if (pLoad->getByClient() == C4ClientIDHost && rChunk.getChunkNr() + 1 < Core.getChunkCnt())
 					if (C4Network2IOConnection *pConn = pParent->getIOClass()->GetMsgConnection(pLoad->getByClient()))
 					{
-						pConn->getResWindow().OnChunk(pParent->getLoadCnt(pLoad->getByClient()), pLoad->getRequestTime(), tNow);
+						pConn->getResWindow().OnChunk(pParent->getLoadCnt(pLoad->getByClient()), iClients, pConn->getPingTime(), pLoad->getRequestTime(), tNow);
 						pConn->DelRef();
 					}
 				RemoveLoad(pLoad);
