@@ -138,6 +138,19 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         LIBRARIES
             libmisc
             libc4script)
+
+	# Tests that need the whole engine use the objects of the dedicated server, except for its main function
+	add_executable(engine_test EXCLUDE_FROM_ALL
+		C4GameControlNetworkInitTest.cpp
+		main.cpp
+		"$<FILTER:$<TARGET_OBJECTS:openclonk-server>,EXCLUDE,ClonkMain>"
+	)
+	set_property(TARGET engine_test PROPERTY FOLDER "Testing")
+	target_include_directories(engine_test PRIVATE $<TARGET_PROPERTY:openclonk-server,INCLUDE_DIRECTORIES>)
+	target_compile_definitions(engine_test PRIVATE $<TARGET_PROPERTY:openclonk-server,COMPILE_DEFINITIONS>)
+	get_target_property(ENGINE_LIBRARIES openclonk-server LINK_LIBRARIES)
+	target_link_libraries(engine_test PRIVATE openclonk-common gtest ${ENGINE_LIBRARIES})
+	add_test(NAME engine_test COMMAND engine_test)
 else()
 	message(STATUS "Could NOT find GoogleTest; unit tests are disabled")
 endif()

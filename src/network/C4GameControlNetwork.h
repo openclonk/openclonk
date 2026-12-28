@@ -57,8 +57,8 @@ protected:
 
 	// local status
 	int32_t iClientID;
-	bool fHost, fActivated;
-	C4GameControlNetworkMode eMode;
+	bool fHost{false}, fActivated;
+	C4GameControlNetworkMode eMode{CNM_Decentral};
 	int32_t iTargetTick;
 
 	// options
