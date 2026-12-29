@@ -49,6 +49,9 @@ bool C4GameControlNetwork::Init(int32_t inClientID, bool fnHost, int32_t iStartT
 	if (IsEnabled()) Clear();
 	// init
 	iClientID = inClientID; fHost = fnHost;
+	// The real mode is set once the game status is acknowledged. A client that joins a running game may have to
+	// catch up before that, and decentral is the only mode in which it completes the control on its own.
+	eMode = CNM_Decentral;
 	C4Application::Instance().Control.ControlTick = iStartTick;
 	const int32_t prev_tick = C4Application::Instance().Control.getNextControlTick() - 1;
 	iControlSent = prev_tick;
