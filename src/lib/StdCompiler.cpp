@@ -151,8 +151,8 @@ void StdCompilerBinRead::Raw(void *pData, size_t iSize, RawCompileType eType)
 {
 	if (iPos + iSize > Buf.getSize())
 		{ excEOF(); return; }
-	// Copy data
-	memcpy(pData, Buf.getPtr(iPos), iSize);
+	// Copy data. An empty buffer has a null pointer, which memcpy must not get even with size 0
+	if (iSize) memcpy(pData, Buf.getPtr(iPos), iSize);
 	iPos += iSize;
 }
 

@@ -55,6 +55,16 @@ TEST(StringSerializationTest, BinaryFormat)
 	EXPECT_EQ(written.size(), read.size());
 }
 
+// Reading an empty buffer must not call memcpy with a null pointer.
+// Only the sanitizer build notices that.
+TEST(StringSerializationTest, EmptyBufferBinaryFormat)
+{
+	StdBuf written, read;
+	StdBuf buf = DecompileToBuf<StdCompilerBinWrite>(written);
+	CompileFromBuf<StdCompilerBinRead>(read, buf);
+	EXPECT_EQ(0u, read.getSize());
+}
+
 TEST(StringSerializationTest, IniFormat)
 {
 	StringHolder written; written.Text = "quoted \"text\" with \\ backslash";
