@@ -171,16 +171,6 @@
         <col>Objects the player should initially be able to create.</col>
       </row>
       <row>
-        <literal_col>BaseMaterial</literal_col>
-        <col>ID list</col>
-        <col>Materials available to buy at game start.</col>
-      </row>
-      <row>
-        <literal_col>BaseProduction</literal_col>
-        <col>ID list</col>
-        <col>Additional supply of materials to buy.</col>
-      </row>
-      <row>
         <literal_col>Magic</literal_col>
         <col>ID list</col>
         <col>Available spells. If the list is empty, all spells are available (backwards compatibility).</col>
@@ -243,12 +233,12 @@
       <row>
         <literal_col>Planet</literal_col>
         <col>Boolean</col>
-        <col>Display the landscape as an annulus with the top facing space. Enables WrapX and disables WrapY regardless of their values. Physics and scripts still use rectangular landscape coordinates. The camera turns with the player and moves toward the planet centre when zooming out. It estimates the surface from the median ground height when the view opens. Near the surface, vertical movement shifts the view without changing the angular scale. High above the surface, the camera adjusts the scale across the entire viewport so vertical structures remain straight at every altitude. Defaults to 0.</col>
+        <col>Display the landscape as an annulus with the top facing space. Enables WrapX and disables WrapY regardless of their values. Physics and scripts still use rectangular landscape coordinates. The camera turns with the player and moves toward the planet centre when zooming out. The projection adjusts its scale as the camera climbs or descends so the tracked object keeps its apparent size at a given zoom. Vertical lines stay radial. Objects above the focus appear larger and those below appear smaller. Defaults to 0.</col>
       </row>
       <row>
         <literal_col>PlanetOffset</literal_col>
         <col>Integer</col>
-        <col>Radius of the black core, measured from the centre to the bottom edge of the landscape in landscape pixels. Defaults to half the landscape width. The outer radius is this value plus the landscape height.</col>
+        <col>Black core radius in landscape pixels at orbital zoom with the camera focused on the median ground height. Defaults to half the landscape width. At height h above the bottom the radius is PlanetOffset multiplied by exp(2πh / landscape width). Set to 0 to retain the surface scale at all zoom levels. A finite landscape always leaves a central disk.</col>
       </row>
       <row>
         <literal_col>PlanetOuterFade</literal_col>

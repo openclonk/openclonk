@@ -71,6 +71,7 @@ public:
 
 	// scenario selection: Scenario and folder icons
 	C4FacetID fctScenSelIcons;
+	C4FacetID fctAIWarning;
 	// scenario selection: Title overlay
 	C4FacetID fctScenSelTitleOverlay;
 	// scenario selection and player selection book fonts

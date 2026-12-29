@@ -1,7 +1,7 @@
 /**
 	Base Material & Production
-	Library to control the players base material and production. The initial values are read
-	from the Scenario.txt entries and per script one can modify these by:
+	Library to control the players base material and production.
+	Both start empty and can be changed by script with:
      * GetBaseMaterial(int player, id material, int index, int category)
      * SetBaseMaterial(int player, id material, int amount)
      * DoBaseMaterial(int player, id material, int change)
@@ -74,6 +74,20 @@ global func DoBaseProduction(int player, id material, int change)
 		return base->DoBaseProd(material, change);
 }
 
+// Sets the player's base material and production to the values in the array: [[id, material, production], ...].
+// Materials that are not listed keep their values.
+global func GivePlayerBaseMaterial(int player, array base_mats)
+{
+	if (base_mats)
+	{
+		for (var mat in base_mats)
+		{
+			SetBaseMaterial(player, mat[0], mat[1]);
+			SetBaseProduction(player, mat[0], mat[2]);
+		}
+	}
+}
+
 
 /*-- Definition Interface --*/
 
@@ -91,44 +105,10 @@ protected func GetBaseMaterialManager(int player)
 
 protected func Initialize()
 {
-	// Gather base materials based on Scenario.txt player entries.
-	// TODO: Check teams and get the fitting player section
-	var player = GetOwner() % 4 + 1;
-	var section = Format("Player%d", player); 
-	
 	// Initialize arrays for material and production.
 	base_material = [];
 	base_production = [];
-	
-	// Load materials from Scenario.txt
-	var index;
-	var material, count;	
-	while (true)
-	{
-		material = GetScenarioVal("BaseMaterial", section, index * 2);
-		count = GetScenarioVal("BaseMaterial", section, index * 2 + 1);
-		if (!material && !count) break;
-		if (material)
-		{
-			PushBack(base_material, [material, count]);
-		}
-		index++;
-	}
-	
-	// Load production from Scenario.txt
-	index = 0;
-	while (true)
-	{
-		material = GetScenarioVal("BaseProduction", section, index * 2);
-		count = GetScenarioVal("BaseProduction", section, index * 2 + 1);
-		if (!material && !count) break;
-		if (material)
-		{
-			PushBack(base_production, [material, count]);
-		}
-		index++;
-	}
-	
+
 	// Add a timer for executing base production.
 	AddTimer("ExecBaseProduction", BASEMATERIAL_ProductionRate);
 	return;
@@ -369,6 +349,5 @@ protected func BroadcastBaseMaterialChange(id material, int change)
 		base->~OnBaseMaterialChange(material, change);
 }
 
-// Internal management object not saved. Use Scenario.txt or script 
-// to adjust base materials and production.
+// Internal management object not saved. Use script to adjust base materials and production.
 func SaveScenarioObject() { return false; }
