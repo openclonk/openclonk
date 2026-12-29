@@ -480,6 +480,8 @@ const canvasSize = new ResizeObserver(() => {
 function bindCanvas() {
   canvasSize.disconnect();
   canvasSize.observe(canvas);
+  // Right-click is a game control. Leave the mouse button events for SDL.
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   for (const event of ["pointerup", "keydown"])
     canvas.addEventListener(event, () => resumeAudio(), { capture: true });
   canvas.addEventListener("webglcontextlost", (event) => {

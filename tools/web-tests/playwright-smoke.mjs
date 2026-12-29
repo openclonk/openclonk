@@ -180,6 +180,10 @@ try {
   await page.waitForTimeout(550);
   await canvas.screenshot({ path: join(evidence, `${browserName}-initial.png`) });
   await canvas.focus();
+  const allowsContextMenu = (element) =>
+    element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+  assert.equal(await canvas.evaluate(allowsContextMenu), false);
+  assert.equal(await page.locator("#status").evaluate(allowsContextMenu), true);
   await page.keyboard.down("d");
   await page.waitForTimeout(320);
   await page.keyboard.up("d");
