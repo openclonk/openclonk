@@ -65,6 +65,8 @@ jobs:
           retention-days: 7
       - name: Savegame round trip
         run: python3 tools/ci_savegame.py build
+      - name: Clients joining one after the other
+        run: python3 tools/ci_overlap_join.py build
       - name: Record and playback
         run: python3 tools/ci_replay.py build
       - name: Clients joining together
