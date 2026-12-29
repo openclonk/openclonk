@@ -79,9 +79,9 @@ func InitializePlayer(proplist player)
 }
 
 // Gamecall from parkour goal, on respawning.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	RecoverItem(clonk, Shovel);
 	RecoverItem(clonk, Pickaxe);
 	RecoverItem(clonk, Loam);
@@ -101,7 +101,7 @@ private func RecoverItem(object clonk, id item_id)
 }
 
 // Gamecall from parkour goal, on reaching a bonus cp.
-protected func GivePlrBonus(int plr, object cp)
+protected func GivePlrBonus(proplist plr, object cp)
 {
 	// No bonus.
 	return;

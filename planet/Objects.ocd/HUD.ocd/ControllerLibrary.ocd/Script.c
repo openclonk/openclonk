@@ -40,9 +40,9 @@ private func Construction()
 
 /** The following callbacks are forwarded by the HUD adapter:
 
-	OnClonkRecruitment(object clonk, int plr)
-	OnClonkDeRecruitment(object clonk, int plr)
-	OnCrewDeath(object clonk, int killed_by)
+	OnCrewRecruitment(object clonk, proplist player)
+	OnCrewDeRecruitment(object clonk, proplist player)
+	OnCrewDeath(object clonk, proplist killer)
 	OnCrewDestruction(object clonk)
 	ControlHotKey(int hotkey)
 	OnCrewRankChange(object clonk)

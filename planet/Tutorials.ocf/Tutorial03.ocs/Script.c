@@ -539,11 +539,11 @@ global func FxTutorialMetalFinishedTimer(object target, proplist effect)
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the lumberjack.	
 	if (index == 0)
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(192, 384))); 
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(192, 384)));
 	// Show the statue and the mine entrance.
 	if (index == 1)
 	{
@@ -560,7 +560,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the closest chunks of rock.
 	if (index == 4)
 	{
-		var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(plr));
+		var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(player));
 		var rock = FindObject(Find_ID(Rock), Find_NoContainer(), Find_OCF(OCF_InFree), Find_Distance(60, clonk->GetX(), clonk->GetY()), Sort_Distance(clonk->GetX(), clonk->GetY()));
 		TutArrowShowTarget(rock);
 	}
@@ -570,8 +570,8 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the fireman and builder.
 	if (index == 6)
 	{
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(304, 366))); 	
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(504, 376))); 	
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(304, 366)));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(504, 376)));
 	}
 	// Show the chest for the hammer and the construction location.
 	if (index == 7)
@@ -581,7 +581,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	}
 	// Show the lumberjack.	
 	if (index == 8)
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(192, 384))); 
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(192, 384)));
 	// Show way to the axe and show the axe and a tree.
 	if (index == 9)
 	{
@@ -609,7 +609,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;

@@ -24,11 +24,11 @@ public func Intro_Start()
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
-	GetPlayer(plr)->SetZoomByViewRange(300, nil, PLRZOOM_Set | PLRZOOM_Direct);
+	plr->SetZoomByViewRange(300, nil, PLRZOOM_Set | PLRZOOM_Direct);
 	var crew, index = 0;
-	while (crew = GetPlayer(plr)->GetCrew(index++))
+	while (crew = plr->GetCrew(index++))
 		crew->Enter(this.locomotive);
 	return;
 }

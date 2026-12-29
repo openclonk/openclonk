@@ -440,12 +440,11 @@ global func FxTutorialDivingTimer(object target, proplist effect, int timer)
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the player his clonk and the guide.
 	if (index == 0)
 	{
-		var player = GetPlayerByIndex();
 		if (player) TutArrowShowTarget(player->GetCrew(0), 225, 24);
 	}
 	// Show the player HUD.
@@ -457,7 +456,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the clonks friend: the wipf.	
 	if (index == 2)
 	{
-		OnFinishedTutorialIntro(plr);
+		if (player) OnFinishedTutorialIntro(player.ID);
 		TutArrowShowTarget(FindObject(Find_ID(Wipf)));
 	}
 	// Show wall to climb.
@@ -482,7 +481,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;

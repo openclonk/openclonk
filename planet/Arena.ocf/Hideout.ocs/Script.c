@@ -267,14 +267,15 @@ global func FxNotTooLongTimer(object target, effect)
 	else if (effect.inClonk_time > 35) target->Message("@<c ff%x%x>%d",(41-effect.inClonk_time)*50,(41-effect.inClonk_time)*50, 41-effect.inClonk_time);
 }
 
-func OnClonkDeath(object clonk, int killed_by)
+func OnClonkDeath(object clonk, proplist killed_by_ref)
 {
+	var killed_by = (killed_by_ref && killed_by_ref.ID) ?? NO_OWNER;
 	// create a magic healing gem on Clonk death
 	if (Hostile(clonk->GetOwnerID(), killed_by))
 	{
 		var gem = clonk->CreateObjectAbove(LifeGem, 0, 0, killed_by);
-		if (((GetPlayer(killed_by) && GetPlayer(killed_by)->GetTeamID()) ?? 0) == 1)
+		if (((killed_by_ref && killed_by_ref->GetTeamID()) ?? 0) == 1)
 			gem->SetGraphics("E");
 	}
-	return _inherited(clonk, killed_by);
+	return _inherited(clonk, killed_by_ref);
 }

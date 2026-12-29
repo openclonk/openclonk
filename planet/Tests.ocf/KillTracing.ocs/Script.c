@@ -208,8 +208,9 @@ global func InitTest()
 	return;
 }
 
-public func OnClonkDeath(object clonk, int killer)
+public func OnClonkDeath(object clonk, proplist killer_ref)
 {
+	var killer = (killer_ref && killer_ref.ID) ?? NO_OWNER;
 	if (clonk->GetOwnerID() != plr_victim || clonk.no_kill_tracing)
 		return;
 	var effect = GetEffect("IntTestControl");

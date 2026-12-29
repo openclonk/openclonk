@@ -4,7 +4,7 @@
 
 	This container holds the clonk after relaunches.
 	* The time the clonk is held can be specified by calling GetRelaunchRule()->SetRespawnDelay(int time).
-	* After that time the clonk is released and OnClonkLeftRelaunch(object clonk) is called in the scenario script.
+	* After that time the clonk is released and OnClonkLeftRelaunch(object clonk, proplist player) is called in the scenario script.
 	* Optionally the clonk can choose a weapon if GetRelaunchWeaponList in the scenario script returns a valid id-array.
 --*/
 
@@ -41,7 +41,7 @@ public func StartRelaunch(object clonk)
 	clonk->Enter(this);
 	AddEffect("IntTimeLimit", this, 100, 36, this);
 	ScheduleCall(this, "OpenWeaponMenu", 36, 0, clonk);
-	GameCall("OnClonkEnteredRelaunch", clonk, clonk->GetOwnerID());
+	GameCall("OnClonkEnteredRelaunch", clonk, clonk->GetOwner());
 	return true;
 }
 
@@ -128,7 +128,7 @@ private func RelaunchClonk()
 		}
 	}
 	clonk->Exit();
-	GameCall("OnClonkLeftRelaunch", clonk, clonk->GetOwnerID());
+	GameCall("OnClonkLeftRelaunch", clonk, clonk->GetOwner());
 	if (menu)
 		menu->Close();
 	PlayerMessage(clonk->GetOwnerID(), "");

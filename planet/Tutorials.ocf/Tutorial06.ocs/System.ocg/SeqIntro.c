@@ -7,7 +7,7 @@ public func Intro_Init(int for_plr)
 	return true;
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
 	return;
 }
@@ -24,6 +24,6 @@ public func Intro_1()
 
 public func Intro_Stop()
 {
-	GameCall("OnIntroSequenceFinished", this.plr);
+	GameCall("OnIntroSequenceFinished", GetPlayer(this.plr));
 	return true;
 }

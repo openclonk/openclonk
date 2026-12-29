@@ -5,9 +5,9 @@
 		This script can be included to create a kill streak count column in the scoreboard.
 		Make sure that the following functions return _inherited(...);
 			* Initialize();
-			* InitializePlayer(int plr);
-			* OnClonkDeath(object clonk, int killer);
-			* RemovePlayer(int plr);
+			* InitializePlayer(proplist player);
+			* OnClonkDeath(object clonk, proplist killer);
+			* RemovePlayer(proplist player);
 --*/
 
 
@@ -36,29 +36,25 @@ protected func InitializePlayer(proplist player_ref)
 	return _inherited(player_ref, ...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwnerID();
-	var plrid = plr;
-	var killerid = killer;
+	var victim = clonk->GetOwner();
 	// reset scoreboard kill streak count entry for killed player.
-	if (plrid > 0)
+	if (victim)
 	{
-		score_killstreak_list[plrid] = 0;
-		Scoreboard->SetPlayerData(plr, "killstreaks", nil);
+		score_killstreak_list[victim.ID] = 0;
+		Scoreboard->SetPlayerData(victim.ID, "killstreaks", nil);
 	}
 	// Only if killer exists and has not committed suicide.
-	var killer_player = GetPlayer(killer);
-	if (plr == killer || !killer_player || !killer_player->GetName())
+	if (victim == killer || !killer || !killer->GetName())
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
-	var victim = GetPlayer(plr);
-	var killer_team = killer_player->GetTeamID();
+	var killer_team = killer->GetTeamID();
 	if (killer_team && victim && killer_team == victim->GetTeamID())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill streak count entry for killer.
-	score_killstreak_list[killerid]++;
-	Scoreboard->SetPlayerData(killer, "killstreaks", score_killstreak_list[killerid]);
+	score_killstreak_list[killer.ID]++;
+	Scoreboard->SetPlayerData(killer.ID, "killstreaks", score_killstreak_list[killer.ID]);
 	return _inherited(clonk, killer, ...);
 }
 

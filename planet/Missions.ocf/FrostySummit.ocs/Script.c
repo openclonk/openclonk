@@ -69,11 +69,11 @@ public func RelaunchPlayer(proplist plr_ref)
 	return true;
 }
 
-public func OnPlayerRelaunch(int plr, bool is_relaunch)
+public func OnPlayerRelaunch(proplist player, bool is_relaunch)
 {
 	if (!is_relaunch)
 	{
-		var clonk = GetPlayer(plr)->GetCrew(0);
+		var clonk = player->GetCrew(0);
 		clonk->CreateContents(GrappleBow, 2);
 		clonk->CreateContents(WindBag);
 		clonk->CreateContents(TeleGlove);

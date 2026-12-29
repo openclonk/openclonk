@@ -322,7 +322,7 @@ public func ShowLastGuideMessage()
 	return;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the village head.	
 	if (index == 0)
@@ -347,7 +347,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;

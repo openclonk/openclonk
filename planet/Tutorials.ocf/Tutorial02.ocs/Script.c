@@ -405,7 +405,7 @@ global func FxTutorialWaitForBridgeTimer(object target, proplist effect, int tim
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the direction to move.
 	if (index == 0)
@@ -441,7 +441,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;

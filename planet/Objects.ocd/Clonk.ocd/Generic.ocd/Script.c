@@ -22,30 +22,27 @@ func Construction()
 
 /* --- When adding to the crew of a player --- */
 
-protected func Recruitment(proplist iPlr_ref)
+protected func Recruitment(proplist iPlr)
 {
-	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
 	// Broadcast for crew
 	GameCallEx("OnClonkRecruitment", this, iPlr);
 	
-	return _inherited(iPlr_ref,...);
+	return _inherited(iPlr,...);
 }
 
-protected func DeRecruitment(proplist iPlr_ref) {
-	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
+protected func DeRecruitment(proplist iPlr) {
 	// Broadcast for crew
 	GameCallEx("OnClonkDeRecruitment", this, iPlr);
 	
-	return _inherited(iPlr_ref,...);
+	return _inherited(iPlr,...);
 }
 
 /* --- Events --- */
 
-protected func Death(proplist killed_by_ref)
+protected func Death(proplist killed_by)
 {
-	var killed_by = (killed_by_ref && killed_by_ref.ID) ?? NO_OWNER;
 	// this must be done first, before any goals do funny stuff with the clonk
-	_inherited(killed_by_ref,...);
+	_inherited(killed_by,...);
 	
 	// Info-broadcasts for dying clonks.
 	GameCallEx("OnClonkDeath", this, killed_by);

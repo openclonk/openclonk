@@ -5,9 +5,9 @@
 		This script can be included to create a kill count column in the scoreboard.
 		Make sure that the following functions return _inherited(...);
 			* Initialize();
-			* InitializePlayer(int plr);
-			* OnClonkDeath(object clonk, int killer);
-			* RemovePlayer(int plr);
+			* InitializePlayer(proplist player);
+			* OnClonkDeath(object clonk, proplist killer);
+			* RemovePlayer(proplist player);
 --*/
 
 
@@ -36,22 +36,19 @@ protected func InitializePlayer(proplist player_ref)
 	return _inherited(player_ref, ...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwnerID();
-	var plrid = killer;
+	var victim = clonk->GetOwner();
 	// Only if killer exists and has not committed suicide.
-	if (killer == plr || killer <= 0)
+	if (!killer || killer == victim)
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
-	var killer_player = GetPlayer(killer);
-	var victim = GetPlayer(plr);
-	var killer_team = killer_player && killer_player->GetTeamID();
+	var killer_team = killer->GetTeamID();
 	if (killer_team && victim && killer_team == victim->GetTeamID())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill count entry for killer.
-	score_kill_list[plrid]++;
-	Scoreboard->SetPlayerData(killer, "kills", score_kill_list[plrid]);
+	score_kill_list[killer.ID]++;
+	Scoreboard->SetPlayerData(killer.ID, "kills", score_kill_list[killer.ID]);
 	return _inherited(clonk, killer, ...);
 }
 

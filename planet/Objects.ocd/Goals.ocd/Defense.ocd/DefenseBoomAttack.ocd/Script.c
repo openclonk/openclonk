@@ -324,7 +324,7 @@ private func DoFireworks(int killed_by)
 public func Destruction()
 {
 	// Notify defense goal for reward and score.
-	GameCallEx("OnRocketDeath", this, GetKillerID());
+	GameCallEx("OnRocketDeath", this, GetKiller());
 	// Notify friendly fire rule.
 	GameCallEx("OnDestructionRuleNoFF", this);
 }

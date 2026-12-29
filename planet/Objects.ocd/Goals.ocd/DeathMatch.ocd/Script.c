@@ -25,12 +25,11 @@ func Initialize()
 	return _inherited(...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwnerID();
+	var recipient = clonk->GetOwner();
 	_inherited(clonk, killer, ...);
 	// Show scoreboard for a while
-	var recipient = GetPlayer(plr);
 	if (recipient && DoScoreboardShow(1, recipient))
 		Schedule(this, Format("DoScoreboardShow(-1, %d)", recipient.ID), 35 * ShowBoardTime);
 	NotifyHUD();

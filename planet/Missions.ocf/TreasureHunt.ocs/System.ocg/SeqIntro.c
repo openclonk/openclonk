@@ -49,11 +49,11 @@ func Intro_Start(object flagpole)
 	return ScheduleNext(80);
 }
 
-func Intro_JoinPlayer(int plr)
+func Intro_JoinPlayer(proplist plr)
 {
 	// Players joining initially start out in plane
 	// Late joiners are placed at flagpole
-	for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (var index = 0, crew; crew = plr->GetCrew(index); ++index)
 	{
 		if (this.plane_crashed)
 			crew->SetPosition(this.flagpole->GetX(), this.flagpole->GetY());

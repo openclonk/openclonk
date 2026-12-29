@@ -2,8 +2,8 @@
 	Tutorial Guide
 	The tutorial guide can be clicked by the player, it supplies the player with information and hints.
 	The following callbacks are made to the scenario script:
-	 * OnGuideMessageShown(int plr, int index) when a message is shown
-	 * OnGuideMessageRemoved(int plr, int index) when a message is removed, all events
+	 * OnGuideMessageShown(proplist player, int index) when a message is shown
+	 * OnGuideMessageRemoved(proplist player, int index) when a message is removed, all events
 	
 	@author Maikel
 */
@@ -64,7 +64,7 @@ public func HideGuide()
 	{
 		// Change visibility and do script callback.
 		this.Visibility = VIS_None;
-		GameCall("OnGuideMessageRemoved", GetOwnerID(), message_open);
+		GameCall("OnGuideMessageRemoved", GetOwner(), message_open);
 	}
 	return;
 }
@@ -76,7 +76,7 @@ public func ShowGuide()
 	{
 		// Change visibility and do script callback.
 		this.Visibility = VIS_Owner;
-		GameCall("OnGuideMessageShown", GetOwnerID(), message_open);
+		GameCall("OnGuideMessageShown", GetOwner(), message_open);
 	}
 	return;
 }
@@ -200,7 +200,7 @@ private func ShowGuideMenu(int index)
 {
 	// There will always be the removal of the previous message.
 	if (message_open != nil && !IsHidden())
-		GameCall("OnGuideMessageRemoved", GetOwnerID(), message_open);
+		GameCall("OnGuideMessageRemoved", GetOwner(), message_open);
 
 	// Show the new message.
 	var message = messages[index];
@@ -214,7 +214,7 @@ private func ShowGuideMenu(int index)
 
 	// Notify the scenario script.
 	if (message_open != nil && !IsHidden())	
-		GameCall("OnGuideMessageShown", GetOwnerID(), message_open);
+		GameCall("OnGuideMessageShown", GetOwner(), message_open);
 	return;
 }
 
@@ -274,7 +274,7 @@ private func CloseGuideMenu()
 {
 	// Gamecall on closing of the open message.
 	if (message_open != nil)
-		GameCall("OnGuideMessageRemoved", GetOwnerID(), message_open);
+		GameCall("OnGuideMessageRemoved", GetOwner(), message_open);
 	message_open = nil;
 	GuiClose(id_menu, nil, this);
 	return;

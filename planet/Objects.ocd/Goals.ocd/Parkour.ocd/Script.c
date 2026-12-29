@@ -226,14 +226,13 @@ private func EliminatePlayers(int winner)
 	var winteam = (winner_player && winner_player->GetTeamID()) ?? 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerIDByIndex(i);
-		var player = GetPlayer(plr);
-		var team = (player && player->GetTeamID()) ?? 0;
-		if (plr == winner) // The winner self.
+		var player = GetPlayerByIndex(i);
+		var team = player->GetTeamID();
+		if (player.ID == winner) // The winner self.
 			continue;
 		if (team && team == winteam) // In the same team as the winner.
 			continue;
-		GetPlayer(plr)->Eliminate();
+		player->Eliminate();
 	}
 	return;
 }
@@ -296,7 +295,7 @@ public func Activate(int plr)
 	else
 		msg = Format("$MsgParkour$", cp_count);
 	// Show goal message.
-	MessageWindow(msg, GetPlayer(plr));
+	if (player) MessageWindow(msg, player);
 	return;
 }
 
@@ -354,11 +353,11 @@ private func GetTeamPosition(int team)
 	{
 		for (var i = 0; i < GetPlayerCount(); i++)
 		{
-			var plr = GetPlayerIDByIndex(i);
-			if (GetPlayer(plr)->GetTeamID() == team)
+			var player = GetPlayerByIndex(i);
+			if (player->GetTeamID() == team)
 			{
 				var path_length = ObjectDistance(cp_list[cleared], cp_list[cleared + 1]);
-				var test_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], GetPlayer(plr)->GetCursor()), 0);
+				var test_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], player->GetCursor()), 0);
 				if (test_length > add_length)
 					add_length = test_length;
 			}			
@@ -377,10 +376,9 @@ private func GetParkourLength()
 }	
 
 // Returns the number of checkpoints cleared by the player.
-public func GetPlayerClearedCheckpoints(int plr)
+public func GetPlayerClearedCheckpoints(proplist player)
 {
-	var plrid = plr;
-	return plr_list[plrid];
+	return plr_list[player.ID];
 }
 
 public func GetLeaderClearedCheckpoints()
@@ -410,13 +408,13 @@ private func IsWinner(int plr)
 
 /*-- Player section --*/
 
-protected func InitializePlayer(proplist player_ref, int x, int y, proplist team_ref)
+protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
-	var plr = player_ref.ID;
+	var plr = player.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;
 	// If the parkour is already finished, then immediately eliminate player.
 	if (finished)
-		return player_ref->Eliminate();
+		return player->Eliminate();
 	// Remove all hostilities.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
@@ -425,7 +423,7 @@ protected func InitializePlayer(proplist player_ref, int x, int y, proplist team
 	}
 	// Init Respawn CP to start CP.
 	var plrid = plr;
-	respawn_list[plr] = cp_list[0];
+	respawn_list[player.ID] = cp_list[0];
 	plr_list[plrid] = 0;
 	if (team)
 		if (!team_list[team])
@@ -433,36 +431,35 @@ protected func InitializePlayer(proplist player_ref, int x, int y, proplist team
 	// Scoreboard.
 	Scoreboard->NewPlayerEntry(plr);
 	UpdateScoreboard(plr);
-	DoScoreboardShow(1, player_ref);
-	JoinPlayer(plr);
+	DoScoreboardShow(1, player);
+	JoinPlayer(player);
 	// Scenario script callback.
-	GameCall("OnPlayerRespawn", plr, FindRespawnCP(plr));
+	GameCall("OnPlayerRespawn", player, FindRespawnCP(player));
 	return;
 }
 
-protected func OnClonkDeath(object clonk, int killed_by)
+protected func OnClonkDeath(object clonk, proplist killed_by)
 {
-	var plr = clonk->GetOwnerID();
+	var player = clonk->GetOwner();
 	// Only respawn if required and if the player still exists.
-	var player = GetPlayer(plr);
 	if (no_respawn_handling || !player || !player->GetName() || player->GetCrewCount())
 		return;
-	var new_clonk = CreateObjectAbove(Clonk, 0, 0, plr);
-	new_clonk->MakeCrewMember(plr);
+	var new_clonk = CreateObjectAbove(Clonk, 0, 0, player);
+	new_clonk->MakeCrewMember(player);
 	player->SetCursor(new_clonk);
-	JoinPlayer(plr);
+	JoinPlayer(player);
 	// Transfer contents if active.
 	if (transfer_contents)
 		GetRelaunchRule()->TransferInventory(clonk, new_clonk);
 	// Scenario script callback.
-	GameCall("OnPlayerRespawn", plr, FindRespawnCP(plr));
+	GameCall("OnPlayerRespawn", player, FindRespawnCP(player));
 	// Log message.
-	Log(RndRespawnMsg(), (GetPlayer(plr) && GetPlayer(plr)->GetName()));
+	Log(RndRespawnMsg(), player->GetName());
 	// Respawn actions
-	var cp = FindRespawnCP(plr);
-	UserAction->EvaluateAction(on_respawn, this, clonk, plr);
+	var cp = FindRespawnCP(player);
+	UserAction->EvaluateAction(on_respawn, this, clonk, player.ID);
 	if (cp)
-		cp->OnPlayerRespawn(new_clonk, plr);
+		cp->OnPlayerRespawn(new_clonk, player);
 	return;
 }
 
@@ -471,11 +468,11 @@ private func RndRespawnMsg()
 	return Translate(Format("MsgRespawn%d", Random(4)));
 }
 
-protected func JoinPlayer(int plr)
+protected func JoinPlayer(proplist player)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player->GetCrew(0);
 	clonk->DoEnergy(clonk.MaxEnergy / 1000);
-	var pos = FindRespawnPos(plr);
+	var pos = FindRespawnPos(player);
 	clonk->SetPosition(pos[0], pos[1]);
 	AddEffect("IntDirNextCP", clonk, 100, 1, this);
 	return;
@@ -483,17 +480,17 @@ protected func JoinPlayer(int plr)
 
 // You always respawn at the last completed checkpoint you passed by.
 // More complicated behavior should be set by the scenario. 
-private func FindRespawnCP(int plr)
+private func FindRespawnCP(proplist player)
 {
-	var respawn_cp = respawn_list[plr];
+	var respawn_cp = respawn_list[player.ID];
 	if (!respawn_cp)
-		respawn_cp = respawn_list[plr] = cp_list[0];
+		respawn_cp = respawn_list[player.ID] = cp_list[0];
 	return respawn_cp;
 }
 
-private func FindRespawnPos(int plr)
+private func FindRespawnPos(proplist player)
 {
-	var cp = FindRespawnCP(plr);
+	var cp = FindRespawnCP(player);
 	if (!cp) cp = this; // Have to start somewhere
 	return [cp->GetX(), cp->GetY()];
 }

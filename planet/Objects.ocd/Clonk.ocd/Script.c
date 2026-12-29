@@ -47,9 +47,9 @@ func Construction()
 }
 
 // Callback from Death() when the Clonk is really really dead
-protected func DeathEffects(int killed_by)
+protected func DeathEffects(proplist killer)
 {
-	_inherited(killed_by,...);
+	_inherited(killer,...);
 
 	// Some effects on dying.
 	if (!this.silent_death)
@@ -58,9 +58,9 @@ protected func DeathEffects(int killed_by)
 		DeathAnnounce();
 		
 		// When killed by a team member, the other Clonk randomly plays a sound.
-		if (!Random(5) && killed_by != NO_OWNER && killed_by != GetOwnerID() && !Hostile(killed_by, GetOwnerID()))
+		if (!Random(5) && killer && killer != GetOwner() && !Hostile(killer.ID, GetOwnerID()))
 		{
-			var other_cursor = (GetPlayer(killed_by) && GetPlayer(killed_by)->GetCursor());
+			var other_cursor = killer->GetCursor();
 			if (other_cursor)
 				other_cursor->~PlaySoundTaunt();
 		}

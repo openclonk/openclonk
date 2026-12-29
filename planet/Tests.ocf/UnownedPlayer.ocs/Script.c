@@ -4,12 +4,12 @@ func InitializePlayer(proplist player)
 	goal->InitializePlayer(player);
 	goal->SetKillStreakCount(player.ID, 3);
 	var victim = CreateObject(Clonk, 10, 10, NO_OWNER);
-	goal->OnClonkDeath(victim, NO_OWNER);
+	goal->OnClonkDeath(victim, nil);
 	goal->SetKillStreakCount(NO_OWNER, 9);
 	goal->DoKillCount(NO_OWNER, 1);
 	if (goal->GetDeathCount(player.ID) || goal->GetKillStreakCount(player.ID) != 3 || goal->GetKillCount(player.ID))
 		FatalError("Unowned victim changed the last player's scores");
-	goal->OnClonkDeath(victim, player.ID);
+	goal->OnClonkDeath(victim, player);
 	if (goal->GetKillCount(player.ID) != 1) FatalError("Valid killer lost credit");
 
 	var flag = CreateObject(Flagpole, 30, 30, NO_OWNER);
@@ -29,7 +29,7 @@ func InitializePlayer(proplist player)
 	var wealth = player->GetWealth();
 	victim.Bounty = 7;
 	victim.Score = 3;
-	defense->OnRocketDeath(victim, player.ID + 100);
+	defense->OnRocketDeath(victim, GetPlayer(player.ID + 100));
 	if (player->GetWealth() != wealth + 7 || defense->GetScore() != 3)
 		FatalError("Missing killer prevented bounty sharing or scoring");
 	defense->RemoveObject();

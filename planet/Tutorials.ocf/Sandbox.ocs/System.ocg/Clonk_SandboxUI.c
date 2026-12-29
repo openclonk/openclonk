@@ -2017,8 +2017,8 @@ public func MakeNewMap()
 		clonk->Unstick(20);
 	}
 	
-	for (var plr in GetPlayerIDs())
-		GameCall("InitializePlayer", plr);
+	for (var player in GetPlayers())
+		GameCall("InitializePlayer", player);
 	return;
 }
 

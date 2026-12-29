@@ -214,10 +214,10 @@ protected func InitializePlayer(proplist player_ref)
 
 /*-- Intro, Tutorial Goal & Outro --*/
 
-public func OnGoalCompleted(int plr)
+public func OnGoalCompleted(proplist player)
 {
 	var outro = AddEffect("GoalOutro", nil, 100, 5);
-	outro.plr = plr;
+	outro.plr = player.ID;
 	return;
 }
 
@@ -408,11 +408,11 @@ global func FxTutorialHasBlastedWallTimer(object target, proplist effect)
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	if (index == 0)
 	{
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(218, 182), Find_Not(Find_Owner(plr))));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(218, 182), Find_Not(Find_Owner(player))));
 	}	
 	if (index == 2)
 	{
@@ -427,7 +427,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	if (index == 4)
 	{
 		TutArrowShowPos(292, 850, 180);
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(604, 806), Find_Not(Find_Owner(plr))));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(604, 806), Find_Not(Find_Owner(player))));
 	}
 	if (index == 6)
 	{
@@ -440,12 +440,12 @@ protected func OnGuideMessageShown(int plr, int index)
 	}
 	if (index == 9)
 	{
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(218, 182), Find_Not(Find_Owner(plr))));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_AtPoint(218, 182), Find_Not(Find_Owner(player))));
 	}
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;

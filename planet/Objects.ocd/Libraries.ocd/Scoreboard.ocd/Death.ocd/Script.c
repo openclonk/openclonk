@@ -5,9 +5,9 @@
 		This script can be included to create a death count column in the scoreboard.
 		Make sure that the following functions return _inherited(...);
 			* Initialize();
-			* InitializePlayer(int plr);
-			* OnClonkDeath(object clonk, int killer);
-			* RemovePlayer(int plr);
+			* InitializePlayer(proplist player);
+			* OnClonkDeath(object clonk, proplist killer);
+			* RemovePlayer(proplist player);
 --*/
 
 
@@ -46,7 +46,7 @@ protected func InitializePlayer(proplist player_ref)
 	return _inherited(player_ref, ...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
 	var plr = clonk->GetOwnerID();
 	if (plr <= 0) return _inherited(clonk, killer, ...);

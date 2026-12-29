@@ -93,9 +93,9 @@ protected func InitializePlayer(proplist player)
 }
 
 // Callback from parkour goal: give the player useful tools on respawn.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	clonk->CreateContents(Shovel);
 	clonk->CreateContents(Loam);
 	clonk->CreateContents(Dynamite);

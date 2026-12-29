@@ -301,9 +301,10 @@ protected func CheckForClonks()
 	// Loop through all clonks inside the checkpoint.
 	for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(cp_size)))
 	{
-		var plr = clonk->GetOwnerID();
-		var player = GetPlayer(plr);
-		var team = (player && player->GetTeamID()) ?? 0;
+		var player = clonk->GetOwner();
+		if (!player) continue;
+		var plr = player.ID;
+		var team = player->GetTeamID();
 		var plrid = plr;
 		// Check whether this CP is already activated for player or its team.
 		if (!IsActiveForPlayer(plr) && !IsActiveForTeam(team))
@@ -342,7 +343,7 @@ protected func CheckForClonks()
 		}
 		// Check bonus.
 		if (cp_mode & PARKOUR_CP_Bonus)
-			GameCall("GivePlrBonus", plr, this);
+			GameCall("GivePlrBonus", player, this);
 		// User callback
 		if (is_first_clear) UserAction->EvaluateAction(on_first_cleared, this, clonk, plr);
 		UserAction->EvaluateAction(on_cleared, this, clonk, plr);
@@ -351,9 +352,9 @@ protected func CheckForClonks()
 }
 
 // Checkpoint callback if someone respawns here
-private func OnPlayerRespawn(object clonk, int plr)
+private func OnPlayerRespawn(object clonk, proplist player)
 {
-	return UserAction->EvaluateAction(on_respawn, this, clonk, plr);
+	return UserAction->EvaluateAction(on_respawn, this, clonk, player.ID);
 }
 
 // Clear this checkpoint for the player, and possibly its team members.

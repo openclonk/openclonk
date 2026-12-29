@@ -367,7 +367,7 @@ private func Destruction()
 
 /* Callbacks */
 
-public func OnCrewRecruitment(object clonk, int plr)
+public func OnCrewRecruitment(object clonk, proplist plr)
 {
 	UpdateCrewDisplay();
 	IssueWarning(clonk, Icon_Arrow, "Right");
@@ -375,14 +375,14 @@ public func OnCrewRecruitment(object clonk, int plr)
 	return _inherited(clonk, plr, ...);
 }
 
-public func OnCrewDeRecruitment(object clonk, int plr)
+public func OnCrewDeRecruitment(object clonk, proplist plr)
 {
 	UpdateCrewDisplay();
 
 	return _inherited(clonk, plr, ...);
 }
 
-public func OnCrewDeath(object clonk, int killer)
+public func OnCrewDeath(object clonk, proplist killer)
 {
 	UpdateCrewDisplay();
 

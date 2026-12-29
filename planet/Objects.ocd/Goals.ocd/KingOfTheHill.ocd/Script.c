@@ -138,9 +138,10 @@ public func IsFulfilled()
 	return Goal_Melee->IsFulfilled(); // the same condition as a normal melee
 }
 
-func OnClonkDeath(object clonk, int killer)
-{	
-	_inherited(clonk, killer, ...);
+func OnClonkDeath(object clonk, proplist killer_ref)
+{
+	var killer = (killer_ref && killer_ref.ID) ?? NO_OWNER;
+	_inherited(clonk, killer_ref, ...);
 	if (clonk->GetAlive()) return;
 		
 	var victim = clonk->GetOwner();
@@ -175,8 +176,7 @@ func OnClonkDeath(object clonk, int killer)
 		else if (location->GetKing() == clonk)
 		{
 			DoPoint(killer);
-			var player = GetPlayer(killer);
-			var cursor = player && player->GetCursor();
+			var cursor = killer_ref && killer_ref->GetCursor();
 			location->SetKing(cursor);
 			
 			// for the kill logs
@@ -187,13 +187,12 @@ func OnClonkDeath(object clonk, int killer)
 	return;
 }
 
-public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_by)
+public func GetAdditionalPlayerRelaunchString(object clonk, proplist victim, proplist player)
 {
-	if (!Hostile(killed_by, plr)) return;
+	if (!player || !player->Hostile(victim)) return;
 	if (!location->GetKing()) return;
-	if (location->GetKing()->GetOwnerID() != killed_by) return;
-	var player = GetPlayer(killed_by);
-	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
+	if (location->GetKing()->GetOwner() != player) return;
+	if (!GetEffect("NewKing", player->GetCursor())) return;
 	var msg = Format("$IsNowKing$", player->GetTaggedName());
 	return msg;
 }

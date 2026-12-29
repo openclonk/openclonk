@@ -455,24 +455,22 @@ public func OnWaveCompleted(int wave_nr)
 
 /*-- Reward --*/
 
-public func OnRocketDeath(object rocket, int killed_by)
+public func OnRocketDeath(object rocket, proplist killed_by)
 {
 	return OnClonkDeath(rocket, killed_by);
 }
 
-public func OnClonkDeath(object clonk, int killed_by)
+public func OnClonkDeath(object clonk, proplist killer)
 {
-	var plrid = killed_by;
 	if (clonk.Bounty)
 	{
-		var killer = GetPlayer(killed_by);
 		if (killer)
 		{
 			killer->DoWealth(clonk.Bounty);
-			plrs_bonus[plrid] += clonk.Bounty;
-			plrs_kills[plrid] += 1;
-			Scoreboard->SetPlayerData(killed_by, "bonus", plrs_bonus[plrid]);
-			Scoreboard->SetPlayerData(killed_by, "kills", plrs_kills[plrid]);			
+			plrs_bonus[killer.ID] += clonk.Bounty;
+			plrs_kills[killer.ID] += 1;
+			Scoreboard->SetPlayerData(killer.ID, "bonus", plrs_bonus[killer.ID]);
+			Scoreboard->SetPlayerData(killer.ID, "kills", plrs_kills[killer.ID]);
 		}
 		else
 		{		

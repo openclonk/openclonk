@@ -52,10 +52,10 @@ local FxFloatPlane = new Effect
 	}
 };
 
-func Intro_JoinPlayer(int plr)
+func Intro_JoinPlayer(proplist plr)
 {
 	if (g_intro_done) return false; // too late for join - just join on island
-	for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index) crew->Enter(this);
+	for (var index = 0, crew; crew = plr->GetCrew(index); ++index) crew->Enter(this);
 	return true;
 }
 
@@ -121,15 +121,14 @@ func Intro_10()
 	this.plane.rdir = 0;
 	this.plane->StartInstantFlight(this.plane->GetR(), 15);
 	MessageBoxAll("$Intro10$", GetHero(), true); // aaaah
-	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
+	for (var player in GetPlayers(C4PT_User))
 	{
-		plr = GetPlayerIDByIndex(i, C4PT_User);
-		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
+		for (var index = 0, crew; crew = player->GetCrew(index); ++index)
 		{
 			crew->Exit();
 			crew->SetPosition(this.plane->GetX()+10, this.plane->GetY());
 			crew->SetAction("Tumble");
-			if (!index) GetPlayer(plr)->SetViewTarget(crew);
+			if (!index) player->SetViewTarget(crew);
 		}
 	}
 	SetViewTarget();
@@ -143,16 +142,15 @@ func Intro_11()
 	SetWind(0);
 	SetSkyParallax(0, 20, 20, 0, 0);
 	GameCall("PostIntroInitialize");
-	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
+	for (var player in GetPlayers(C4PT_User))
 	{
-		plr = GetPlayerIDByIndex(i, C4PT_User);
-		GameCall("InitializePlayer", plr);
-		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
+		GameCall("InitializePlayer", player);
+		for (var index = 0, crew; crew = player->GetCrew(index); ++index)
 		{
 			crew->SetPosition(g_tuesday_pos[0],-100);
 			crew->SetXDir(-10); crew->SetYDir(-30);
 			crew->SetAction("Tumble");
-			if (!index) GetPlayer(plr)->SetViewTarget(crew);
+			if (!index) player->SetViewTarget(crew);
 		}
 	}
 	return ScheduleNext(200, 20);
@@ -161,10 +159,9 @@ func Intro_11()
 func Intro_20()
 {
 	MessageBoxAll("$Intro20$", GetHero(), true); // ouch
-	for (var i = 0, plr; i<GetPlayerCount(C4PT_User); ++i)
+	for (var player in GetPlayers(C4PT_User))
 	{
-		plr = GetPlayerIDByIndex(i, C4PT_User);
-		for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
+		for (var index = 0, crew; crew = player->GetCrew(index); ++index)
 		{
 			crew->SetCommand("MoveTo", nil, g_tuesday_pos[0]-15 + Random(20), g_tuesday_pos[1]);
 		}

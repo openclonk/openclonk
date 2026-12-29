@@ -89,9 +89,9 @@ func UpdateScoreboard()
 	}	
 }
 
-func OnClonkDeath(object clonk, int killed_by)
+func OnClonkDeath(object clonk, proplist killed_by)
 {
-	var owner = clonk->GetOwner(), killer = GetPlayer(killed_by);
+	var owner = clonk->GetOwner(), killer = killed_by;
 	if (!owner) return;
 	var w1 = owner->GetWealth() / 10;
 	owner->DoWealth(-w1);

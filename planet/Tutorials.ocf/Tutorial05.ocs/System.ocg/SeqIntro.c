@@ -14,9 +14,9 @@ public func Intro_Init(int for_plr)
 	return true;
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
-	GetPlayer(plr)->SetZoomByViewRange(240, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	plr->SetZoomByViewRange(240, nil, PLRZOOM_Direct | PLRZOOM_Set);
 	return;
 }
 
@@ -88,7 +88,7 @@ public func Intro_10()
 
 public func Intro_Stop()
 {
-	GameCall("OnIntroSequenceFinished", this.plr);
+	GameCall("OnIntroSequenceFinished", GetPlayer(this.plr));
 	this.plr_clonk->PopActionSpeed("Walk", "Intro");
 	this.head->PopActionSpeed("Walk", "Intro");
 	GetPlayer(this.for_plr)->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set);

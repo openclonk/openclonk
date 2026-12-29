@@ -80,19 +80,18 @@ private func EliminateOthers(int win_team)
 
 protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
-	var plr = player.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;
 	// Join new clonk.
-	GetRelaunchRule()->DoRelaunch(plr, nil, FindRelaunchPos(plr), true);
+	GetRelaunchRule()->DoRelaunch(player, nil, FindRelaunchPos(player), true);
 	
 	// make scoreboard entry for team
 	Scoreboard->NewEntry(ScoreboardTeamID(team), GetTaggedTeamName(team));
 	return _inherited(player, x, y, team_ref, ...);
 }
 
-public func FindRelaunchPos(int plr)
+public func FindRelaunchPos(proplist player)
 {
-	var team = GetPlayer(plr)->GetTeamID();
+	var team = player->GetTeamID();
 	var base = FindObject(Find_ID(Goal_FlagBase), Find_Func("FindTeam", team));
 	if (base)
 		return [base->GetX(), base->GetY() - 10];

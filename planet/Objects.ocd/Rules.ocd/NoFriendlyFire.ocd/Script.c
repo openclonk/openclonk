@@ -31,7 +31,7 @@ public func Destruction()
 	return;
 }
 
-public func OnClonkRecruitment(object clonk, int plr)
+public func OnClonkRecruitment(object clonk, proplist plr)
 {
 	DisableFriendlyFire(clonk);
 	return;
@@ -43,13 +43,13 @@ public func OnCreationRuleNoFF(object obj)
 	return;
 }
 
-public func OnClonkDerecruitment(object clonk, int plr)
+public func OnClonkDeRecruitment(object clonk, proplist player)
 {
 	EnableFriendlyFire(clonk);
 	return;
 }
 
-public func OnClonkDeath(object clonk, int killed_by)
+public func OnClonkDeath(object clonk, proplist killed_by)
 {
 	EnableFriendlyFire(clonk);
 	return;

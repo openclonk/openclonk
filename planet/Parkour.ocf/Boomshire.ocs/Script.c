@@ -56,9 +56,9 @@ private func InitializePlayer(proplist player)
 }
 
 // Gamecall from Race-goal, on respawning.
-public func OnPlayerRespawn(int iPlr, object cp)
+public func OnPlayerRespawn(proplist iPlr, object cp)
 {
-	var clonk = GetPlayer(iPlr)->GetCrew(0);
+	var clonk = iPlr->GetCrew(0);
 	clonk->CreateContents(WindBag);
 }
 

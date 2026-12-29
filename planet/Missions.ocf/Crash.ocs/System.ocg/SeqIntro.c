@@ -42,11 +42,11 @@ func Intro_Start(object hero)
 	return ScheduleNext(80);
 }
 
-func Intro_JoinPlayer(int plr)
+func Intro_JoinPlayer(proplist plr)
 {
 	if (this.intro_closed) return false; // too late for join - just join in village
 	var crew;
-	for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (var index = 0; crew = plr->GetCrew(index); ++index)
 	{
 		crew->Enter(this.dialogue);
 	}

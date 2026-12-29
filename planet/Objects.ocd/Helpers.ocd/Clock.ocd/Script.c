@@ -74,7 +74,7 @@ public func SetTime(int to_time)
 
 // Creates a countdown for a duration in second for a given player.
 // If for_plr == nil the clock is visible for all players.
-// The game call OnCountdownFinished(int for_plr) is made when the clock runs out.
+// The game call OnCountdownFinished(proplist player) is made when the clock runs out.
 // The same call will be made to the callback object if given.
 public func CreateCountdown(int total_time, int for_plr, object callback_obj, bool show_inscreen)
 {
@@ -158,9 +158,10 @@ protected func FxIntCountdownStop(object target, proplist effect, int reason, bo
 		return FX_OK;
 	if (reason == FX_Call_Normal)
 	{
-		GameCallEx("OnCountdownFinished", effect.for_plr);
+		var player = GetPlayer(effect.for_plr);
+		GameCallEx("OnCountdownFinished", player);
 		if (effect.callback_obj)
-			effect.callback_obj->~OnCountdownFinished(effect.for_plr);
+			effect.callback_obj->~OnCountdownFinished(player);
 		if (target)
 			target->RemoveObject();
 	}

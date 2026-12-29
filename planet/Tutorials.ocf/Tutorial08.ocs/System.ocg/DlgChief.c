@@ -85,7 +85,7 @@ public func Dlg_Chief_8(object clonk)
 	MessageBox("$DlgChiefKeepLorry$", clonk, dlg_target);
 	StopDialogue();
 	SetDialogueProgress(9);
-	GameCall("OnGoalCompleted", clonk->GetOwnerID());
+	GameCall("OnGoalCompleted", clonk->GetOwner());
 	return true;
 }
 
