@@ -325,25 +325,25 @@ func Record()
 		HashOwner(GetOwnerOfPosition(Rnd(LandscapeWidth()), Rnd(LandscapeHeight())));
 }
 
+// Markers beyond the landscape are lost.
+func IsInLandscape(int x, int y) { return Inside(x, 0, LandscapeWidth() - 1) && Inside(y, 0, LandscapeHeight() - 1); }
+
 // Returns the target angle and position of every visible marker of the flag.
 func GetMarkers(object flag)
 {
 	var markers = [], step = flag->GetFlagMarkerAngleStep(), index = 0;
 	for (var marker in flag.lib_flag.range_markers)
 	{
-		if (marker && !GetEffect("FadeOut", marker))
-		{
-			PushBack(markers, index * step);
-			var move = GetEffect("MoveTo", marker);
-			if (move)
-			{
-				PushBack(markers, move.x);
-				PushBack(markers, move.y);
-			}
-			if (marker->GetOwner() != flag->GetOwner())
-				FatalError("Wrong owner of flag marker");
-		}
-		++index;
+		var angle = index++ * step;
+		// Faded out markers stay at the center of the flag.
+		if (!marker || GetEffect("FadeOut", marker) || (!marker.fade && !GetEffect("FadeIn", marker)))
+			continue;
+		if (marker->GetOwner() != flag->GetOwner())
+			FatalError("Wrong owner of flag marker");
+		var target = GetEffect("MoveTo", marker) ?? { x = marker->GetX(), y = marker->GetY() };
+		if (IsInLandscape(target.x, target.y))
+			for (var value in [angle, target.x, target.y])
+				PushBack(markers, value);
 	}
 	return markers;
 }
@@ -485,7 +485,7 @@ func CheckMarkers(object flag)
 	var expected = [], radius = flag->GetFlagRadius();
 	for (var angle = 0; radius && angle < 360; angle += flag->GetFlagMarkerAngleStep())
 	{
-		var x = flag->GetX() + Sin(angle, radius), y = flag->GetY() - Cos(angle, radius), visible = true;
+		var x = flag->GetX() + Sin(angle, radius), y = flag->GetY() - Cos(angle, radius), visible = IsInLandscape(x, y);
 		for (var other in LIB_FLAG_FlagList)
 			if (other != flag && Covers(other, x, y))
 				if (other->GetFlagConstructionTime() < flag->GetFlagConstructionTime() || IsAllied(other->GetOwner(), flag->GetOwner()))
@@ -501,5 +501,5 @@ func CheckMarkers(object flag)
 // Copied from the log of a run in which every flag did the full work.
 func GetRecordedHashes()
 {
-	return [848391, 1367660, 54128, 690250, 1840332, 121992, 1477169, 1119795, 1226205, 21751, 1890677, 960952, 326902, 406293, 1381525, 1980039, 1898904, 530175, 1928204, 1824173, 1309073, 1154939, 874473, 357398, 1108054];
+	return [52431, 1367660, 351608, 452539, 927293, 1570017, 327094, 1045370, 270824, 72792, 1885027, 278510, 1911197, 1491586, 273021, 1709771, 1209721, 1900967, 1346049, 1933450, 1281905, 716973, 1336240, 503455, 205790];
 }
