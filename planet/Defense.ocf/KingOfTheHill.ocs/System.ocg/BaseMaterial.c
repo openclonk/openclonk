@@ -59,8 +59,8 @@ global func GivePlayerBaseMaterial(proplist player)
 	];
 	for (var mat in base_mats)
 	{
-		player->DoBaseMaterial(mat[0], mat[1]);
-		player->DoBaseProduction(mat[0], mat[2]);
+		player->SetBaseMaterial(mat[0], mat[1]);
+		player->SetBaseProduction(mat[0], mat[2]);
 	}
 	return;
 }
