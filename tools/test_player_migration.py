@@ -228,6 +228,56 @@ class PackMigrationTests(unittest.TestCase):
         self.assertEqual(self.run_tool('--write'), 2)
         self.assertIn('Mystery', self.errors.getvalue())
 
+    def test_relaunch_callbacks_and_rule_methods(self):
+        self.script.write_text("""
+func RelaunchPosition(int plr, int team) { return flags[team]; }
+func OnClonkLeftRelaunch(object clonk, int plr)
+{
+    var count = GetRelaunchRule()->GetPlayerRelaunchCount(plr);
+    GetRelaunchRule()->DoPlayerRelaunchCount(plr, 1);
+    SetPlayerViewLock(plr, true);
+}
+""")
+        self.assertEqual(self.run_tool('--write'), 0)
+        result = self.script.read_text()
+        self.assertIn('RelaunchPosition(proplist plr_ref, proplist team_ref)', result)
+        self.assertIn('team_ref.ID) ?? 0', result)
+        self.assertIn('OnClonkLeftRelaunch(object clonk, proplist plr_ref)', result)
+        self.assertIn('GetPlayerRelaunchCount(plr_ref)', result)
+        self.assertIn('DoPlayerRelaunchCount(plr_ref, 1)', result)
+        self.assertIn('plr_ref->SetViewLocked(true)', result)
+        self.assertEqual(self.run_tool('--check'), 0)
+
+    def test_script_callback_positions(self):
+        for signature in ('OnClonkDeath(object clonk, int p)', 'OnClonkRecruitment(object clonk, int p)',
+                          'OnClonkEnteredRelaunch(object clonk, int p)', 'OnPlayerRelaunch(int p, bool again)',
+                          'Intro_JoinPlayer(int p)', 'Intro_JoinPlayer(object sequence, int p)',
+                          'OnPlayerRespawn(int p, object checkpoint)', 'OnPlayerRespawn(object clonk, int p)',
+                          'OnPlayerRelaunchCountChanged(int p)', 'OnPlayerActivatedRestart(int p)'):
+            self.script.write_text('func ' + signature + ' { return GetPlayer(p); }')
+            self.assertEqual(self.run_tool('--write'), 0, signature)
+            self.assertIn(signature.replace('int p', 'proplist p_ref') + ' { return p_ref; }',
+                          self.script.read_text())
+            self.assertEqual(self.run_tool('--check'), 0, signature)
+
+    def test_nullable_killer_and_inherited_callback(self):
+        self.script.write_text('func OnClonkDeath(object c, int k) { Log("%d", k); return _inherited(c, k, ...); }')
+        self.assertEqual(self.run_tool('--write'), 0)
+        self.assertIn('var k = (k_ref && k_ref.ID) ?? NO_OWNER;', self.script.read_text())
+        self.assertIn('_inherited(c, k_ref, ...)', self.script.read_text())
+
+    def test_ambiguous_helper_requires_review(self):
+        self.script.write_text('rule->DoRelaunch(p, clonk);')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertEqual(self.run_tool('--legacy-accessors', '--write'), 0)
+        self.assertIn('DoRelaunch(GetPlayer(p), clonk)', self.script.read_text())
+        self.assertEqual(self.run_tool('--check'), 0)
+
+    def test_old_script_dispatch_needs_review(self):
+        self.script.write_text('GameCallEx("OnClonkDeath", this, killer);')
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertIn('review arguments passed to OnClonkDeath', self.errors.getvalue())
+
     def test_mixed_version(self):
         self.script.write_text('func InitializePlayer(proplist player) { SetWealth(player, 5); }')
         self.assertEqual(self.run_tool('--write'), 2)

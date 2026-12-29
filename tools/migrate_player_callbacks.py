@@ -9,10 +9,29 @@ import re
 IDS = {name: name + "ID" for name in ("GetOwner", "GetController", "GetKiller", "GetTeam")}
 IDS.update(GetPlayerByIndex="GetPlayerIDByIndex", GetTeamByIndex="GetTeamIDByIndex",
            GetPlayers="GetPlayerIDs")
-TEAMS = {"InitializePlayer": (4,), "RemovePlayer": (1,), "InitializeScriptPlayer": (1,),
+TEAMS = {"RelaunchPosition": (1,), "InitializePlayer": (4,), "RemovePlayer": (1,), "InitializeScriptPlayer": (1,),
          "PreInitializePlayer": (), "InitializePlayerControl": (),
          "OnTeamSwitch": (1, 2), "RejectTeamSwitch": (1,)}
-PLAYERS = {"PlayerControl": (0,), "Recruitment": (0,), "DeRecruitment": (0,),
+HELPER_NAMES = (
+    "DoRelaunch", "SetPlayerRelaunchCount", "GetPlayerRelaunchCount", "DoPlayerRelaunchCount",
+    "DoPlayerStart", "DeactivatePlayerControls", "ReactivatePlayerControls", "FindRelaunchPos",
+    "GetPlayerClearedCheckpoints",
+)
+SCRIPT_PLAYERS = {
+    "OnPlayerRelaunch": (0,), "OnPlayerRelaunchCountChanged": (0,),
+    "OnPlayerActivatedRestart": (0,), "OnClonkEnteredRelaunch": (1,),
+    "OnClonkLeftRelaunch": (1,), "OnClonkDeath": (1,), "OnRocketDeath": (1,),
+    "OnClonkRecruitment": (1,), "OnClonkDeRecruitment": (1,),
+    "OnCrewRecruitment": (1,), "OnCrewDeRecruitment": (1,), "OnCrewDeath": (1,),
+    "GetAdditionalPlayerRelaunchString": (1, 2), "DeathEffects": (0,),
+    "OnGuideMessageRemoved": (0,), "OnGuideMessageShown": (0,),
+    "OnIntroSequenceFinished": (0,), "OnGoalCompleted": (0,),
+    "GivePlrBonus": (0,), "OnPlayerRespawn": (0,), "OnCountdownFinished": (0,),
+    **dict.fromkeys(HELPER_NAMES, (0,)),
+}
+# Unlike global functions these helpers keep their receiver and method name.
+PLAYER_HELPER = re.compile(r'->~?(' + '|'.join(HELPER_NAMES) + r')\s*\(\s*')
+PLAYERS = {**SCRIPT_PLAYERS, "PlayerControl": (0,), "Recruitment": (0,), "DeRecruitment": (0,),
            "MouseHover": (0,), "MouseDragDrop": (0,), "MouseSelection": (0,),
            "MouseSelectionAlt": (0,), "RelaunchPlayer": (0, 1), "OnOwnerChanged": (0, 1),
            "OnOwnerRemoved": (0,), "RejectHostilityChange": (0, 1),
@@ -22,6 +41,32 @@ PLAYERS = {"PlayerControl": (0,), "Recruitment": (0,), "DeRecruitment": (0,),
 MASK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
 FUNC = re.compile(r'\b(?:func\s+(\w+)|(Damage)\s*=\s*func)\s*\(([^()]*)\)\s*\{')
 IDENT = re.compile(r'\b(?:' + '|'.join(IDS) + r')\b(?=\s*\()')
+
+
+def player_positions(name, args):
+    if re.fullmatch(r'Fx\w+Damage', name):
+        return (4,)
+    if re.fullmatch(r'\w+_(JoinPlayer|RemovePlayer)', name):
+        # Sequence methods receive the player. Scenario fallbacks also receive the sequence.
+        return (1,) if len(args) > 1 and args[1].strip() != '...' else (0,)
+    if name == 'OnPlayerRespawn' and args[0].strip().startswith('object '):
+        return (1,)  # Parkour checkpoint method, as opposed to the scenario callback.
+    return PLAYERS.get(name)
+
+
+def migrate_helpers(source):
+    """Rewrite the first argument only when converting a known legacy file."""
+    code = MASK.sub(lambda m: ' ' * len(m[0]), source)
+    changes = []
+    for call in PLAYER_HELPER.finditer(code):
+        arg = re.match(r'(?:\w+(?:\.\w+)*|(?:\w+->)?GetOwnerID\(\)|GetPlayerIDByIndex\(\w+\))(?=\s*[,)])',
+                       code[call.end():])
+        if not arg or arg[0] in ('nil', 'NO_OWNER'):
+            raise ValueError('Review the player argument to ' + call[0].strip())
+        changes.append((call.end(), call.end() + arg.end(), player_expression(arg[0])))
+    for start, end, replacement in reversed(changes):
+        source = source[:start] + replacement + source[end:]
+    return source
 
 
 def migrate(source):
@@ -37,10 +82,10 @@ def migrate(source):
         changes.append((*match.span(), IDS[name]))
     for func in FUNC.finditer(code):
         name = func[1] or func[2]
-        player_args = (4,) if re.fullmatch(r'Fx\w+Damage', name) else PLAYERS.get(name)
+        args = func[3].split(',')
+        player_args = player_positions(name, args)
         if name not in TEAMS and player_args is None:
             continue
-        args = func[3].split(',')
         if not args[0].strip():
             continue
         end = func.end()
@@ -147,7 +192,7 @@ def simplify_aliases(source):
     code = MASK.sub(lambda m: ' ' * len(m[0]), source)
     changes = []
     for func in FUNC.finditer(code):
-        if func[1] not in TEAMS and func[1] not in PLAYERS:
+        if func[1] not in TEAMS and player_positions(func[1] or func[2], func[3].split(',')) is None:
             continue
         end, depth = func.end(), 1
         while depth and end < len(code):

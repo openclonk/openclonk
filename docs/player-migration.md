@@ -77,6 +77,31 @@ Automatic elimination for empty crews stays enabled by default. Set `player.Requ
 
 Player arguments to sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
 
+## Script callbacks and relaunches
+
+The relaunch rule passes live players through the entire respawn. The second argument of `RelaunchPosition` is a team or nil. Keep IDs for array indexes and scoreboard rows.
+
+```c
+public func RelaunchPosition(proplist player, proplist team)
+{
+    if (team) return team.Data.Spawn;
+}
+
+public func OnClonkLeftRelaunch(object clonk, proplist player)
+{
+    if (!player) return;
+    player->SetViewLocked(true);
+    var remaining = GetRelaunchRule()->GetPlayerRelaunchCount(player);
+    if (remaining == 0) PlayerMessage(player.ID, "Last life");
+}
+```
+
+- `OnPlayerRelaunch(player, is_relaunch)`, `OnPlayerActivatedRestart(player)`, `OnPlayerRelaunchCountChanged(player)` and both container callbacks receive players. Pass a player to `DoRelaunch`, `FindRelaunchPos` and the relaunch count methods.
+- Crew recruitment, removal from the crew, death, rocket death and HUD callbacks forward the player reference. Killers can be nil. Forward the reference to inherited handlers. Use `GetAdditionalPlayerRelaunchString(clonk, victim, killer)` for kill log additions.
+- Parkour passes `(player, checkpoint)` to scenario respawn and bonus callbacks. Checkpoint methods receive `(clonk, player)`. Sequence join and removal methods receive a player, with the sequence object first for scenario fallbacks. Tutorial guide callbacks receive the guide owner and message index. Countdown completion receives a player or nil for a global countdown.
+
+Review custom callback dispatch, overrides and delayed calls manually. The converter recognizes common rule methods in legacy callbacks. A helper call alone can be valid in both versions, so select the getter mode described above after checking the file.
+
 ## Missing players and compatibility
 
 The old `GetPlayerID(plr)` returned zero for an absent player. A raw `NO_OWNER` is -1, which indexes the last element of a C4Script array. Skip updates without a player or reserve slot zero for anonymous actions. The converter preserves the zero fallback for simple lookups and requests review for complex arguments.

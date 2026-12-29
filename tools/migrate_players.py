@@ -6,7 +6,8 @@ import re
 import sys
 
 from check_legacy_calls import legacy_names, references
-from migrate_player_callbacks import FUNC, IDENT, MASK, PLAYERS, TEAMS, finish, migrate
+from migrate_player_callbacks import (FUNC, IDENT, MASK, PLAYER_HELPER, SCRIPT_PLAYERS, TEAMS,
+                                      finish, migrate, migrate_helpers, player_positions)
 from migrate_scenario_starts import convert
 
 SETTINGS = re.compile(r'(?m)^(?:\[(?:Player[1-4]|Animals|Environment)\]|(?:Vegetation|InEarth)(?:Level)?=)')
@@ -18,7 +19,8 @@ LITERAL = re.compile(
     r'|\bCreateObject(?:Above)?\s*\((?:[^,();]*,){3}\s*\d+\s*[,)]'
     r'|\bGet(?:Owner|Controller|Killer)(?:ID)?\s*\(\s*\)\s*[!=]=\s*\d+\b'
     r'|\b\d+\s*[!=]=\s*(?:\w+->)?Get(?:Owner|Controller|Killer)(?:ID)?\s*\(')
-DIRECT = re.compile(r'\b(InitializePlayer|InitializeScriptPlayer|RemovePlayer|RelaunchPlayer)\s*\(')
+DIRECT = re.compile(r'\b(' + '|'.join((*SCRIPT_PLAYERS, 'InitializePlayer', 'InitializeScriptPlayer',
+                                      'RemovePlayer', 'RelaunchPlayer', 'RelaunchPosition')) + r')\s*\(')
 
 
 def dereferenced(name, code):
@@ -33,7 +35,7 @@ def script_changes(source, names, legacy_accessors, keep_accessors=False):
     for n, func in enumerate(funcs):
         name = func[1] or func[2]
         args = func[3].split(',')
-        positions = (4,) if re.fullmatch(r'Fx\w+Damage', name) else PLAYERS.get(name, (0,) if name in TEAMS else ())
+        positions = player_positions(name, args) or ((0,) if name in TEAMS else ())
         body = code[func.end():funcs[n + 1].start() if n + 1 < len(funcs) else len(code)]
         for i in positions:
             if i >= len(args) or args[i].strip() in ('', '...'):
@@ -56,7 +58,17 @@ def script_changes(source, names, legacy_accessors, keep_accessors=False):
     if new or issues:
         return source, issues
 
+    helper_calls = list(PLAYER_HELPER.finditer(code))
+    helpers = {m.start(1) for m in helper_calls}
+    ambiguous = [m.start(1) for m in helper_calls if not re.match(
+        r'(?:GetPlayer(?:ByIndex)?|(?:\w+->)?GetOwner)\s*\(', code[m.end():])]
+    for dispatch in re.finditer(r'\bGameCall(?:Ex)?\s*\(', code):
+        literal = re.match(r'\s*"~?(\w+)"', source[dispatch.end():])
+        if literal and (literal[1] in SCRIPT_PLAYERS or literal[1] in TEAMS):
+            issues.append((dispatch.start(), 'review arguments passed to ' + literal[1]))
     for match in DIRECT.finditer(code):
+        if match.start() in helpers:
+            continue
         if not re.search(r'\bfunc\s*$', code[:match.start()]):
             issues.append((match.start(), 'review direct call to ' + match[1]))
     issues.extend((m.start(), 'review literal player position, use an explicit player or ID')
@@ -72,13 +84,15 @@ def script_changes(source, names, legacy_accessors, keep_accessors=False):
         return source, issues
     getter = IDENT.search(code)
     if not (old or calls or legacy_accessors):
+        if ambiguous and not keep_accessors:
+            return source, [(pos, 'ambiguous player helper, review or use --legacy-accessors') for pos in ambiguous]
         if getter and not keep_accessors and migrate(source) != source:
             return source, [(getter.start(), 'ambiguous getter, review or use --legacy-accessors on old sources')]
         return source, []
     try:
-        result = finish(migrate(source))
+        result = finish(migrate_helpers(migrate(source)))
     except ValueError as exc:
-        return source, [(old[0] if old else calls[0][0] if calls else 0, str(exc))]
+        return source, [(old[0] if old else calls[0][0] if calls else min(helpers, default=0), str(exc))]
     # Locate unresolved names in the original input, before inserting aliases.
     remaining = {name for _, name in references(result, names)}
     return result, [(pos, 'review ' + name) for pos, name in calls if name in remaining]
