@@ -81,6 +81,8 @@ jobs:
           path: network-logs
           if-no-files-found: ignore
           retention-days: 14
+      - name: Clients joining one after the other
+        run: python3 tools/ci_overlap_join.py build
 
   # The full game with the Qt 6 editor, so that the editor keeps compiling
   linux-editor:
