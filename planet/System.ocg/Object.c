@@ -482,3 +482,38 @@ global func InFrontOf(object back)
 		return;
 	return front->FindObject(front->Find_AtPoint(), Find_Not(Find_Exclude(back))) != nil;
 }
+
+// Returns the current left of the object relative to its current position.
+global func GetLeft()
+{
+	return GetShape()[0];
+}
+
+// Returns the current right of the object relative to its current position.
+global func GetRight()
+{
+	var shape = GetShape();
+	return shape[0] + shape[2];
+}
+
+// Returns the current top of the object relative to its current position.
+global func GetTop()
+{
+	return GetShape()[1];
+}
+
+// Returns the current bottom of the object relative to its current position.
+global func GetBottom()
+{
+	var shape = GetShape();
+	return shape[1] + shape[3];
+}
+
+global func GetEntranceRectangle()
+{
+	var entrance_x = GetDefCoreVal("Entrance", "DefCore", 0);
+	var entrance_y = GetDefCoreVal("Entrance", "DefCore", 1);
+	var entrance_wdt = GetDefCoreVal("Entrance", "DefCore", 2);
+	var entrance_hgt = GetDefCoreVal("Entrance", "DefCore", 3);
+	return [entrance_x, entrance_y, entrance_wdt, entrance_hgt];
+}
