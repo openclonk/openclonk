@@ -39,6 +39,7 @@ func InitializePlayer(int plr)
 	var materials = [
 		[Clonk,       50, 50],
 		[Bread,       50, 50],
+		[Wood,        50, 50],
 		[Metal,       50, 50],
 		[DynamiteBox, 50, 50],
 		[Dynamite,    50, 50]

@@ -1,7 +1,7 @@
 /**
 	Base Material & Production
-	Library to control the players base material and production. The initial values are read
-	from the Scenario.txt entries and per script one can modify these by:
+	Library to control the players base material and production.
+	Both start empty and can be changed by script with:
      * GetBaseMaterial(int player, id material, int index, int category)
      * SetBaseMaterial(int player, id material, int amount)
      * DoBaseMaterial(int player, id material, int change)
@@ -74,15 +74,16 @@ global func DoBaseProduction(int player, id material, int change)
 		return base->DoBaseProd(material, change);
 }
 
-// Gives the player specific base materials as given in the materials array.
+// Sets the player's base material and production to the values in the array: [[id, material, production], ...].
+// Materials that are not listed keep their values.
 global func GivePlayerBaseMaterial(int player, array base_mats)
 {
 	if (base_mats)
 	{
 		for (var mat in base_mats)
 		{
-			DoBaseMaterial(player, mat[0], mat[1]);
-			DoBaseProduction(player, mat[0], mat[2]);
+			SetBaseMaterial(player, mat[0], mat[1]);
+			SetBaseProduction(player, mat[0], mat[2]);
 		}
 	}
 }
@@ -348,6 +349,5 @@ protected func BroadcastBaseMaterialChange(id material, int change)
 		base->~OnBaseMaterialChange(material, change);
 }
 
-// Internal management object not saved. Use Scenario.txt or script 
-// to adjust base materials and production.
+// Internal management object not saved. Use script to adjust base materials and production.
 func SaveScenarioObject() { return false; }
