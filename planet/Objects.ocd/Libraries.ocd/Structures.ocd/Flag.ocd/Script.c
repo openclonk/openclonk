@@ -49,6 +49,7 @@ protected func Construction()
 	lib_flag.construction_time = FrameCounter();
 	lib_flag.radius = GetID()->GetFlagRadius();
 	lib_flag.range_markers = [];
+	lib_flag.covering_flags = nil;
 	lib_flag.linked_flags = [];
 	lib_flag.power_helper = nil;
 	return _inherited(...);
@@ -81,6 +82,10 @@ public func RedrawFlagRadius()
 {
 	// Debugging logs.
 	//Log("FLAG - RedrawFlagRadius(): flag = %v", this);
+	// The state of the last redraw of all flags is not valid for this flag anymore.
+	LIB_FLAG_LastRedraw = nil;
+	// Remember the flags which cover markers of this flag.
+	lib_flag.covering_flags = [];
 	// A flag with no radius is not drawn.
 	if (!lib_flag.radius)
 	{
@@ -112,6 +117,8 @@ public func RedrawFlagRadius()
 		// Determine the position of the flag marker.
 		var x = Sin(i, lib_flag.radius);
 		var y = -Cos(i, lib_flag.radius);	
+		var marker_x = GetX() + x;
+		var marker_y = GetY() + y;
 		
 		// Check for other flags which were constructed earlier and determine whether to draw the marker.
 		var draw = (!half_width || Abs(x) <= half_width) && (!half_height || Abs(y) <= half_height);
@@ -119,8 +126,10 @@ public func RedrawFlagRadius()
 		{
 			if (other_flag)
 			{
-				if (other_flag->HasCoordinatesInControlArea(GetX() + x, GetY() + y))
+				if (other_flag->HasCoordinatesInControlArea(marker_x, marker_y))
 				{
+					if (GetIndexOf(lib_flag.covering_flags, other_flag) == -1)
+						PushBack(lib_flag.covering_flags, other_flag);
 					// For equal construction times, increase this construction time.
 					// TODO: this feels rather hacky?!
 					if (other_flag->GetFlagConstructionTime() == GetFlagConstructionTime())
@@ -155,7 +164,7 @@ public func RedrawFlagRadius()
 			marker->SetR(Angle(0, 0, x, y));
 		}
 		marker->FadeIn();
-		marker->MoveTo(GetX() + x, GetY() + y, Angle(0, 0, x, y));
+		marker->MoveTo(marker_x, marker_y, Angle(0, 0, x, y));
 	}
 	
 	// Check whether there were any unnecessary markers.
@@ -171,6 +180,37 @@ public func RedrawFlagRadius()
 		SetLength(lib_flag.range_markers, old + 1);
 	}
 	return;
+}
+
+// Callback from the global redraw function. Returns whether the markers of this flag are the same as
+// at its last redraw if only the given flags have changed since. Does not assume that the area of a
+// flag is a circle.
+public func IsUnaffectedByFlags(array changed_flags)
+{
+	if (!lib_flag.covering_flags || GetIndexOf(changed_flags, this) != -1)
+		return false;
+	// A changed or lost flag has covered markers.
+	for (var flag in lib_flag.covering_flags)
+		if (!flag || GetIndexOf(changed_flags, flag) != -1)
+			return false;
+	if (!lib_flag.radius)
+		return true;
+	// A changed flag covers markers now. Start with the marker in its direction.
+	var step = GetFlagMarkerAngleStep();
+	var marker_count = (359 + step) / step;
+	for (var flag in changed_flags)
+	{
+		if (!flag || GetIndexOf(LIB_FLAG_FlagList, flag) == -1)
+			continue;
+		var first = Angle(GetX(), GetY(), GetX() + WorldDeltaX(GetX(), flag->GetX()), GetY() + WorldDeltaY(GetY(), flag->GetY())) / step;
+		for (var i = 0; i < marker_count; ++i)
+		{
+			var angle = (first + i) % marker_count * step;
+			if (flag->HasCoordinatesInControlArea(GetX() + Sin(angle, lib_flag.radius), GetY() - Cos(angle, lib_flag.radius)))
+				return false;
+		}
+	}
+	return true;
 }
 
 // Callback from the global function that determines the ownership for a position.
@@ -210,8 +250,8 @@ private func AddOwnership()
 	// Add this flag to the global list of flags.
 	if (GetIndexOf(LIB_FLAG_FlagList, this) == -1)
 		PushBack(LIB_FLAG_FlagList, this);
-	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
+	// Redraw radiuses of all affected flags.
+	RedrawAllFlagRadiuses(true);
 	// Refresh the ownership of the flag's surroundings.
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag and update the power system.
@@ -227,8 +267,8 @@ private func RemoveOwnership()
 	ClearFlagMarkers();
 	// Remove the flag from the global flag list.
 	RemoveArrayValue(LIB_FLAG_FlagList, this);
-	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
+	// Redraw radiuses of all affected flags.
+	RedrawAllFlagRadiuses(true);
 	// Refresh the ownership of the flag's surroundings.
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag and update the power system.
@@ -399,8 +439,8 @@ protected func OnOwnerChanged(int new_owner, int old_owner)
 		marker->SetOwner(new_owner);
 		marker->ResetColor();
 	}
-	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
+	// Redraw radiuses of all affected flags.
+	RedrawAllFlagRadiuses(true);
 	// Also change the ownership of the surrounding buildings.
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag.
@@ -470,7 +510,7 @@ public func SetFlagRadius(int to_radius)
 	lib_flag.radius = to_radius;
 	
 	// Redraw the flag markers.
-	RedrawAllFlagRadiuses();
+	RedrawAllFlagRadiuses(true);
 	
 	// Refresh the ownership in the new area.
 	RefreshOwnershipOfSurrounding();	
