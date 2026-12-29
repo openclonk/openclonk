@@ -33,6 +33,7 @@ struct C4ControlPreSendInput
 	int32_t iTargetFPS{38}; // <= 0 means fixed PreSend = -iTargetFPS
 	int32_t iManualPreSend{-1}; // > 0 overrides automatic calculation
 	int32_t iMaxPreSend{15};
+	int32_t iLocalDelayMs{0}; // time this client regularly sends no control because it is busy drawing
 };
 
 class C4ControlPreSendEstimator
@@ -110,8 +111,14 @@ public:
 			return std::clamp<int32_t>(in.iManualPreSend, 1, iMaxPreSend);
 
 		int32_t iSendTimeMs = 0;
-		if (!ComputeControlSendTimeMs(in, iSendTimeMs))
-			return std::clamp<int32_t>(iCurrentPreSend, 1, iMaxPreSend);
+		if (!ComputeControlSendTimeMs(in, iSendTimeMs) && in.iLocalDelayMs <= 0)
+		{
+			// The host in central mode only sends control early while it draws slowly
+			if (in.fDecentral || !in.fHost || !fHasEstimate)
+				return std::clamp<int32_t>(iCurrentPreSend, 1, iMaxPreSend);
+		}
+		// The others would have to wait for our control whenever we draw
+		iSendTimeMs = std::min(iSendTimeMs + std::max(in.iLocalDelayMs, 0), kMaxSampleMs);
 
 		const int32_t iSampleUs = iSendTimeMs * 1000;
 		if (!fHasEstimate)

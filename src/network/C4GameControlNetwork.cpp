@@ -423,6 +423,7 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 	PreSendIn.iTargetFPS = iTargetFPS;
 	PreSendIn.iManualPreSend = C4Config::Active().Network.ControlPreSend;
 	PreSendIn.iMaxPreSend = C4MaxPreSend;
+	PreSendIn.iLocalDelayMs = C4Application::Instance().GetSlowDrawTime();
 
 	for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
 	{
