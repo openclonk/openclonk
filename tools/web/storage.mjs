@@ -8,17 +8,21 @@ function syncFilesystem(fs, populate) {
 
 async function claimUserMount(locks) {
   if (!locks) throw new Error("This browser cannot coordinate storage across tabs.");
-  let release;
-  const held = new Promise((resolve) => { release = resolve; });
+  let unlock;
+  const held = new Promise((resolve) => { unlock = resolve; });
   return new Promise((resolve, reject) => {
-    locks.request("openclonk-web-user-v1", { ifAvailable: true }, (lock) => {
+    const finished = locks.request("openclonk-web-user-v1", { ifAvailable: true }, (lock) => {
       if (!lock) {
         reject(new Error("Another tab is using OpenClonk browser storage."));
         return;
       }
-      resolve(release);
+      resolve(() => {
+        unlock();
+        return finished;
+      });
       return held;
-    }).catch(reject);
+    });
+    finished.catch(reject);
   });
 }
 
@@ -29,7 +33,7 @@ export async function prepareStorage(module, locks, { temporary = false } = {}) 
   if (temporary) {
     // Keep the entire test session in memory, including crew, settings and saves.
     fs.mkdirTree(SAVE_ROOT);
-    return { temporaryReason: "This link starts a fresh test player.", sync: null, close() {} };
+    return { temporaryReason: "This link starts a fresh test player.", sync: null, async close() {} };
   }
   const backend = module.IDBFS ?? fs.filesystems?.IDBFS;
   let release;
@@ -51,11 +55,12 @@ export async function prepareStorage(module, locks, { temporary = false } = {}) 
   return {
     temporaryReason,
     sync: mounted ? () => syncFilesystem(fs, false) : null,
-    close() {
+    // Resolves once another page can claim the storage.
+    async close() {
       if (!mounted) return;
-      fs.unmount(USER_ROOT);
-      release();
       mounted = false;
+      fs.unmount(USER_ROOT);
+      await release();
     },
   };
 }

@@ -70,6 +70,18 @@ function watchEngine() {
   window.addEventListener("openclonk:files-changed", () => ++window.ocSmoke.filesChanged);
 }
 
+// Every engine instance owns one WebAssembly memory. The query collects garbage first.
+async function countEngines(target) {
+  const session = await target.context().newCDPSession(target);
+  const { result } = await session.send("Runtime.evaluate", { expression: "WebAssembly.Memory.prototype" });
+  const { objects } = await session.send("Runtime.queryObjects", { prototypeObjectId: result.objectId });
+  const count = await session.send("Runtime.callFunctionOn", {
+    objectId: objects.objectId, functionDeclaration: "function() { return this.length; }", returnByValue: true,
+  });
+  await session.detach();
+  return count.result.value;
+}
+
 try {
   const isChromium = browserName === "chrome" || browserName === "chromium";
   const engine = isChromium ? playwright.chromium : playwright[browserName];
@@ -209,17 +221,24 @@ try {
     document.querySelector("#status").dataset.state === "error", undefined, { timeout: 45_000 });
   assert.equal(await page.locator("#status").getAttribute("data-state"), "exited",
     await page.locator("#status").textContent());
+  trace.push(...(await page.evaluate(() => window.ocSmoke.logs)).map((line) => line.trimEnd()));
+
+  // Back in the launcher, the finished game must be gone from memory, but not the files and the selection.
   await page.locator("#reload").click();
   await page.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
+  if (isChromium) assert.equal(await countEngines(page), 1, "The old engine is still in memory");
+  assert.equal(await page.locator("#storage-status").getAttribute("data-state"), "available");
+  assert.equal(await page.locator("#scenario").inputValue(), scenario);
+  assert.equal(await page.locator("#player").inputValue(), profile);
   await page.locator("#scenario").selectOption(save);
   await page.locator("#start").click({ timeout: 120_000 });
-  await page.waitForFunction(() => window.ocSmoke.ready === 2 || window.ocSmoke.exits.length > 1,
+  await page.waitForFunction(() => window.ocSmoke.ready || window.ocSmoke.exits.length,
     undefined, { timeout: 120_000 });
   state = await page.evaluate(() => window.ocSmoke);
-  assert.equal(state.ready, 2, state.logs.slice(-24).join("\n"));
+  assert.equal(state.ready, 1, state.logs.slice(-24).join("\n"));
   assert.ok(state.logs.some((line) => /Game resumed/.test(line)));
   await page.locator("#end-game").click();
-  await page.waitForFunction(() => window.ocSmoke.exits.length === 2 ||
+  await page.waitForFunction(() => window.ocSmoke.exits.length === 1 ||
     document.querySelector("#status").dataset.state === "error", undefined, { timeout: 45_000 });
   assert.equal(await page.locator("#status").getAttribute("data-state"), "exited",
     await page.locator("#status").textContent());
@@ -341,7 +360,7 @@ try {
     await freshTab.locator("#reload").click();
     await freshTab.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
     assert.match(await freshTab.locator("#player").inputValue(), /\/Player\.ocp$/);
-    assert.equal(await freshTab.evaluate(() => window.ocSmoke.ready), 1);
+    assert.equal(await freshTab.evaluate(() => window.ocSmoke.ready), 0);
     await fresh.close();
 
     await startLink(page, "Sandbox", "Test Player", true);
