@@ -44,15 +44,20 @@ public func Place(int amount, proplist area)
 		rectangle = area->GetBoundingRectangle(); 
 		
 	var grass_list = [];
+	var sky = Material("Sky"), earth = Material("Earth");
 	for (var x = rectangle.x; x <= rectangle.x + rectangle.wdt; x += 9)
 	{
+		// The material below one point is the material at the next point.
+		var mat, mat_below = GetMaterial(x, rectangle.y);
 		for (var y = rectangle.y; y <= rectangle.y + rectangle.hgt; y += 3)
 		{
-			if (GetMaterial(AbsX(x), AbsY(y)) == Material("Sky") && GetMaterial(AbsX(x), AbsY(y + 3)) == Material("Earth"))
+			mat = mat_below;
+			mat_below = GetMaterial(x, y + 3);
+			if (mat == sky && mat_below == earth)
 			{
 				if (Random(100) < amount)
 				{
-					var grass =	CreateObjectAbove(Grass, AbsX(x), AbsY(y + 1));
+					var grass =	CreateObjectAbove(Grass, x, y + 1);
 					PushBack(grass_list, grass);
 				}
 			}
@@ -73,16 +78,22 @@ global func PlaceGrass(int amount, int start, int end, int height, int bottom)
 	if (!bottom)
 		bottom = LandscapeHeight();
 		
+	// Coordinates are relative to the calling object, if there is any.
+	var off_x = AbsX(0), off_y = AbsY(0);
+	var sky = Material("Sky"), earth = Material("Earth");
 	var x = start, y; 
 	while (x < end)
 	{
 		y = height;
+		// The material below one point is the material at the next point.
+		var mat, mat_below = GetMaterial(x + off_x, y + off_y);
 		while (y < bottom)
 		{
-			if (GetMaterial(AbsX(x), AbsY(y)) == Material("Sky"))
-				if (GetMaterial(AbsX(x), AbsY(y + 3)) == Material("Earth"))
-					if (Random(100) < amount)
-						CreateObjectAbove(Grass, AbsX(x), AbsY(y + 1), NO_OWNER);
+			mat = mat_below;
+			mat_below = GetMaterial(x + off_x, y + 3 + off_y);
+			if (mat == sky && mat_below == earth)
+				if (Random(100) < amount)
+					CreateObjectAbove(Grass, x + off_x, y + 1 + off_y, NO_OWNER);
 			y += 3;
 		}
 		x += 9;
