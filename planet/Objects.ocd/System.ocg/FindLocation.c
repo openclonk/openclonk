@@ -214,24 +214,20 @@ global func FindLocation(condition1, ...)
 			if (xmod) if (Random(2)) lx *= -1;
 			if (ymod) if (Random(2)) ly *= -1;
 
-			valid = false;
-			var failsafe = 0;
-			do
+			// Look for the wall within the next 100 pixels. PathFree2 takes global coordinates
+			// but the check above is relative to the calling object, if there is any.
+			var ox = GetX(), oy = GetY();
+			var wall = PathFree2(ox + x + lx, oy + y + ly, ox + x + 100 * lx, oy + y + 100 * ly);
+			if (!wall) continue;
+			// The spot is the last free pixel before the wall.
+			x = wall[0] - ox - lx;
+			y = wall[1] - oy - ly;
+			for (var flag in wall_conditions)
 			{
-				if (GBackSolid(x + lx, y + ly)) 
-				{
-					valid = true;
-					for (var flag in wall_conditions)
-					{
-						if (Global->FindLocationConditionCheckIsValid(flag, x + lx, y + ly)) continue;
-						valid = false;
-						break;
-					}
-					break;
-				}
-				x += lx;
-				y += ly;
-			} while (++failsafe < 100);
+				if (Global->FindLocationConditionCheckIsValid(flag, x + lx, y + ly)) continue;
+				valid = false;
+				break;
+			}
 			if (!valid) continue;
 		}
 		
