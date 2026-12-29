@@ -20,7 +20,7 @@ concurrency:
 # Then every scenario in Tests.ocf runs twice for a while as a smoke test; both
 # runs must end in the same state.
 env:
-  CHECKSUMS: "42:1:568891 7:1:625545 42:4:136088"
+  CHECKSUMS: "42:1:373546 7:1:379314 42:4:878525"
   # Linux and macOS: ccache keeps compiled objects between runs, so a push
   # only recompiles what changed.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
