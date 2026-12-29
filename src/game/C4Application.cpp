@@ -1399,6 +1399,11 @@ uint32_t C4Application::GetGameTickDelay() const
 	return pGameTimer ? pGameTimer->GetGameTickDelay() : 26;
 }
 
+int32_t C4Application::GetSlowDrawTime() const
+{
+	return pGameTimer ? static_cast<int32_t>(pGameTimer->GetSlowDrawTime().count() / 1000) : 0;
+}
+
 float C4Application::CalculateUIScale(int32_t iXRes, int32_t iYRes, int32_t iConfigScale, bool fEditor)
 {
 	// Editor windows have their own size; their dialogs are not zoomed
@@ -1734,6 +1739,17 @@ C4TimeMilliseconds C4ApplicationGameTimer::GetNextTick(C4TimeMilliseconds tNow)
 	return tNow + static_cast<uint32_t>(waitUs.count() / 1000);
 }
 
+C4ApplicationGameTimer::Duration C4ApplicationGameTimer::DrawFrame()
+{
+	const TimePoint tPreDraw = Clock::now();
+	C4Application::Instance().Draw();
+	lastDrawEnd = Clock::now();
+	const Duration drawTime = std::chrono::duration_cast<Duration>(lastDrawEnd - tPreDraw);
+	if (C4Application::Instance().GraphicsSystem.DidDrawLastFrame())
+		drawCatchUp.OnDraw(drawTime);
+	return drawTime;
+}
+
 bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 {
 	// Drain any pending NextTick() wakeup signal
@@ -1751,9 +1767,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	Duration dt = std::chrono::duration_cast<Duration>(now - lastTime);
 	lastTime = now;
 	// Clamp large stalls (loading screens, debugger breaks, alt-tab) to avoid spiral of death
-	constexpr Duration kMaxFrameDt = std::chrono::milliseconds(250);
-	if (dt < Duration::zero()) dt = Duration::zero();
-	if (dt > kMaxFrameDt) dt = kMaxFrameDt;
+	dt = drawCatchUp.LimitElapsed(dt);
 
 	// Immediate state transitions (PreInit / StartGame / AfterGame) should not wait on tick pacing
 	if (C4Application::Instance().IsInImmediateState())
@@ -1776,12 +1790,30 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	{
 		lastSimAdvanced = C4Application::Instance().GameTick();
 		C4Application::Instance().CaptureFrameIfDue();
-		simAccumulator = Duration::zero();
+		if (iGameTickDelay > 0 && lastSimAdvanced && drawCatchUp.IsDrawingSlow())
+		{
+			// The time spent on drawing until now still counts. Fast-forward plays at least FrameSkip times as
+			// fast as normal.
+			const bool chained = bForceNextTick.load(std::memory_order_acquire);
+			const Duration simInterval = std::chrono::milliseconds(iGameTickDelay);
+			const int speed = C4Game::Active().FullSpeed ? C4Game::Active().FrameSkip : 1;
+			simAccumulator = std::max(simAccumulator + speed * dt - simInterval, Duration::zero());
+			// Network catch-up is not limited by the time that has passed
+			const bool ticksDue = simAccumulator >= simInterval || (chained && !C4Game::Active().FullSpeed);
+			if (ticksDue && now - lastDrawEnd < drawCatchUp.GetCatchUpTime())
+				C4Game::Active().DoSkipFrame = true;
+			else if (chained && !C4Game::Active().DoSkipFrame)
+				simAccumulator = Duration::zero();
+		}
+		else
+		{
+			simAccumulator = Duration::zero();
+		}
 		C4Application::Instance().GraphicsSystem.SetRenderAlpha(1.0f);
 
 		if (!C4Game::Active().DoSkipFrame)
 		{
-			C4Application::Instance().Draw();
+			DrawFrame();
 		}
 		else
 		{
@@ -1798,20 +1830,30 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	const Duration simInterval = std::chrono::milliseconds(paused_unthrottled ? 26 : iGameTickDelay);
 	simAccumulator += dt;
 
-	constexpr int kMaxTicksPerFrame = 4;
 	int ticksRun = 0;
 	bool simAdvanced = false;
-	while (simAccumulator >= simInterval && ticksRun < kMaxTicksPerFrame)
+	while (simAccumulator >= simInterval && drawCatchUp.MayTick(ticksRun, std::chrono::duration_cast<Duration>(Clock::now() - now)))
 	{
 		simAccumulator -= simInterval;
 		++ticksRun;
-		if (C4Application::Instance().GameTick())
+		const bool tickAdvanced = C4Application::Instance().GameTick();
+		if (tickAdvanced)
 		{
 			simAdvanced = true;
 		}
 		C4Application::Instance().CaptureFrameIfDue();
 
-		if (C4Application::Instance().IsQuittingGame() || !C4Application::Instance().IsInGameState() || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire))
+		if (C4Application::Instance().IsQuittingGame() || !C4Application::Instance().IsInGameState() || iGameTickDelay == 0)
+		{
+			break;
+		}
+		// A forced tick runs right away, but not if that would lose the time spent on drawing
+		if (bForceNextTick.load(std::memory_order_acquire) && !drawCatchUp.IsDrawingSlow())
+		{
+			break;
+		}
+		// Paused or waiting for the network: there is nothing to catch up with
+		if (!tickAdvanced && ticksRun >= C4DrawCatchUp::MaxTicks)
 		{
 			break;
 		}
@@ -1848,7 +1890,8 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 
 	if (renderDue)
 	{
-		const bool skipForOverload = overloaded && C4Game::Active().Parameters.AutoFrameSkip;
+		// Do not skip all frames if the game is too slow all the time
+		const bool skipForOverload = overloaded && C4Game::Active().Parameters.AutoFrameSkip && Clock::now() - lastDrawEnd < C4DrawCatchUp::MaxCatchUp;
 		if (C4Game::Active().DoSkipFrame || skipForOverload)
 		{
 			C4Game::Active().DoSkipFrame = false;
@@ -1856,15 +1899,12 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		else
 		{
 			C4Application::Instance().GraphicsSystem.SetRenderAlpha(alpha);
-			const TimePoint tPreDraw = Clock::now();
-			C4Application::Instance().Draw();
-			const TimePoint tPostDraw = Clock::now();
+			const Duration drawTime = DrawFrame();
 
 			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
 			if (C4Application::Instance().GraphicsSystem.DidDrawLastFrame() && C4Config::Active().Graphics.VSync && C4Config::Active().Graphics.MaxFPS == 0
 				&& !C4Application::Instance().isEditor && C4Application::Instance().pDraw && C4Application::Instance().pDraw->IsVSyncActive())
 			{
-				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);
 				if (drawTime < std::chrono::milliseconds(1))
 				{
 					if (++fastSwapCount >= 10)

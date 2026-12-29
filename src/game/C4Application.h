@@ -23,6 +23,7 @@
 #include "c4group/C4Language.h"
 #include "config/C4Config.h"
 #include "config/C4Reloc.h"
+#include "game/C4DrawCatchUp.h"
 #include "network/C4InteractiveThread.h"
 #include "platform/C4App.h"
 #include "platform/C4MusicSystem.h"
@@ -133,6 +134,7 @@ public:
 	void CloseSystemGroup() { SystemGroup.Close(); }
 	void SetGameTickDelay(int iDelay);
 	uint32_t GetGameTickDelay() const;
+	int32_t GetSlowDrawTime() const; // ms to draw a picture if that is slower than the game, otherwise 0
 	void OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) override;
 	// Screen pixels per UI pixel. Menus, HUD and text are laid out in UI pixels and drawn
 	// zoomed by this factor, so they cover the same part of the screen at any resolution.
@@ -258,6 +260,8 @@ private:
 	TimePoint lastTime{};
 	Duration simAccumulator{0};
 	TimePoint nextRenderTime{};
+	TimePoint lastDrawEnd{};
+	C4DrawCatchUp drawCatchUp;
 	std::atomic<bool> bForceNextTick{false};
 #ifdef _WIN32
 	UINT winTimerResolution{0};
@@ -266,11 +270,13 @@ private:
 	void ArmWaitableTimer(Duration waitUs);
 #endif
 
+	Duration DrawFrame(); // returns the time it took
 	Duration ComputeWaitDuration() const;
 	Duration GetTargetRenderInterval() const;
 public:
 	void SetGameTickDelay(uint32_t iDelay);
 	uint32_t GetGameTickDelay() const { return iGameTickDelay; }
+	Duration GetSlowDrawTime() const { return drawCatchUp.GetSlowDrawTime(); }
 	void Set();
 
 #ifdef _WIN32
