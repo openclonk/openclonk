@@ -96,6 +96,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         Blake2Test.cpp
         C4ControlPreSendTest.cpp
         C4GroupStringTest.cpp
+        C4DrawCatchUpTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
         C4StringTableTest.cpp

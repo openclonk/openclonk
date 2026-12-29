@@ -144,6 +144,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/editor/C4ViewportWindow.h
 	src/game/C4Application.h
 	src/game/C4DebugControl.h
+	src/game/C4DrawCatchUp.h
 	src/game/C4FullScreen.cpp
 	src/game/C4FullScreen.h
 	src/game/C4Game.h
