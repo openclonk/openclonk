@@ -57,7 +57,7 @@ The engine calls the following functions on its Module object. The shell emits t
 - `onOpenClonkFilesChanged()` emits `openclonk:files-changed` with empty detail.
 - `onOpenClonkLog(text)` emits `openclonk:log` with `{ text }`.
 
-The **Quick save** button calls the engine's quick-save path and updates `Browser.ocs`. The file-change hook queues an IDBFS flush. Wait for `#storage-status[data-state="saved"]` to observe a successful flush. The launcher also flushes on engine exit and attempts to flush when the page goes into the background. **End game** and **Return to launcher** let you select the save and start a fresh engine session in the same tab. Export important saves using the Files panel, especially if storage is temporary.
+The **Quick save** button calls the engine's quick-save path and updates `Browser.ocs`. The file-change hook queues an IDBFS flush. Wait for `#storage-status[data-state="saved"]` to observe a successful flush. The launcher also flushes on engine exit and attempts to flush when the page goes into the background. **End game** and **Return to launcher** let you select the save and start a fresh engine session in the same tab. The way back flushes the files and reloads the page, because the finished engine would otherwise stay in memory. The launcher keeps the selected scenario and player, and does not start a linked scenario again. Export important saves using the Files panel, especially if storage is temporary.
 
 ## Test entry points
 

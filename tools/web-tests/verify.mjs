@@ -115,7 +115,6 @@ async function verifyContextLoss() {
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
     const loss = gl.getExtension("WEBGL_lose_context");
     if (!loss) throw new Error("WEBGL_lose_context is unavailable");
-    window.ocTestCanvas = canvas;
     canvas.addEventListener("webglcontextlost", (event) => {
       window.ocTest.loss = {
         trusted: event.isTrusted,
@@ -151,21 +150,20 @@ async function verifyContextLoss() {
   await page.locator("#reload").click();
   await page.locator('#status[data-state="ready"]').waitFor({ timeout });
   await page.locator("#scenario").selectOption(save);
-  await launch(2);
+  await launch(1);
   report.resumed = await page.evaluate(() => {
     const fresh = document.querySelector("#canvas");
     const gl = fresh.getContext("webgl2");
     return {
-      replacedCanvas: fresh !== window.ocTestCanvas,
       freshContext: !!gl && !gl.isContextLost(),
       engineResumedSave: window.ocTest.logs.some((line) => /Game resumed/.test(line)),
       exits: window.ocTest.exits,
     };
   });
-  assert.deepEqual(report.resumed, { replacedCanvas: true, freshContext: true, engineResumedSave: true, exits: [2] });
+  assert.deepEqual(report.resumed, { freshContext: true, engineResumedSave: true, exits: [] });
   await canvas.screenshot({ path: join(evidence, "02-resumed.png"), timeout });
   await page.locator("#end-game").click();
-  await page.waitForFunction(() => window.ocTest.exits.length === 2, undefined, { timeout });
+  await page.waitForFunction(() => window.ocTest.exits.length === 1, undefined, { timeout });
 }
 
 async function recordAudio(name) {

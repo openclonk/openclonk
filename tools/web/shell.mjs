@@ -3,7 +3,7 @@ import { createFlushQueue, prepareStorage } from "./storage.mjs";
 import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
-let canvas = byId("canvas");
+const canvas = byId("canvas");
 const status = byId("status");
 const storageStatus = byId("storage-status");
 const fileStatus = byId("file-status");
@@ -15,6 +15,7 @@ const exportFile = byId("export-file");
 const importFile = byId("import-file");
 const baseURL = new URL(".", import.meta.url);
 const bundled = SCENARIOS.map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
+const RETURN_KEY = "openclonk-return";
 const graphicsLossMessage = "Graphics context lost. Return to the launcher to resume your last save.";
 let module;
 let loading;
@@ -27,7 +28,9 @@ let startRequested = false;
 let readyMessage = "";
 let graphicsContextLost = false;
 const launchParams = new URL(location.href).searchParams;
-let linkedScenarioName = launchParams.get("scenario");
+const returned = takeSelection();
+// The page reloads on the way back to the launcher. That must not start the linked game again.
+let linkedScenarioName = returned ? null : launchParams.get("scenario");
 
 function setStatus(next, message) {
   state = next;
@@ -62,9 +65,23 @@ function replaceOptions(select, entries, emptyLabel) {
   if (entries.some(([path]) => path === current)) select.value = current;
 }
 
+function takeSelection() {
+  try {
+    const selection = JSON.parse(sessionStorage.getItem(RETURN_KEY));
+    sessionStorage.removeItem(RETURN_KEY);
+    return selection;
+  } catch {
+    return null;
+  }
+}
+
+function selectIfAvailable(select, value) {
+  if ([...select.options].some((option) => option.value === value)) select.value = value;
+}
+
 function canEdit() {
   const inMenu = !startRequested && byId("game").hidden && byId("reload").hidden;
-  return Boolean(module) && !editing && (inMenu || state === "exited");
+  return Boolean(module) && !editing && !byId("reload").disabled && (inMenu || state === "exited");
 }
 
 function canStart() {
@@ -145,7 +162,7 @@ async function boot() {
       throw new Error("The engine must export FS and callMain.");
     }
     const preparedStorage = await prepareStorage(instance, navigator.locks, { temporary: testPlayer });
-    if (signal.aborted) preparedStorage.close();
+    if (signal.aborted) await preparedStorage.close();
     signal.throwIfAborted();
 
     module = instance;
@@ -163,7 +180,11 @@ async function boot() {
     byId("sync").disabled = !preparedStorage.sync;
     wireEngine(instance);
     byId("reload").hidden = true;
+    byId("reload").disabled = false;
     refreshFiles();
+    selectIfAvailable(scenario, returned?.scenario);
+    selectIfAvailable(player, returned?.player);
+    updateControls();
   });
   if (!module) {
     byId("launcher").hidden = true;
@@ -358,6 +379,8 @@ function launch() {
     byId("launcher").hidden = true;
     byId("files").hidden = false;
     byId("game").hidden = false;
+    // A game that fails to load falls back to the engine's own menu. This is the way out.
+    byId("end-game").disabled = false;
     updateControls();
     canvas.focus({ preventScroll: true });
     // Without a wait for game files, this is still the Start gesture that lets SDL open its AudioContext.
@@ -448,25 +471,27 @@ function requestEnd() {
 
 byId("end-game").addEventListener("click", requestEnd);
 byId("reload").addEventListener("click", async () => {
-  if (loading) return;
-  // A WebGL context keeps its browser-global event handlers until its canvas is replaced.
+  if (loading || editing) return;
   const button = byId("reload");
   button.disabled = true;
+  updateControls();
   const persisted = await flush();
   if (!persisted && activeStorage && !confirm("Browser storage did not save. Export your files before ending this session. Continue?")) {
     button.disabled = false;
+    updateControls();
     return;
   }
-  activeStorage?.close();
-  activeStorage = undefined;
-  module = undefined;
   flush = () => Promise.resolve(false);
-  const freshCanvas = canvas.cloneNode(false);
-  canvas.replaceWith(freshCanvas);
-  canvas = freshCanvas;
-  bindCanvas();
-  await boot();
-  button.disabled = false;
+  await activeStorage?.close();
+  // SDL and OpenAL leave event handlers and a timer on the page, which keep the whole engine in memory.
+  // Only a page reload removes them.
+  try {
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify({ scenario: scenario.value, player: player.value }));
+    location.reload();
+  } catch {
+    // Without session storage, drop the scenario link instead.
+    location.replace(location.pathname);
+  }
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void flush();
@@ -477,20 +502,16 @@ const canvasSize = new ResizeObserver(() => {
   if (canvas.clientWidth && canvas.clientHeight) window.dispatchEvent(new UIEvent("resize"));
 });
 
-function bindCanvas() {
-  canvasSize.disconnect();
-  canvasSize.observe(canvas);
-  for (const event of ["pointerup", "keydown"])
-    canvas.addEventListener(event, () => resumeAudio(), { capture: true });
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    if (state === "running" || state === "starting") {
-      graphicsContextLost = true;
-      setStatus(state, graphicsLossMessage);
-      requestEnd();
-    }
-  });
-}
+canvasSize.observe(canvas);
+for (const event of ["pointerup", "keydown"])
+  canvas.addEventListener(event, () => resumeAudio(), { capture: true });
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault();
+  if (state === "running" || state === "starting") {
+    graphicsContextLost = true;
+    setStatus(state, graphicsLossMessage);
+    requestEnd();
+  }
+});
 
-bindCanvas();
 void boot();

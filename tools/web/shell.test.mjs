@@ -257,6 +257,8 @@ test("persistent storage populates before launch and falls back on denied access
     request: async (name, options, acquire) => {
       calls.push(["lock", name, options.ifAvailable]);
       await acquire({});
+      await setImmediate();
+      calls.push(["unlock"]);
     },
   };
   const storage = await prepareStorage({ FS: fs }, locks);
@@ -265,8 +267,8 @@ test("persistent storage populates before launch and falls back on denied access
     ["mount", "/oc/user"], ["sync", true], ["mkdir", "/oc/user/Savegames.ocf"],
   ]);
   await storage.sync();
-  storage.close();
-  assert.deepEqual(calls.slice(-2), [["sync", false], ["unmount", "/oc/user"]]);
+  await storage.close();
+  assert.deepEqual(calls.slice(-3), [["sync", false], ["unmount", "/oc/user"], ["unlock"]]);
 
   const denied = await prepareStorage({ FS: fs }, { request: async (name, options, acquire) => acquire(null) });
   assert.match(denied.temporaryReason, /Another tab/);
