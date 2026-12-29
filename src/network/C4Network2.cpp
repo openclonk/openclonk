@@ -1690,6 +1690,9 @@ void C4Network2::OnClientDisconnect(C4Network2Client *pClient)
 void C4Network2::SendJoinData(C4Network2Client *pClient)
 {
 	if (pClient->hasJoinData()) return;
+	// The client was added, but its connection is not accepted yet (see Join)? Nothing could be sent, so
+	// don't flag it. OnClientConnect tries again as soon as there is a connection.
+	if (!pClient->isConnected()) return;
 	// host only, scenario must be available
 	assert(isHost());
 	// dynamic available?
