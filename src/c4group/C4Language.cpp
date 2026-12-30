@@ -339,53 +339,21 @@ C4LanguageInfo* C4Language::FindInfo(const char *strCode)
 
 bool C4Language::LoadLanguage(const char *strLanguages)
 {
-	// Clear old string table
 	ClearLanguage();
-	// Try to load string table according to language sequence
-	for (int i = 0; std::optional<std::string_view> strSegment = GetSection(strLanguages ? strLanguages : "", i, ','); i++)
+	C4GroupSet groups;
+	const int count = Packs.GetGroupCount();
+	groups.RegisterGroup(C4Application::Instance().SystemGroup, false, count + 1, C4GSCnt_Language, false);
+	for (int i = 0; i < count; ++i)
 	{
-		std::string_view strLanguageCode = *strSegment;
-		while (!strLanguageCode.empty() && IsWhiteSpace(strLanguageCode.front())) strLanguageCode.remove_prefix(1);
-		if (InitStringTable(std::string(strLanguageCode.substr(0, 2)).c_str()))
-			return true;
+		auto group = std::make_unique<C4Group>();
+		if (group->OpenAsChild(Packs.GetGroup(i), C4CFN_System) &&
+		    groups.RegisterGroup(*group, true, count - i, C4GSCnt_Language, false))
+			group.release();
 	}
-	// No matching string table found: hardcoded fallback to US
-	if (InitStringTable("US"))
+	if (C4LangStringTable::GetSystemStringTable().Load(groups, "Language%s.txt", strLanguages))
 		return true;
-	// No string table present: this is really bad
 	Log("Error loading language string table.");
 	return false;
-}
-
-bool C4Language::InitStringTable(const char *strCode)
-{
-	C4Group hGroup;
-	// First, look in System.ocg
-	if (LoadStringTable(C4Application::Instance().SystemGroup, strCode))
-		return true;
-	// Now look through the registered packs
-	C4Group *pPack;
-	for (int iPack = 0; (pPack = Packs.GetGroup(iPack)); iPack++)
-		// Does it contain a System.ocg child group?
-		if (hGroup.OpenAsChild(pPack, C4CFN_System))
-		{
-			if (LoadStringTable(hGroup, strCode))
-				{ hGroup.Close(); return true; }
-			hGroup.Close();
-		}
-	// No matching string table found
-	return false;
-}
-
-bool C4Language::LoadStringTable(C4Group &hGroup, const char *strCode)
-{
-	// Compose entry name
-	std::string strEntry = FormatString("Language%s.txt", strCode); // ...should use C4CFN_Language here
-	// Load string table
-	if (!C4LangStringTable::GetSystemStringTable().Load(hGroup, strEntry.c_str()))
-		return false;
-	// Success
-	return true;
 }
 
 void C4Language::ClearLanguage()
