@@ -1,1 +1,0 @@
-Hose liquid graphics (water, lava, oil and generic liquid)
