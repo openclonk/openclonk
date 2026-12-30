@@ -40,6 +40,28 @@ C4StartupScenSelDlg *C4StartupScenSelDlg::pInstance=nullptr;
 
 
 // ----------------------------------------------------------------
+// Shared by the scenario list and the folder map.
+class C4ScenarioAIButton final : public C4GUI::IconButton
+{
+public:
+	explicit C4ScenarioAIButton(const C4Rect &bounds, const C4ScenarioListLoader::Entry *entry = nullptr)
+		: IconButton(C4GUI::Ico_None, bounds, 0, LoadResStr("IDS_TOOLTIP_AICONTENT"))
+	{
+		SetFacet(C4Startup::Get()->Graphics.fctAIWarning);
+		SetEntry(entry);
+	}
+
+	void SetEntry(const C4ScenarioListLoader::Entry *entry)
+	{
+		scenario = entry;
+		SetVisibility(scenario && scenario->GetAIContent());
+	}
+
+private:
+	void OnPress() override;
+	const C4ScenarioListLoader::Entry *scenario;
+};
+
 // Map folder data
 
 void C4MapFolderData::Scenario::CompileFunc(StdCompiler *pComp)
@@ -99,6 +121,7 @@ void C4MapFolderData::Clear()
 	pScenarioFolder = nullptr;
 	pSelectedEntry = nullptr;
 	pSelectionInfoBox = nullptr;
+	pAIWarning = nullptr;
 	rcScenInfoArea.Set(0,0,0,0);
 	MinResX=MinResY=0;
 	fUseFullscreenMap=false;
@@ -353,6 +376,12 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	    C4StartupScenSel_TitlePicturePadding, 100, 4096, nullptr, true, &C4Startup::Get()->Graphics.fctScenSelTitleOverlay, C4StartupScenSel_TitleOverlayMargin);
 	pSelectionInfoBox->SetDecoration(false, false, &C4Startup::Get()->Graphics.sfctBookScroll, true);
 	rContainer.AddElement(pSelectionInfoBox);
+
+	// Keep the badge outside the scrolling content without changing the map's layout.
+	const int32_t size = C4Startup::Get()->Graphics.BookFont.GetLineHeight() + 2 * C4GUI_IconLabelSpacing;
+	const int32_t top = std::max(0, rcScenInfoArea.y - size);
+	pAIWarning = new C4ScenarioAIButton(C4Rect(rcScenInfoArea.GetRight() - size, top, size, size));
+	rContainer.AddElement(pAIWarning);
 }
 
 void C4MapFolderData::OnButtonScenario(C4GUI::Control *pEl)
@@ -1359,9 +1388,7 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	AddElement(pIcon); AddElement(pNameLabel);
 	if (pForEntry->GetAIContent())
 	{
-		pAIWarning = new C4GUI::CallbackButton<ScenListItem, C4GUI::IconButton>(
-			C4GUI::Ico_None, pIcon->GetBounds(), LoadResStr("IDS_TOOLTIP_AICONTENT"), &ScenListItem::ShowAIContent, this);
-		pAIWarning->SetFacet(C4Startup::Get()->Graphics.fctAIWarning);
+		pAIWarning = new C4ScenarioAIButton(pIcon->GetBounds(), pForEntry);
 		AddElement(pAIWarning);
 	}
 	for (auto & ppAchievement : ppAchievements) if (ppAchievement) AddElement(ppAchievement);
@@ -1375,8 +1402,9 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	UpdateOwnPos();
 }
 
-void C4StartupScenSelDlg::ScenListItem::ShowAIContent(C4GUI::Control *)
+void C4ScenarioAIButton::OnPress()
 {
+	if (!scenario || !scenario->GetAIContent()) return;
 	const auto width = Clamp<int32_t>(C4GUI::GetScreenWdt() / 3, C4GUI_MessageDlgWdtSmall, C4GUI_MessageDlgWdt);
 	const auto height = Clamp<int32_t>(C4GUI::GetScreenHgt() / 3, 180, 300);
 	auto *dialog = new C4GUI::Dialog(width, height, LoadResStr("IDS_DLG_AICONTENT"), false);
@@ -1386,7 +1414,7 @@ void C4StartupScenSelDlg::ScenListItem::ShowAIContent(C4GUI::Control *)
 	dialog->SetFocus(ok, false);
 	// Allocate line and text storage on demand.
 	auto *details = new C4GUI::TextWindow(area.GetAll(), 0, 0, 0, 0, 0, "", true);
-	details->AddTextLine(pScenListEntry->GetAIContent()->c_str(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
+	details->AddTextLine(scenario->GetAIContent()->c_str(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
 	dialog->AddElement(details);
 	GetScreen()->ShowRemoveDlg(dialog);
 }
@@ -1775,6 +1803,7 @@ void C4StartupScenSelDlg::UpdateSelection()
 	C4GUI::TextWindow *pSelectionInfo = pMapData ? pMapData->GetSelectionInfoBox() : this->pSelectionInfo;
 	// get selected entry
 	C4ScenarioListLoader::Entry *pSel = GetSelectedEntry();
+	if (pMapData) pMapData->pAIWarning->SetEntry(pSel);
 	if (!pSel)
 	{
 		// no selection: Display data of current parent folder

@@ -341,6 +341,7 @@ private:
 	class C4ScenarioListLoader::Folder *pScenarioFolder;
 	class C4ScenarioListLoader::Entry *pSelectedEntry;
 	C4GUI::TextWindow *pSelectionInfoBox;
+	class C4ScenarioAIButton *pAIWarning = nullptr;
 	int32_t MinResX, MinResY; // minimum resolution for display of the map
 	bool fUseFullscreenMap;
 	std::vector<std::unique_ptr<Scenario>> ppScenList;
@@ -391,7 +392,6 @@ public:
 		C4GUI::Picture *pIcon;       // item icon
 		C4GUI::Label *pNameLabel; // item caption
 		C4GUI::IconButton *pAIWarning = nullptr;
-		void ShowAIContent(C4GUI::Control *);
 		C4GUI::Picture *ppAchievements[C4StartupScenSel_MaxAchievements]; // achievement icons
 		C4ScenarioListLoader::Entry *pScenListEntry; // associated, loaded item info
 
