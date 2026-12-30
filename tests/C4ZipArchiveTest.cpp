@@ -87,6 +87,9 @@ TEST(C4ZipArchiveTest, StringTableFallsBackPerEntry)
 	EXPECT_EQ("English", table.Translate("Missing"));
 	ASSERT_TRUE(host->Load(groups, "StringTbl.txt|StringTbl%s.txt", "US"));
 	EXPECT_EQ("Hello", table.Translate("Hello"));
+	// "Middle" exists only in the DE file, which is not a fallback here
+	EXPECT_FALSE(table.HasTranslation("Middle"));
+	EXPECT_THROW(table.Translate("Middle"), C4LangStringTable::NoSuchTranslation);
 	WriteTextFile(tmp.path() / "common" / "StringTbl.txt", "Hello=Common\n");
 	C4Group common;
 	ASSERT_TRUE(common.Open(tmp.sub("common").c_str()));
