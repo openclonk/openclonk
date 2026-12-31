@@ -364,6 +364,10 @@ try {
     assert.equal(await page.evaluate(() => window.ocSmoke.ready), 0);
     trace.push("LINKS auto-started new Sandbox and Tutorial01 games, reused or created a player, and rejected a path");
   }
+  if (process.env.OC_TEST_WRAPPED_LIGHTING === "1") {
+    const { checkWrappedLighting } = await import("./wrapped-lighting.mjs");
+    await checkWrappedLighting(context, address);
+  }
   process.stdout.write(`${browserName} ${browser.version()}: manifest retry, profile download/reload, ${requestedScenario} player join, input, resize, quick-save, restart, resume and shutdown passed\n`);
 } catch (error) {
   trace.push(`FAIL ${error.stack}`);
