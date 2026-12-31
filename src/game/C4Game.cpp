@@ -4093,6 +4093,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	if (player->LocalControl)
 	{
 		C4Application::Instance().Viewports.CreateViewport(player->Number);
+		if (info->GetType() == C4PT_User) MultiMouse.PlayerJoined(player->ID);
 	}
 	// Check fullscreen viewports
 	C4Application::Instance().FullScreen.ViewportCheck();
