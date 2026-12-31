@@ -303,7 +303,11 @@ bool C4Game::OpenScenario()
 	// Add scenario origin to group set
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), C4Application::Instance().Reloc);
+		const auto &reloc = C4Application::Instance().Reloc;
+		// Lobby joins also receive the host's origin, but have no runtime save data yet.
+		if (C4S.Head.SaveGame || C4S.Head.NetworkGame)
+			C4S.Head.Origin = reloc.ResolveScenarioOrigin(C4S.Head.Origin);
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), reloc);
 	}
 
 	// Scenario definition preset

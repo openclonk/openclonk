@@ -82,6 +82,7 @@ public:
 	iterator end() const;
 
 	bool Open(C4Group& group, const char* filename) const;
+	std::string ResolveScenarioOrigin(const std::string &filename) const;
 	// Full path of the item in the first path that has it
 	std::optional<std::string> LocateItem(const char* filename) const;
 private:
