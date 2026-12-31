@@ -182,28 +182,31 @@ void C4MultiMouse::UpdateDevices(const DeviceList &attached)
 void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 {
 	auto &viewports = C4Application::Instance().Viewports;
-	std::vector<C4Player *> unassigned_players;
+	std::vector<C4Player *> eligible_players;
 	for (auto id : local_player_ids)
 	{
 		auto *player = game.Players.GetByInfoID(id);
 		if (player && player->LocalControl)
 		{
 			if (player->WantsIndependentMouse() && viewports.GetViewport(player->Number))
-				unassigned_players.push_back(player);
+				eligible_players.push_back(player);
 			player->MouseControl = false;
 		}
 	}
-	has_mouse_players = !unassigned_players.empty();
+	has_mouse_players = !eligible_players.empty();
 	const bool first_assignment = startup_devices == StartupDevices::Unchecked;
 	if (first_assignment)
-		startup_devices = devices.size() < unassigned_players.size()
+		startup_devices = devices.size() < eligible_players.size()
 		                  ? StartupDevices::Insufficient : StartupDevices::Sufficient;
 	if (devices.empty())
 	{
 		selecting = reassigning = waiting_for_arrival_click = false;
-		if (!unassigned_players.empty())
+		// Even when Raw Input reports no individual devices, the system
+		// cursor may still deliver mouse events. Fall back to single-mouse
+		// control for the first eligible player.
+		if (has_mouse_players)
 		{
-			auto *player = unassigned_players.front();
+			auto *player = eligible_players.front();
 			player->MouseControl = true;
 			if (!game.MouseControl.IsActive() || game.MouseControl.GetPlayer() != player->Number)
 				game.MouseControl.Init(player->Number);
@@ -211,6 +214,8 @@ void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 		return;
 	}
 
+	// Remove players from this list as we restore their existing assignments.
+	auto unassigned_players = eligible_players;
 	std::vector<Device *> unassigned_devices;
 	for (auto &[handle, device] : devices)
 	{
