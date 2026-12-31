@@ -233,7 +233,7 @@ namespace
 						is_dir = S_ISDIR(st.st_mode);
 						size = is_dir ? 0 : static_cast<size_t>(st.st_size);
 					}
-					listing->entries.emplace_back(name, 0);
+					listing->entries.emplace_back(name, size);
 					if (is_dir)
 					{
 						if (!is_symlink)
