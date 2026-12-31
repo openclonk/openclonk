@@ -304,7 +304,8 @@ bool C4Game::OpenScenario()
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
 		const auto &reloc = C4Application::Instance().Reloc;
-		if (C4S.Head.SaveGame)
+		// Lobby joins also receive the host's origin, but have no runtime save data yet.
+		if (C4S.Head.SaveGame || C4S.Head.NetworkGame)
 			C4S.Head.Origin = reloc.ResolveScenarioOrigin(C4S.Head.Origin);
 		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), reloc);
 	}
