@@ -248,7 +248,9 @@ void C4Network2Players::HandlePlayerInfo(const class C4ClientPlayerInfos &rInfoP
 		}
 	}
 	// adding the player may have invalidated other players (through team settings). Send them.
-	SendUpdatedPlayers();
+	// Not from a client: if it is still loading, its infos are out of date and would make the
+	// host join the players again.
+	if (C4Application::Instance().Network.isHost()) SendUpdatedPlayers();
 	// lobby: update players
 	C4GameLobby::MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 	if (pLobby) pLobby->OnPlayersChange();

@@ -7,6 +7,9 @@ processes and talk over TCP/UDP on localhost:
 - three clients join in the lobby, each with a player, and the game starts
   for all of them when the lobby countdown ends,
 - one of them leaves in the middle of the game (--quit-after-frames),
+- a fourth client without a player is paused while it joins the lobby, until the
+  others play, like a client that loads slowly. It has to catch up from the
+  start of the game,
 - one more client joins the running game (runtime join: the host saves a
   dynamic savegame and sends it to the client together with the other
   resources) and plays on to the end.
@@ -44,13 +47,16 @@ them at once: a test of multi-homed hosts.
 
 usage: ci_network.py <build dir>
 """
+import ctypes
 import os
 import random
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 from ci_checksum import TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
@@ -78,7 +84,11 @@ HOST_END_FRAME = END_FRAME + 1000
 # have to start, query the reference, connect and send their player files in
 # this time, which takes a few seconds on a slow CI runner.
 LOBBY_SECONDS = int(10 * TIMEOUT_SCALE)
-TIMEOUT = 120 * TIMEOUT_SCALE
+TIMEOUT = 180 * TIMEOUT_SCALE
+# In the long lobby of slow builds, the host would drop the paused client (after
+# 30 seconds without an answer).
+PAUSE_SLOW_CLIENT = TIMEOUT_SCALE == 1
+MAX_PAUSE = 20
 
 DESYNC_LINES = ['Synchronization loss']
 SHUTDOWN_LINE = 'Engine shut down.'
@@ -143,7 +153,21 @@ class Process:
 		self.log = open(self.log_path, 'w')
 		# The server quits when stdin closes (except on Windows), so keep a
 		# pipe open.
-		self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT)
+		# Processes that share a temp folder can pick the same temp file names.
+		env = dict(os.environ, TMPDIR=self.userdata, TMP=self.userdata, TEMP=self.userdata)
+		self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, env=env)
+
+	def pause(self):
+		if WINDOWS:
+			ctypes.windll.ntdll.NtSuspendProcess(ctypes.c_void_p(int(self.proc._handle)))
+		else:
+			self.proc.send_signal(signal.SIGSTOP)
+
+	def resume(self):
+		if WINDOWS:
+			ctypes.windll.ntdll.NtResumeProcess(ctypes.c_void_p(int(self.proc._handle)))
+		else:
+			self.proc.send_signal(signal.SIGCONT)
 
 	def text(self, path=None):
 		try:
@@ -222,7 +246,27 @@ class Process:
 			self.log = None
 
 
-def check(processes, host, lobby, leaver, joiner):
+def pause_while_joining(client, deadline):
+	"""Pause a client that is connected to the host but not ready in the lobby yet.
+	The host starts the game without waiting for such a client. It has the infos of
+	the players so far already, so it sees the later ones as changes. This state is short,
+	so run the client in small steps and look at its log while it is stopped.
+	False if the client was too fast: then it takes part like the others."""
+	while time.time() < deadline and client.proc.poll() is None:
+		client.pause()
+		time.sleep(0.005)
+		text = client.text(client.full_log_path)
+		if 'Network: loading Network/DynProfileSlice.ocs' in text and 'status lobby (tick 0)' not in text:
+			return True
+		client.resume()
+		if 'status lobby (tick 0)' in text:
+			print('slow client was not paused in time')
+			return False
+		time.sleep(0.005)
+	return False
+
+
+def check(processes, host, lobby, leavers, joiner):
 	problems = []
 	texts = {p.name: p.text() for p in processes}
 	for p in processes:
@@ -238,6 +282,11 @@ def check(processes, host, lobby, leaver, joiner):
 		errors = ERROR_LINE.findall(text) + [line for line in DESYNC_LINES if line in text]
 		if errors:
 			problems.append('%s: %d error(s), first: %s' % (p.name, len(errors), errors[0]))
+	# Outdated infos from a slow client must not make the host join players again.
+	for p in lobby + [joiner]:
+		joins = texts[host.name].count('Player join: Player%s\n' % p.name.capitalize())
+		if joins != (1 if p.player else 0):
+			problems.append('%s: player joined %d times' % (p.name, joins))
 	# The lobby clients take part from the start, the runtime joiner does not.
 	for p in lobby:
 		if 'ProfileSlice: start' not in texts[p.name]:
@@ -246,10 +295,11 @@ def check(processes, host, lobby, leaver, joiner):
 		problems.append('%s: joined in the lobby, not at runtime' % joiner.name)
 	elif 'Local client %s activated' % joiner.name not in texts[joiner.name]:
 		problems.append('%s: joined the running game, but was never activated' % joiner.name)
-	if 'Quitting after %d frames' % LEAVE_FRAME not in texts[leaver.name]:
-		problems.append('%s: did not leave at frame %d' % (leaver.name, LEAVE_FRAME))
+	for p in leavers:
+		if 'Quitting after %d frames' % LEAVE_FRAME not in texts[p.name]:
+			problems.append('%s: did not leave at frame %d' % (p.name, LEAVE_FRAME))
 	# Everyone who stayed must have reached the same state.
-	stayed = [host, joiner] + [p for p in lobby if p is not leaver]
+	stayed = [host, joiner] + [p for p in lobby if p not in leavers]
 	sums = {p.name: checksum(texts[p.name]) for p in stayed}
 	if None in sums.values():
 		problems.append('no checksum from %s' % ', '.join(n for n, s in sums.items() if s is None))
@@ -266,13 +316,16 @@ def main():
 	provide_data(build_dir)
 	start = time.time()
 	root = tempfile.mkdtemp(prefix='oc-ci-net-')
-	names = ['host', 'client1', 'client2', 'client3', 'joiner']
+	names = ['host', 'client1', 'client2', 'client3', 'slow', 'joiner']
 	ports = free_ports(2 * len(names) + 1)
 	refserver = ports.pop()
-	processes = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name != 'host')
+	processes = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name not in ('host', 'slow'))
 	             for i, name in enumerate(names)]
-	host, lobby, joiner = processes[0], processes[1:4], processes[4]
-	leaver = lobby[-1]
+	# TCP only: a UDP connection could time out during the pause
+	processes[4].args.append('--udpport=-1')
+	host, lobby, slow, joiner = processes[0], processes[1:5], processes[4], processes[5]
+	leavers = lobby[2:]
+	paused = False
 	problems = []
 	try:
 		deadline = time.time() + TIMEOUT
@@ -286,17 +339,37 @@ def main():
 			# The clients run as fast as they can. The joiner has to: game
 			# speed is not part of the savegame it gets.
 			join = ['--unthrottled', '--join=127.0.0.1:%d' % refserver]
+			# The slow client comes first, so that it gets everything about the
+			# players of the others only after the pause.
+			slow.start(join + ['--quit-after-frames=%d' % LEAVE_FRAME])
+			if PAUSE_SLOW_CLIENT:
+				paused = pause_while_joining(slow, deadline)
+				if paused:
+					# On a busy machine the others may take too long
+					resume = threading.Timer(MAX_PAUSE, slow.resume)
+					resume.daemon = True
+					resume.start()
+			if not host.wait_for('Client slow connected', deadline):
+				problems.append('slow: did not connect')
 			for p in lobby:
-				p.start(join + ['--quit-after-frames=%d' % (LEAVE_FRAME if p is leaver else END_FRAME)])
+				if p is not slow:
+					p.start(join + ['--quit-after-frames=%d' % (LEAVE_FRAME if p in leavers else END_FRAME)])
 			# Join as soon as the game runs.
 			if not host.wait_for('ProfileSlice: start', deadline):
 				problems.append('host did not start the game')
 			else:
 				joiner.start(join + ['--quit-after-frames=%d' % END_FRAME])
+				# Now the slow client gets the infos of players who joined
+				# after the start before it loads the game.
+				if not host.wait_for('Client joiner connected', deadline):
+					problems.append('joiner: did not connect')
+				if paused:
+					resume.cancel()
+					slow.resume()
 		if not problems:
 			for p in processes:
 				p.wait(deadline)
-			problems, sums = check(processes, host, lobby, leaver, joiner)
+			problems, sums = check(processes, host, lobby, leavers, joiner)
 	finally:
 		for p in processes:
 			p.kill()
@@ -324,7 +397,7 @@ def main():
 			print('logs copied to %s' % artifacts)
 	else:
 		print('host and %d clients: checksum %d' % (len(sums) - 1, sums[host.name]))
-		print('%s left at frame %d, %s joined the running game' % (leaver.name, LEAVE_FRAME, joiner.name))
+		print('%s left at frame %d, %s joined the running game' % (' and '.join(p.name for p in leavers), LEAVE_FRAME, joiner.name))
 		print('ok')
 		shutil.rmtree(root, ignore_errors=True)
 	print('%.0fs' % (time.time() - start))

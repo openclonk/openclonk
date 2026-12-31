@@ -3055,8 +3055,16 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// determine startup player and team count, which may be used for initial map generation
 	if (!FrameCounter)
 	{
-		StartupPlayerCount = PlayerInfos.GetStartupCount();
-		StartupTeamCount = Teams.GetStartupTeamCount(StartupPlayerCount);
+		if (C4Application::Instance().Network.isEnabled())
+		{
+			StartupPlayerCount = C4Application::Instance().Network.Status.getStartupPlayerCount();
+			StartupTeamCount = C4Application::Instance().Network.Status.getStartupTeamCount();
+		}
+		else
+		{
+			StartupPlayerCount = PlayerInfos.GetStartupCount();
+			StartupTeamCount = Teams.GetStartupTeamCount(StartupPlayerCount);
+		}
 	}
 
 	// The Landscape is the last long chunk of loading time, so it's a good place to start the music fadeout

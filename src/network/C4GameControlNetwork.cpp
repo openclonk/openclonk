@@ -331,7 +331,9 @@ void C4GameControlNetwork::AddClient(int32_t iClientID, const char *szName) // b
 	// create new
 	auto pClient = std::make_unique<C4GameControlClient>();
 	pClient->Set(iClientID, szName);
-	pClient->SetNextControl(C4Application::Instance().Control.ControlTick);
+	// If we are behind, the control up to iControlReady is complete already and contains
+	// the client's control. It must not be packed again into the next tick.
+	pClient->SetNextControl(std::max<int32_t>(C4Application::Instance().Control.ControlTick, iControlReady + 1));
 	// add client
 	AddClient(std::move(pClient));
 }
