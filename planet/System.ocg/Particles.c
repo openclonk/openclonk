@@ -22,6 +22,8 @@ global func CreateMuzzleFlash(int x, int y, int angle, int size)
 global func Smoke(int x, int y, int level, int color, bool heavy)
 {
 	level = level ?? 10;
+	// A lifetime of zero would make invisible smoke permanent.
+	if (level <= 0) return;
 	var particles = Particles_Smoke(heavy);
 	if (color)
 	{
