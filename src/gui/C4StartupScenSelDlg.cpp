@@ -534,7 +534,9 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 		C4ComponentHost DefDesc;
 		if (C4Application::Instance().Languages.LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
 		{
+			// the first line is shown as a caption, so stray leading spaces would indent it
 			sDesc = DefDesc.GetDataBuf();
+			sDesc.erase(0, sDesc.find_first_not_of(" \t\r\n"));
 		}
 		// load title
 		fctTitle.Load(Group, C4CFN_ScenarioTitle,C4FCT_Full,C4FCT_Full,false,true);

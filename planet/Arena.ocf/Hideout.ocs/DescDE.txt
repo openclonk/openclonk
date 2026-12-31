@@ -1,4 +1,4 @@
- Versteck
+Versteck
 
 Beschütze dein Versteck und versuche, die Flagge des Gegners zu erobern. Schnapp' die Flagge und bring sie in deine Basis, während deine Flagge unbehelligt ist, um zu punkten. 
 

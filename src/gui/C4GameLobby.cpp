@@ -92,8 +92,15 @@ namespace C4GameLobby
 			{
 				// load desc
 				C4ComponentHost DefDesc;
+				std::string desc;
 				if (C4Application::Instance().Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
-					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
+				{
+					// the first line is shown as a caption, so stray leading spaces would indent it
+					desc = DefDesc.GetDataBuf();
+					desc.erase(0, desc.find_first_not_of(" \t\r\n"));
+				}
+				if (!desc.empty())
+					pDescBox->AddTextLine(desc.c_str(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
 					pDescBox->AddTextLine(C4Game::Active().ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
 			}

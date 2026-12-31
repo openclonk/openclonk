@@ -1,4 +1,4 @@
- Hideout
+Hideout
 
 Protect your hideout from the opposing team and try to capture the enemy flag.
 
