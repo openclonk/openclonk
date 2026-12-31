@@ -113,15 +113,24 @@ def run(server, seed, length, frame, end=None):
 	userdata = make_userdata()
 	player = make_player(userdata)
 	try:
+		# Exercise a moved user folder in the short case. Keep two ordinary
+		# directories above the .ocf so a basename-only search cannot find it.
+		scenario = SCENARIO
+		if end:
+			collection = os.path.join(userdata, 'Downloads', 'Local Scenarios', 'Collection')
+			scenario = os.path.join(collection, 'Tests', 'Benchmark.ocf', 'ProfileSlice.ocs')
+			shutil.copytree(SCENARIO, scenario)
 		save = os.path.join(userdata, 'Save.ocs')
 		quit = '--quit-after-frames=%d' % (end or end_frame(length))
 		saving = run_server(server, userdata, ['--seed=%d' % seed, '--scenpar=Length=%d' % length, quit,
-		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO, player], 'saving')
+		                                       '--save-at-frame=%d:%s' % (frame, save), scenario, player], 'saving')
 		logs = [('saving run', saving)]
 		problems = []
 		if 'Saved game at frame %d' % frame not in saving:
 			problems.append('no savegame written')
 		else:
+			if end:
+				os.rename(collection, os.path.join(userdata, 'Collection'))
 			# Same seed: loading reseeds the random number generator with it.
 			# The player file is saved when the player is removed. After that
 			# the player would join the resumed game as a new one.
