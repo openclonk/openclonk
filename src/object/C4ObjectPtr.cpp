@@ -26,6 +26,15 @@
 
 const C4ObjectPtr C4ObjectPtr::Null(nullptr);
 
+#ifndef NDEBUG
+C4Object *C4ObjectPtr::Unmarked = nullptr;
+#endif
+
+void C4ObjectPtr::Mark(C4Object *pObj)
+{
+	pObj->PointedTo = true;
+}
+
 void C4ObjectPtr::CompileFunc(StdCompiler* pComp)
 {
 	// Pointer needs to be denumerated when decompiling
@@ -53,6 +62,7 @@ void C4ObjectPtr::DenumeratePointers()
 
 	assert(data.nptr < std::numeric_limits<int32_t>::max());
 	data.ptr = C4Game::Active().Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
+	if (data.ptr) Mark(data.ptr);
 
 #ifndef NDEBUG
 	fDenumerated = true;

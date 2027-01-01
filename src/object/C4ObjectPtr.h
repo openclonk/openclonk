@@ -13,7 +13,12 @@
  * for the above references.
  */
 
-/* A convenient way to (de)serialize object pointers */
+/* A convenient way to (de)serialize object pointers
+
+   Objects, and everything attached to them (action, commands, menu, overlays,
+   mesh animations...), must keep pointers to other objects in a C4ObjectPtr.
+   It marks its target as PointedTo, and C4Game::ClearObjectPtrs only searches
+   the objects for pointers to a removed object that has this mark. */
 
 #ifndef INC_C4ObjectPtr
 #define INC_C4ObjectPtr
@@ -35,13 +40,22 @@ public:
 #endif
 	{
 		data.ptr = pObj;
+		if (pObj) Mark(pObj);
 	}
+
+	// Note that another object may hold a pointer to pObj from now on
+	static void Mark(C4Object *pObj);
 
 	void CompileFunc(StdCompiler* pComp);
 	void DenumeratePointers();
 
 	bool operator!() const { assert(fDenumerated); return !data.ptr; }
-	bool operator==(C4Object* other) const { assert(fDenumerated); return data.ptr == other; }
+	bool operator==(C4Object* other) const
+	{
+		assert(fDenumerated);
+		assert(!other || other != Unmarked || data.ptr != other); // found a pointer that did not mark its target
+		return data.ptr == other;
+	}
 	bool operator==(const C4ObjectPtr& other) const { assert(fDenumerated == other.fDenumerated); return data.ptr == other.data.ptr; }
 	bool operator!=(C4Object* other) const { assert(fDenumerated); return data.ptr != other; }
 	bool operator!=(const C4ObjectPtr& other) const { assert(fDenumerated == other.fDenumerated); return data.ptr != other.data.ptr; }
@@ -52,12 +66,17 @@ public:
 		fDenumerated = true;
 #endif
 		data.ptr = object;
+		if (object) Mark(object);
 		return *this;
 	}
 
 	C4Object& operator*() const { assert(fDenumerated); return *data.ptr; }
 	C4Object* operator->() const { assert(fDenumerated); return data.ptr; }
 	operator C4Object*() const { assert(fDenumerated); return data.ptr; }
+
+#ifndef NDEBUG
+	static C4Object *Unmarked; // set while C4Game::ClearObjectPtrs verifies that nothing points to this object
+#endif
 
 protected:
 #ifndef NDEBUG

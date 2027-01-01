@@ -24,6 +24,7 @@
 #include "gui/C4Gui.h"
 #include "object/C4Id.h"
 #include "object/C4IDList.h"
+#include "object/C4ObjectPtr.h"
 
 enum
 {
@@ -74,9 +75,9 @@ protected:
 	std::string InfoCaption;
 	int32_t Count;
 	C4ID id;
-	C4Object *Object;
+	C4ObjectPtr Object;
 	C4FacetSurface Symbol;
-	C4Object* pSymbolObj; // drawn instead of symbol, if non-null
+	C4ObjectPtr pSymbolObj; // drawn instead of symbol, if non-null
 	C4DefGraphics* pSymbolGraphics; // drawn instead of symbol, if non-null
 	uint32_t dwSymbolClr;
 	bool fOwnValue;   // if set, a specific value is to be shown

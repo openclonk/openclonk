@@ -615,6 +615,8 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 				{
 					DebugLogF("Error in Objects.txt: Object #%d not in container #%d as referenced!", contained_object->Number, object->Number);
 					contained_object->Contained = object;
+					// It may still be listed in another container
+					C4ObjectPtr::Mark(contained_object);
 				}
 				contents_iterator++;
 			}

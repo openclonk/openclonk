@@ -360,7 +360,7 @@ C4StringTable::~C4StringTable()
 	{
 		for (C4String * const * s = Set.First(); s; s = Set.Next(s))
 		{
-			if (*s >= &Strings.P[0] && *s < &Strings.P[P_LAST])
+			if (*s >= &P[0] && *s < &P[P_LAST])
 			{
 				if ((*s)->RefCnt != 1)
 #ifdef _WIN32
