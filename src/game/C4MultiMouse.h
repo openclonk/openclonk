@@ -31,6 +31,7 @@ public:
 	void PrepareStartup();
 	void TryStart();
 	void Clear();
+	void PlayerJoined(int32_t id);
 	void PlayerRemoved(int32_t id);
 	void Poll();
 	void Execute();
@@ -72,7 +73,7 @@ private:
 	C4Game &game;
 	enum class StartupDevices { Unchecked, Sufficient, Insufficient };
 	std::unique_ptr<C4RawMouse> backend;
-	std::vector<int32_t> startup_players;
+	std::vector<int32_t> local_player_ids;
 	std::map<DeviceHandle, Device> devices;
 	bool selecting{false};
 	bool reassigning{false};
