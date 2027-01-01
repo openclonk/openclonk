@@ -12,9 +12,9 @@
       <rtype>array</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Player number of the player which has to be hostile to the player owning the objects to find.</desc>
+          <desc>Proplist or ID of the player which has to be hostile to the player owning the objects to find.</desc>
         </param>
       </params>
     </syntax>

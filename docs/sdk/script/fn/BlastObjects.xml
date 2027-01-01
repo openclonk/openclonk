@@ -35,7 +35,7 @@
           <type>int</type>
           <name>caused_by</name>
 					<optional />
-          <desc>Number of the player who has caused the damage. If not specified, the the controller of the calling object is considered to have caused the damage in local calls.</desc>
+          <desc>ID of the player who has caused the damage. If not specified, the the controller of the calling object is considered to have caused the damage in local calls.</desc>
         </param>
         <param>
           <type>int</type>

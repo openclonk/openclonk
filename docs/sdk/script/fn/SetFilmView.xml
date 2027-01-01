@@ -14,7 +14,7 @@
         <param>
           <type>int</type>
           <name>for_player</name>
-          <desc>Number of the player whose view is to be displayed.</desc>
+          <desc>ID of the player whose view is to be displayed.</desc>
         </param>
       </params>
     </syntax>

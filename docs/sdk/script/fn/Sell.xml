@@ -14,7 +14,7 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player to which to sell to.</desc>
+          <desc>ID of the player to which to sell to.</desc>
         </param>
       </params>
     </syntax>

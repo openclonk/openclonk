@@ -13,7 +13,7 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player for whom to display the message.</desc>
+          <desc>ID of the player for whom to display the message.</desc>
         </param>
         <param>
           <type>string</type>

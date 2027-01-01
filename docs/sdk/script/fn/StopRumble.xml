@@ -13,7 +13,7 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player whose controller should stop rumbling. Can be NO_OWNER to make all controllers stop.</desc>
+          <desc>ID of the player whose controller should stop rumbling. Can be NO_OWNER to make all controllers stop.</desc>
         </param>
       </params>
     </syntax>

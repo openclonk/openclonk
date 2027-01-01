@@ -12,9 +12,9 @@
       <rtype>array</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Number of the player owning the objects to search.</desc>
+          <desc>Proplist or ID of the player owning the objects to search. <code>nil</code> or <code>NO_OWNER</code> finds objects without an owner.</desc>
         </param>
       </params>
     </syntax>

@@ -11,9 +11,9 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
-          <desc>Number of the player who pressed the control.</desc>
+          <desc>Proplist of the player who pressed the control.</desc>
         </param>
         <param>
           <type>int</type>

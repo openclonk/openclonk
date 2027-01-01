@@ -12,9 +12,9 @@
       <rtype>array</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Number of the player to which the found objects must be friendly.</desc>
+          <desc>Proplist or ID of the player to which the found objects must be friendly.</desc>
         </param>
       </params>
     </syntax>

@@ -13,7 +13,7 @@
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player whose controller should rumble. Can be NO_OWNER to make all controllers rumble.</desc>
+          <desc>ID of the player whose controller should rumble. Can be NO_OWNER to make all controllers rumble.</desc>
         </param>
         <param>
           <type>int</type>
