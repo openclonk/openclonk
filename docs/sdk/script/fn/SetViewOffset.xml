@@ -7,7 +7,7 @@
     <title>SetViewOffset</title>
     <category>Player</category>
     <subcat>View</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -30,6 +30,7 @@
     </syntax>
     <desc>Moves the view of a player permanently by a given offset. Calling the function again will set a new offset. Calling the function with 0,0 parameters will reset to normal, centered view.
     Returns false if the given player is invalid and true otherwise.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <related>
       <funclink>SetPlrView</funclink>
       <funclink>ShakeViewport</funclink>

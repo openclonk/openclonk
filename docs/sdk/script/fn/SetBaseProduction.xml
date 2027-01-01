@@ -6,7 +6,7 @@
   <func>
     <title>SetBaseProduction</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -23,9 +23,10 @@
       </params>
     </syntax>
     <desc>Call this method on a player. Sets resupply speed of buyable objects at the home base.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
     <examples>
       <example>
-        <code>var player = GetPlayerByIndex(0);
+        <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
 player-&gt;SetBaseProduction(Firestone, 0);</code>
         <text>No more flintstones are resupplied for the first player.</text>
       </example>

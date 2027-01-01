@@ -7,7 +7,7 @@
     <title>CreateConstruction</title>
     <category>Objects</category>
     <subcat>Creation</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>object</rtype>
       <params>
@@ -49,6 +49,7 @@
       </params>
     </syntax>
     <desc>Should be used instead of <funclink>CreateObject</funclink> to create a building or construction site. In local calls the specified position will be an offset to the position of the calling object. If check_site is 1, the site is checked for suitability before creating the object. If the site is not suitable (e.g. rough ground or not enough space), a message is displayed above the calling object and the function returns <code>nil</code>.</desc>
+    <remark>Prior to 9.0 OC <code>owner</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>CreateConstruction(WindGenerator, 150,100,  0,100,1 );</code>

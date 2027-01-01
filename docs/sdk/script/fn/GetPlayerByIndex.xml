@@ -6,7 +6,7 @@
   <func>
     <title>GetPlayerByIndex</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>proplist</rtype>
       <params>
@@ -24,10 +24,11 @@
       </params>
     </syntax>
     <desc>Returns the player proplist at the zero-based index, or <code>nil</code> if the index is out of range. Use <code>.ID</code> for stable identity within the round.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number instead of the proplist.</remark>
     <examples>
       <example>
         <code><funclink>for</funclink>(var i = 0; i &lt; <funclink>GetPlayerCount</funclink>(); i++)
-  <funclink>Log</funclink>(&quot;Moin, %s&quot;, GetPlayerByIndex(i)-&gt;GetName());</code>
+  <funclink>Log</funclink>(&quot;Moin, %s&quot;, GetPlayerByIndex(i)-&gt;<funclink>GetName</funclink>());</code>
         <text>Welcomes all players in the log file.</text>
       </example>
       <example>

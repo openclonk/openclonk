@@ -7,7 +7,7 @@
     <title>SetPlayerZoomByViewRange</title>
     <category>Player</category>
     <subcat>View</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -65,6 +65,7 @@
       </params>
     </syntax>
     <desc>Adjusts the zoom or zoom limit of all viewports of a player.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>func InitializePlayer(proplist player)

@@ -7,7 +7,7 @@
     <title>FindBase</title>
     <category>Objects</category>
     <subcat>Search</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>object</rtype>
       <params>
@@ -25,10 +25,11 @@
       </params>
     </syntax>
     <desc>Searches for the home base of a player. The home base is usually the building with the flag.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
-        <code>var player = GetPlayerByIndex(0);
-if (player) player->GetCursor()->SetCommand(&quot;Enter&quot;, FindBase(player));</code>
+        <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
+if (player) player-><funclink>GetCursor</funclink>()-><funclink>SetCommand</funclink>(&quot;Enter&quot;, FindBase(player));</code>
         <text>Gives the selected clonk the order to enter his home base.</text>
       </example>
     </examples>

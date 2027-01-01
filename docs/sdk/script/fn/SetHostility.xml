@@ -6,7 +6,7 @@
   <func>
     <title>SetHostility</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -38,6 +38,7 @@
       </params>
     </syntax>
     <desc>Sets bilateral friendship of two players.</desc>
+    <remark>Prior to 9.0 OC <code>player1</code> and <code>player2</code> were player numbers. They are now player IDs. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>SetHostility(0,1,true,true); SetHostility(1,0,true,true);</code>

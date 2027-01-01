@@ -7,7 +7,7 @@
     <title>SetGlobalSoundModifier</title>
     <category>Effects</category>
     <subcat>Sound</subcat>
-    <version>7.0 OC</version>
+    <version>7.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -25,6 +25,7 @@
       </params>
     </syntax>
     <desc>Sets a <emlink href="script/SoundModifiers.html">sound modifier</emlink> to be applied to all sounds played that do not have a modifier already set.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>Modifier precendence from highest to lowest is:
        <ul><li>Modifier given as parameter to <funclink>Sound</funclink> or <funclink>SoundAt</funclink></li>
       <li>Modifier assigned to the player owning the viewport which has its center closest to the sound source</li>

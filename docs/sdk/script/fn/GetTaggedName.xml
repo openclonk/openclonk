@@ -6,12 +6,13 @@
   <func>
     <title>GetTaggedName</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>9.0 OC</version>
     <syntax>
       <rtype>string</rtype>
       <params/>
     </syntax>
     <desc>Call <code>player-&gt;GetTaggedName()</code> to format the name in the player color.</desc>
+    <remark>Replaces the global function <code>GetTaggedPlayerName</code>.</remark>
     <related>
       <funclink>GetPlayer</funclink>
     </related>

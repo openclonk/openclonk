@@ -6,7 +6,7 @@
   <func>
     <title>GetPlayerVal</title>
     <category>Get*Val</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>any</rtype>
       <params>
@@ -36,6 +36,7 @@
       </params>
     </syntax>
     <desc>Retrieves properties of a player by way of the name under which they are stored in the Game.txt component of a savegame.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>Warning: the retrieved values may not be synchronization safe, meaning they may differ from computer to computer in a network game. Using these values may cause sync loss in a network game.</remark>
     <remark>Most useful applications for entry are already implemented in System.ocg/GetXVal.c.</remark>
     <examples>

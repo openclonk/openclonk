@@ -17,7 +17,7 @@
       </example>
       <example>
         <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
-if (player) <funclink>Log</funclink>(&quot;&lt;c %x&gt;%s&lt;/c&gt; has a score of %d.&quot;, player-&gt;GetColor(), player-&gt;GetName(), player.Score);</code>
+if (player) <funclink>Log</funclink>(&quot;&lt;c %x&gt;%s&lt;/c&gt; has a score of %d.&quot;, player-&gt;GetColor(), player-&gt;<funclink>GetName</funclink>(), player.Score);</code>
         <text>Returns status information about the first player, highlighting the player's name in the player color.</text>
       </example>
       <example>

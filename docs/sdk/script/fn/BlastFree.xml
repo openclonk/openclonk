@@ -6,7 +6,7 @@
   <func>
     <title>BlastFree</title>
     <category>Landscape</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
@@ -40,6 +40,7 @@
       </params>
     </syntax>
     <desc>Blasts a hole in solid materials. </desc>
+    <remark>Prior to 9.0 OC <code>caused_by</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>BlastFree(300, 300, 40, nil, 70);</code>

@@ -6,7 +6,7 @@
   <func>
     <title>GiveKnowledge</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>9.0 OC</version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -14,9 +14,10 @@
       </params>
     </syntax>
     <desc>Call this method on a player. Grants construction plans to the player. Existing plans are kept once.</desc>
+    <remark>Replaces the global function <code>SetPlrKnowledge</code>.</remark>
     <examples>
       <example>
-        <code>GetPlayerByIndex(0)-&gt;GiveKnowledge(Hammer);</code>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;GiveKnowledge(Hammer);</code>
       </example>
     </examples>
     <related>

@@ -6,7 +6,7 @@
   <func>
     <title>Hostile</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -29,6 +29,7 @@
       </params>
     </syntax>
     <desc>Determines whether two players are enemies. Two players will be opposed if at least one of them has declared hostility towards the other.</desc>
+    <remark>Prior to 9.0 OC <code>player1</code> and <code>player2</code> were player numbers. They are now player IDs. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>protected func RejectEntrance(object other)

@@ -10,6 +10,7 @@
     <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax><rtype>proplist</rtype></syntax>
     <desc>Determines the owner of the calling object.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number, or NO_OWNER if there was none.</remark>
     <remark>Returns nil if the player is absent. Use <code>GetOwnerID()</code> for the numeric ID or NO_OWNER.</remark>
     <examples>
       <example>

@@ -7,7 +7,7 @@
     <title>SetKiller</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Sets the killer of the calling object.</desc>
+    <remark>Prior to 9.0 OC <code>new_killer</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>See <funclink>GetKiller</funclink> for details.</remark>
     <related>
       <funclink>GetKiller</funclink>

@@ -6,7 +6,7 @@
   <func>
     <title>GetKnowledge</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>9.0 OC</version>
     <syntax>
       <rtype>id</rtype>
       <params>
@@ -15,9 +15,10 @@
       </params>
     </syntax>
     <desc>Call this method on a player. Returns a known plan or nil at the end of the list.</desc>
+    <remark>Replaces the global function <code>GetPlrKnowledge</code>.</remark>
     <examples>
       <example>
-        <code>GetPlayerByIndex(0)-&gt;GetKnowledge(0, C4D_Object);</code>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;GetKnowledge(0, C4D_Object);</code>
       </example>
     </examples>
     <related>

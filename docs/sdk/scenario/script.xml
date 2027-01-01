@@ -25,7 +25,7 @@
         <row id="InitializePlayer">
           <literal_col>InitializePlayer</literal_col>
           <col>proplist player, int x, int y, proplist team, id extra_data</col>
-          <col>Called after placing the starting crew and equipment from <code>PlayerStarts</code>. The team argument may be nil. <code>x</code> and <code>y</code> specify the starting position of the player, <code>team</code> denotes the team of the player. For <code>extra_data</code>, see <funclink>CreateScriptPlayer</funclink></col>
+          <col>Called after placing the starting crew and equipment from <emlink href="scenario/scenario.html#PlayerStarts">PlayerStarts</emlink>. The team argument may be nil. <code>x</code> and <code>y</code> specify the starting position of the player, <code>team</code> denotes the team of the player. For <code>extra_data</code>, see <funclink>CreateScriptPlayer</funclink></col>
         </row>
         <row id="InitializePlayers">
           <literal_col>InitializePlayers</literal_col>
@@ -92,7 +92,7 @@
   <funclink>Log</funclink>(&quot;Hello&quot;); 
   <funclink>CreateObject</funclink>(WindGenerator,250,200);
 }</code>
-    <text>After joining a new player the engine calls the function InitializePlayer in the scenario script for that player. This function is called after the basic player objects from PlayerStarts have been placed, so a preliminary starting position has been selected and the player's crew and starting material and buildings are present. In this function, you can now perform more special initial placement.</text>
+    <text>After joining a new player the engine calls the function InitializePlayer in the scenario script for that player. Before this call, the engine has chosen a starting position and placed the crew, buildings and items that the constant <emlink href="scenario/scenario.html#PlayerStarts">PlayerStarts</emlink> defines. Without such a constant, each player starts with one Clonk. Use InitializePlayer for everything that goes beyond these fixed values, such as random positions or equipment that depends on the team.</text>
     <code>func InitializePlayer(proplist player)
 {
   <funclink>Log</funclink>( &quot;Player ID %d has joined the game&quot;, player.ID );

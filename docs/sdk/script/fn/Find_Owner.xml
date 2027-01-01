@@ -7,7 +7,7 @@
     <title>Find_Owner</title>
     <category>Objects</category>
     <subcat>Search</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>array</rtype>
       <params>
@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Search criterion: finds all objects owned by the specified player.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>For additional information on the use of this function see <funclink>FindObjects</funclink>.</remark>
     <related><funclink>FindObjects</funclink></related>
   </func>

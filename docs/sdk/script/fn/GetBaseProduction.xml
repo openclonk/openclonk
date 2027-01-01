@@ -6,7 +6,7 @@
   <func>
     <title>GetBaseProduction</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
@@ -31,10 +31,11 @@
       </params>
     </syntax>
     <desc>Call this method on a player. With id specified, the function returns how quickly objects of that type are resupplied to the player's home base. In this case index and category are ignored. If id is not specified, the function returns the id of the indicated type of objects of the specified category in the player's resupply list. This will return all object types from the resupply list, even if they are currently not being resupplied.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
     <examples>
       <example>
-        <code>var player = GetPlayerByIndex(0);
-if(!player-&gt;GetBaseProduction(Firestone)) player-&gt;GetCursor()-&gt;<funclink>CreateContents</funclink>(Firestone);</code>
+        <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
+if(!player-&gt;GetBaseProduction(Firestone)) player-&gt;<funclink>GetCursor</funclink>()-&gt;<funclink>CreateContents</funclink>(Firestone);</code>
         <text>Gives a flintstone to the selected clonk of the first player if currently no flintstones are resupplied to the player's home base.</text>
       </example>
     </examples>

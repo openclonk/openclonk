@@ -89,7 +89,7 @@
       <row>
         <col>PlrStartIndex</col>
         <col>Integer</col>
-        <col>If not 0, all members of this team use the corresponding [PlayerX] section in <emlink href="scenario/scenario.html#SektionenPlayer1Player2Player3Player4">Scenario.txt</emlink> for starting conditions. If 0, starting conditions are assigned automatically and independent of team membership.</col>
+        <col>If not 0, all members of this team use the corresponding entry of <emlink href="scenario/scenario.html#PlayerStarts">PlayerStarts</emlink> for starting conditions, counting from 1. If 0, starting conditions are assigned automatically and independent of team membership.</col>
         <col>0</col>
       </row>
       <row>

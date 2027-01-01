@@ -7,7 +7,7 @@
     <title>MakeCrewMember</title>
     <category>Objects</category>
     <subcat>Crew</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Adds an object (usually a clonk) to the crew of a player. The object must have the CrewMember property set in the DefCore.<br/>Returns <code>true</code> if the object was added successfully.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>var nClonk = <funclink>CreateObject</funclink>(Clonk);

@@ -6,7 +6,7 @@
   <func>
     <title>DoScoreboardShow</title>
     <category>Interface</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -24,6 +24,7 @@
       </params>
     </syntax>
     <desc>Sets the visibility counter of the scoreboard. This internal counter starts at 0. If the counter value is greater than 0, the scoreboard is visible. If it is less than 0, it is removed. If it is equal to 0, the scoreboard is visible when the player presses the corresponding keyboard key (usually Tab).</desc>
+    <remark>Prior to 9.0 OC <code>for_player</code> was the player number plus 1. It is now a player proplist or a player ID, without adding 1.</remark>
     <examples>
       <example>
         <text>For an example, see <funclink>SetScoreboardData</funclink>.</text>

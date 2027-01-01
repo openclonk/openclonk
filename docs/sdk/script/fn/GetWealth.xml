@@ -6,13 +6,14 @@
   <func>
     <title>GetWealth</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
       </params>
     </syntax>
     <desc>Returns the wealth of a player.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as its parameter.</remark>
     <remark>Call this method on a player proplist.</remark>
     <related>
       <funclink>SetWealth</funclink>

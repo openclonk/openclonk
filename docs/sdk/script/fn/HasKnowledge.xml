@@ -6,7 +6,7 @@
   <func>
     <title>HasKnowledge</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>9.0 OC</version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -14,9 +14,10 @@
       </params>
     </syntax>
     <desc>Call this method on a player. Checks whether the player knows a plan.</desc>
+    <remark>Replaces the global function <code>GetPlrKnowledge</code>.</remark>
     <examples>
       <example>
-        <code>GetPlayerByIndex(0)-&gt;HasKnowledge(Hammer);</code>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;HasKnowledge(Hammer);</code>
       </example>
     </examples>
     <related>

@@ -6,7 +6,7 @@
   <func>
     <title>PlayerControl</title>
     <category>Callbacks</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -83,6 +83,7 @@
 	</params>
     </syntax>
     <desc>Called globally for each control command by players. See <emlink href="script/playercontrols.html">Player Controls</emlink>.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist.</remark>
     <related><funclink>GetPlayerControlState</funclink><funclink>GetAimX</funclink><funclink>GetAimY</funclink></related>
     <related><emlink href="playercontrols.html">Player Controls</emlink></related>
   </func>

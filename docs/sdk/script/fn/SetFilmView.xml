@@ -7,7 +7,7 @@
     <title>SetFilmView</title>
     <category>Player</category>
     <subcat>View</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Sets film playback view to the specified player.</desc>
+    <remark>Prior to 9.0 OC <code>for_player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>protected func InitializePlayer(proplist player)

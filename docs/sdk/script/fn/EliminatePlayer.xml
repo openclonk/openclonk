@@ -27,7 +27,7 @@
     <examples>
       <example>
         <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(0))) EliminatePlayer(0);</code>
-        <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(GetPlayerByIndex(0)))) <funclink>GetPlayerByIndex</funclink>(0)-&gt;Eliminate();</code>
+        <code>if (!<funclink>FindObject</funclink>(<funclink>Find_ID</funclink>(Flag), <funclink>Find_Owner</funclink>(<funclink>GetPlayerByIndex</funclink>(0)))) <funclink>GetPlayerByIndex</funclink>(0)-&gt;Eliminate();</code>
         <text>The first player is eliminated if he has no more flags. Old and new implementation.</text>
       </example>
       <example>

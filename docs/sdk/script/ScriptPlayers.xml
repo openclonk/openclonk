@@ -82,10 +82,10 @@ func InitializeScriptPlayer(proplist player, proplist team)
   // since no scenario initialization has been executed, a crew for this player has to be created in this callback
   // create a green clonk. A real scenario should of course have it's own aliens :-)
   var alien = CreateObject(Clonk, LandscapeWidth()/2, -1, player);
-  alien-&gt;MakeCrewMember(player);
-  alien-&gt;SetClrModulation(0xff7fff7f);
+  alien-&gt;<funclink>MakeCrewMember</funclink>(player);
+  alien-&gt;<funclink>SetClrModulation</funclink>(0xff7fff7f);
   // and attack
-  <funclink>AddEffect</funclink>(&quot;Int_EAI&quot;, alien, 1, 100, nil, GetID());
+  <funclink>AddEffect</funclink>(&quot;Int_EAI&quot;, alien, 1, 100, nil, <funclink>GetID</funclink>());
 }
   
 func FxInt_EAITimer(object crew, effect, int time)

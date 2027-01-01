@@ -6,7 +6,7 @@
   <func>
     <title>SoundAt</title>
     <category>Effects</category>
-    <version>4.0 OC</version>
+    <version>4.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -58,6 +58,7 @@
 	</params>
     </syntax>
     <desc>Plays a sound at the specified position. The specified sound file has to be available in the group Sound.ocg, in the active scenario file, or in any loaded object definition.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <related>
       <funclink>Sound</funclink>
       <funclink>Music</funclink>

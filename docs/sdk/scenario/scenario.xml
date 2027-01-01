@@ -132,7 +132,63 @@
       </row>
     </table>
   </text>
-  <text>Define starting equipment in Script.c. A single proplist applies to every player. An array selects up to four starts by team start index or player ID. Omitted crew defaults to one Clonk.</text>
+  <text>
+    The starting position and equipment of the players are not set in Scenario.txt. Since 9.0 OC the constant <code>PlayerStarts</code> in the scenario's Script.c replaces the sections [Player1] to [Player4]. The engine places everything defined there before it calls InitializePlayer. All entries are optional:
+    <table>
+      <caption id="PlayerStarts">PlayerStarts</caption>
+      <rowh>
+        <col>Property</col>
+        <col>Data type</col>
+        <col>Description</col>
+      </rowh>
+      <row>
+        <literal_col>Position</literal_col>
+        <col>[x, y]</col>
+        <col>Start position in map coordinates, so it is multiplied by the map zoom. Without it, a position is chosen automatically.</col>
+      </row>
+      <row>
+        <literal_col>EnforcePosition</literal_col>
+        <col>bool</col>
+        <col>If true, <code>Position</code> is used exactly instead of searching for suitable ground nearby.</col>
+      </row>
+      <row>
+        <literal_col>Crew</literal_col>
+        <col>array of [id, count]</col>
+        <col>Initial crew members. Default is one Clonk. Use <code>[]</code> for no crew.</col>
+      </row>
+      <row>
+        <literal_col>Buildings</literal_col>
+        <col>array of [id, count]</col>
+        <col>Buildings available at game start.</col>
+      </row>
+      <row>
+        <literal_col>Vehicles</literal_col>
+        <col>array of [id, count]</col>
+        <col>Vehicles available at game start.</col>
+      </row>
+      <row>
+        <literal_col>Material</literal_col>
+        <col>array of [id, count]</col>
+        <col>Items available at game start. They are put into the first building with an entrance, if there is one.</col>
+      </row>
+      <row>
+        <literal_col>Knowledge</literal_col>
+        <col>array of id</col>
+        <col>Plans the player knows at game start.</col>
+      </row>
+      <row>
+        <literal_col>BaseMaterial</literal_col>
+        <col>array of [id, count]</col>
+        <col>Objects that can be bought at the home base.</col>
+      </row>
+      <row>
+        <literal_col>BaseProduction</literal_col>
+        <col>array of [id, count]</col>
+        <col>Objects that are resupplied at the home base.</col>
+      </row>
+    </table>
+  </text>
+  <text>A single proplist applies to every player. An array of up to four proplists sets different starts. The start is selected by the team's PlrStartIndex if it has one, otherwise by the player ID.</text>
   <code>static const PlayerStarts = {
   Crew = [[Clonk, 2]],
   Knowledge = [Hammer, Axe],

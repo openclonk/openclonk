@@ -7,7 +7,7 @@
     <title>CreateObject</title>
     <category>Objects</category>
     <subcat>Creation</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>object</rtype>
       <params>
@@ -35,6 +35,7 @@
       </params>
     </syntax>
     <desc>Creates an object of the specified type at the specified position. The position will be the center of the new object, so that the object is exactly at the specified coordinates if it is created in global context. xoffset and yoffset are relative to the calling object in local calls, otherwise global.</desc>
+    <remark>Prior to 9.0 OC <code>owner</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>CreateObject(Wipf, 100,100, <funclink>NO_OWNER</funclink>);</code>

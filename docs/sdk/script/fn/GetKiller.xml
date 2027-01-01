@@ -10,6 +10,7 @@
     <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax><rtype>proplist</rtype></syntax>
     <desc>Returns the player who has lastly caused energy loss to an object.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number, or NO_OWNER if there was none.</remark>
     <remark>Returns nil if the player is absent. Use <code>GetKillerID()</code> for the numeric ID or NO_OWNER.</remark>
     <remark>
       Because of the complexity of Clonk, it may not always be possible to determine the actual killer of a Clonk in chain reactions. In order to determine energy losses, every object stores a controller (see <funclink>GetController</funclink> for details). The controller is used to determine the player responsible for energy loss on a Clonk:<br/>

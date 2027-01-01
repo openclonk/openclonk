@@ -7,7 +7,7 @@
     <title>SetCrewStatus</title>
     <category>Objects</category>
     <subcat>Crew</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -25,6 +25,7 @@
     </syntax>
     <desc>Adds or removes an object (usually a clonk) to or from the crew of a player. The object must have the CrewMember property set in the DefCore.
     This does not add the object to the permanent crew of the player, use <funclink>MakeCrewMember</funclink> for that.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>var nClonk = <funclink>CreateObject</funclink>(Clonk);

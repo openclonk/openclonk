@@ -7,7 +7,7 @@
     <title>SetOwner</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Changes the owner of the object.</desc>
+    <remark>Prior to 9.0 OC <code>new_owner</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>This function also changes the controller to the new owner.</remark>
     <examples>
       <example>
