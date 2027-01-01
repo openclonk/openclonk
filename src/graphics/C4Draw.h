@@ -21,6 +21,7 @@
 
 #include "lib/StdMeshMaterial.h"
 #include "graphics/C4Surface.h"
+#include "graphics/C4BlitBatch.h"
 #include "graphics/C4BltTransform.h"
 
 inline void DwTo4UB(uint32_t dwClr, unsigned char (&r)[4])
@@ -161,6 +162,9 @@ public:
 	bool BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt, float fhgt,
 	                  C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt,
 	                  bool fSrcColKey=false, const C4BltTransform *pTransform=nullptr);
+	// Blit several parts of one surface with the same blit state in as few draw calls as possible.
+	// Looks exactly like blitting them one by one in the given order.
+	bool BlitParts(C4Surface *sfcSource, C4Surface *sfcTarget, const std::vector<C4BlitPart> &parts, const C4BltTransform *pTransform=nullptr);
 	bool RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform); // Call PrepareMaterial with Mesh's material before
 	virtual void PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform) = 0;
 	bool Blit8(C4Surface * sfcSource, int fx, int fy, int fwdt, int fhgt, // force 8bit-blit (inline)
@@ -215,6 +219,11 @@ public:
 	virtual bool DeviceReady() = 0;             // return whether device exists
 
 protected:
+	// Fill in the two triangles of a blit from the given texture rect
+	void SetBlitVertices(C4BltVertex *vertices, const C4TexRef &rTex, float fx, float fy, float fwdt, float fhgt,
+	                     float tx, float ty, float twdt, float thgt, bool fTransformed) const;
+	// Draw blit triangles with all textures belonging to the source surface
+	void PerformBlit(C4Surface *sfcSource, C4Surface *sfcTarget, const C4BltVertex *vertices, unsigned int n_vertices, const C4BltTransform *pTransform);
 	bool StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol, uint8_t byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom);
 	bool CreatePrimaryClipper(unsigned int iXRes, unsigned int iYRes);
 	virtual bool Error(const char *szMsg);

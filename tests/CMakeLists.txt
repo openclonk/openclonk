@@ -109,6 +109,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         TestLog.cpp
         TestLog.h
         UnicodeHandlingTest.cpp
+        graphics/BlitBatchTest.cpp
         main.cpp
     )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})

@@ -382,6 +382,7 @@ set(OC_CLONK_SOURCES
 	src/game/C4Planet.cpp
 	src/game/C4ViewProjection.cpp
 	src/game/C4Viewport.cpp
+	src/graphics/C4BlitBatch.h
 	src/graphics/C4Draw.cpp
 	src/graphics/C4FontLoader.cpp
 	src/graphics/C4GraphicsResource.cpp
