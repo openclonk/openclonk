@@ -185,6 +185,9 @@ public:
 	bool GetSize(C4Rect * pRect); // drawable size in pixels
 	void SetSize(unsigned int cx, unsigned int cy); // resize; size in window coordinates (points on high-DPI screens)
 	float GetPixelDensity(); // pixels per window coordinate unit
+	// Minimized, hidden or fully covered, as far as the window system reports it.
+	// Merely unfocused windows are not concealed, and neither are --hidden-window captures.
+	bool IsConcealed() const;
 	void SetTitle(const char * Title);
 	void FlashWindow();
 	void GrabMouse(bool grab);

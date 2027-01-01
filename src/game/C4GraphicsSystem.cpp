@@ -82,8 +82,8 @@ bool C4GraphicsSystem::StartDrawing()
 		return false;
 	}
 
-	// if the window is not focused, draw no more than MAX_BACKGROUND_FPS frames per second
-	if (!C4Application::Instance().Active && (C4TimeMilliseconds::Now() - lastFrame) < 1000 / MAX_BACKGROUND_FPS)
+	// if nobody can see the window, draw no more than MAX_BACKGROUND_FPS frames per second
+	if (C4Application::Instance().pWindow && C4Application::Instance().pWindow->IsConcealed() && (C4TimeMilliseconds::Now() - lastFrame) < 1000 / MAX_BACKGROUND_FPS)
 	{
 		return false;
 	}

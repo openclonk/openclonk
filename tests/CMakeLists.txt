@@ -92,6 +92,16 @@ if (GTEST_FOUND AND GMOCK_FOUND)
             )
     endif()
 
+    if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB AND TARGET SDL3::SDL3)
+        create_test(WindowVisibilityTest
+            SOURCES
+            "graphics/WindowVisibilityTest.cpp"
+            "../src/platform/C4WindowVisibility.h"
+            LIBRARIES
+            SDL3::SDL3
+            )
+    endif()
+
     set(TESTS_SOURCES
         Blake2Test.cpp
         C4ControlPreSendTest.cpp
