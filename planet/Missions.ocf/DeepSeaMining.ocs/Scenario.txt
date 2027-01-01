@@ -15,7 +15,6 @@ Rules=Rule_TeamAccount=1;Rule_BuyAtFlagpole=1;
 Goals=Goal_BuildCrystalCommunicator=1;
 ValueOverloads=Ruby=10;Amethyst=10
 
-# WARNING: When changing player properties, remember to also adjust SectIntro.ocg/Scenario.txt!
 [Landscape]
 Sky=Clouds2
 TopOpen=1

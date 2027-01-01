@@ -11,8 +11,8 @@ private func Initialize()
 	PlaceObjects(Loam, 25,"Earth");
 	PlaceObjects(Nugget, 25,"Earth");
 
-	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3030, 315, 0),100, 10, nil, nil);
-	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3160, 315, 1),100, 10, nil, nil);
+	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3030, 315, NO_OWNER),100, 10, nil, nil);
+	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3160, 315, NO_OWNER),100, 10, nil, nil);
 
 	Doors();
 
