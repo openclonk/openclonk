@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <deque>
 #include <functional>
 #include <mutex>
@@ -444,6 +445,11 @@ namespace
 			return addr;
 		}
 
+		// deliver a packet of the test's choice (e.g. one held back by a Drop
+		// function) after those already on their way
+		void InjectAtoB(std::vector<uint8_t> pkt) { QueueAtoB.push_back({C4TimeMilliseconds::Now(), std::move(pkt)}); }
+		void InjectBtoA(std::vector<uint8_t> pkt) { QueueBtoA.push_back({C4TimeMilliseconds::Now(), std::move(pkt)}); }
+
 		void Pump()
 		{
 			char buf[4096];
@@ -846,6 +852,247 @@ TEST_F(C4NetIOTest, UDPFragmentedPacketLossRecovery)
 
 	A.Close();
 	B.Close();
+}
+
+namespace
+{
+	// Two C4NetIOUDP that talk through a proxy, for tests that deliver packets
+	// late, twice or not at all. Apart from the handshake, nothing here depends
+	// on how fast things happen: the limits are only there to end a failed test.
+	struct ProxiedUDPPair
+	{
+		typedef std::vector<uint8_t> Pkt;
+		enum { ID_Conn = 2, ID_Data = 4, ID_Check = 5, ID_Close = 6 };
+		static constexpr int kLimit = 20000; // (ms)
+
+		UDPEvents EventsA, EventsB; // (used by A and B until they are gone)
+		C4NetIOUDP A, B;
+		LossyUDPProxy Proxy;
+		C4NetIO::addr_t AddrToB; // as seen by A
+		int iSentAtoB = 0, iSentBtoA = 0;
+
+		static int GetID(const Pkt &pkt) { return pkt[0] & 0x7f; }
+		// field of the packet header, see the structures in C4NetIO.cpp
+		static uint32_t GetField(const Pkt &pkt, size_t iIndex)
+		{
+			uint32_t iValue = 0;
+			if (pkt.size() >= 1 + (iIndex + 1) * 4) std::memcpy(&iValue, &pkt[1 + iIndex * 4], 4);
+			return iValue;
+		}
+		static uint32_t GetNr(const Pkt &pkt) { return GetField(pkt, 0); }
+		static uint32_t GetAskCount(const Pkt &pkt) { return GetField(pkt, 1); }
+		static uint32_t GetAckNr(const Pkt &pkt) { return GetField(pkt, 3); }
+
+		bool Init()
+		{
+			uint16_t PortA = 0, PortB = 0;
+			A.SetCallback(&EventsA);
+			B.SetCallback(&EventsB);
+			if (!InitUDPOnFreePort(A, PortA) || !InitUDPOnFreePort(B, PortB) || !Proxy.Init(PortB)) return false;
+			AddrToB = Proxy.GetProxyAddrForA();
+			return true;
+		}
+		bool Run(const std::function<bool()> &Done, int iLimit = kLimit) { return RunUntil(Proxy, A, B, Done, iLimit); }
+		bool Connect()
+		{
+			return A.Connect(AddrToB) && Run([&] { return !EventsA.Connected.empty() && !EventsB.Connected.empty(); });
+		}
+		// numbered messages, some of them big enough to be sent in fragments
+		static std::string Message(int i) { return std::to_string(i) + std::string(i % 10 == 9 ? 1500 : 0, '.'); }
+		bool SendAtoB() { std::string Msg = Message(iSentAtoB++); return A.Send(C4NetIOPacket(Msg.data(), Msg.size(), false, AddrToB)); }
+		bool SendBtoA() { std::string Msg = Message(iSentBtoA++); return B.Send(C4NetIOPacket(Msg.data(), Msg.size(), false, EventsB.Connected.back())); }
+		bool Received() const { return (int)EventsB.Packets.size() >= iSentAtoB && (int)EventsA.Packets.size() >= iSentBtoA; }
+		// everything arrived once and in order, over the first connection?
+		void ExpectHealthy() const
+		{
+			EXPECT_TRUE(EventsA.Disconnected.empty());
+			EXPECT_TRUE(EventsB.Disconnected.empty());
+			ASSERT_EQ((int)EventsB.Packets.size(), iSentAtoB);
+			ASSERT_EQ((int)EventsA.Packets.size(), iSentBtoA);
+			for (int i = 0; i < iSentAtoB; ++i) EXPECT_EQ(EventsB.Packets[i].second, Message(i));
+			for (int i = 0; i < iSentBtoA; ++i) EXPECT_EQ(EventsA.Packets[i].second, Message(i));
+		}
+	};
+}
+
+// The receiver asks for a missing packet, gets it and acknowledges it, and the
+// acknowledgment overtakes the request. The sender does not have the packet
+// any more, but nothing is wrong.
+TEST_F(C4NetIOTest, UDPRequestOvertakenByAck)
+{
+	typedef ProxiedUDPPair P;
+	P Net;
+	ASSERT_TRUE(Net.Init());
+	ASSERT_TRUE(Net.Connect());
+
+	// the second packet gets lost the first time, the first request for it is held back
+	bool fLost = false;
+	P::Pkt HeldBack;
+	uint32_t iAcked = 0;
+	Net.Proxy.DropAtoB = [&](const P::Pkt &pkt)
+	{
+		if (fLost || P::GetID(pkt) != P::ID_Data || P::GetNr(pkt) != 1) return false;
+		return fLost = true;
+	};
+	Net.Proxy.DropBtoA = [&](const P::Pkt &pkt)
+	{
+		if (P::GetID(pkt) != P::ID_Check) return false;
+		if (HeldBack.empty() && P::GetAskCount(pkt)) { HeldBack = pkt; return true; }
+		iAcked = std::max(iAcked, P::GetAckNr(pkt));
+		return false;
+	};
+	for (int i = 0; i < 3; ++i) ASSERT_TRUE(Net.SendAtoB());
+	ASSERT_TRUE(Net.Run([&] { return Net.Received() && !HeldBack.empty() && iAcked >= 3; }));
+
+	// now the request arrives, twice
+	Net.Proxy.InjectBtoA(HeldBack);
+	Net.Proxy.InjectBtoA(HeldBack);
+	ASSERT_TRUE(Net.SendBtoA());
+	ASSERT_TRUE(Net.Run([&] { return Net.Received(); }));
+	ASSERT_TRUE(Net.SendAtoB());
+	EXPECT_TRUE(Net.Run([&] { return Net.Received() || !Net.EventsA.Disconnected.empty(); }));
+	Net.ExpectHealthy();
+}
+
+// Packets get lost, duplicated and delivered in any order, then all of them
+// arrive once more. Every message has to be delivered once and in order.
+TEST_F(C4NetIOTest, UDPReorderedDuplicatedAndLostPackets)
+{
+	typedef ProxiedUDPPair P;
+	P Net;
+	ASSERT_TRUE(Net.Init());
+	ASSERT_TRUE(Net.Connect());
+
+	std::mt19937 Rng(42);
+	std::vector<P::Pkt> Late[2], All[2];
+	auto Disturb = [&](int iDir, const P::Pkt &pkt)
+	{
+		All[iDir].push_back(pkt);
+		unsigned int iWhat = Rng() % 20;
+		if (iWhat < 1) return true; // lost
+		if (iWhat < 10) Late[iDir].push_back(pkt); // late, or late a second time
+		return iWhat < 8;
+	};
+	auto DeliverLate = [&](std::vector<P::Pkt> &From, int iDir)
+	{
+		size_t i = Rng() % From.size();
+		iDir ? Net.Proxy.InjectBtoA(From[i]) : Net.Proxy.InjectAtoB(From[i]);
+		From.erase(From.begin() + i);
+	};
+	Net.Proxy.DropAtoB = [&](const P::Pkt &pkt) { return Disturb(0, pkt); };
+	Net.Proxy.DropBtoA = [&](const P::Pkt &pkt) { return Disturb(1, pkt); };
+	const int iMessages = 200;
+	bool fOK = Net.Run([&]
+	{
+		if (Net.iSentAtoB < iMessages) { Net.SendAtoB(); Net.SendBtoA(); }
+		for (int iDir : { 0, 1 })
+			if (!Late[iDir].empty() && Rng() % 2)
+				DeliverLate(Late[iDir], iDir);
+		return !Net.EventsA.Disconnected.empty() || !Net.EventsB.Disconnected.empty() ||
+		       (Net.iSentAtoB >= iMessages && Net.Received());
+	}, 60000);
+	EXPECT_TRUE(fOK);
+	Net.ExpectHealthy();
+	if (HasFailure()) return;
+
+	// all of it again
+	Net.Proxy.DropAtoB = Net.Proxy.DropBtoA = nullptr;
+	EXPECT_TRUE(Net.Run([&]
+	{
+		for (int iDir : { 0, 1 })
+			for (int i = 0; i < 20 && !All[iDir].empty(); ++i)
+				DeliverLate(All[iDir], iDir);
+		return All[0].empty() && All[1].empty();
+	}));
+	Net.SendAtoB(); Net.SendBtoA();
+	EXPECT_TRUE(Net.Run([&] { return Net.Received() || !Net.EventsA.Disconnected.empty() || !Net.EventsB.Disconnected.empty(); }));
+	Net.ExpectHealthy();
+}
+
+// The packets that open the connection arrive a second time, after the first
+// messages. That does not mean that the peer has started over.
+TEST_F(C4NetIOTest, UDPLateDuplicatedConn)
+{
+	typedef ProxiedUDPPair P;
+	// A late Conn is only expected shortly after the connection was opened.
+	// Should this machine be too busy for that, try again.
+	for (int iTry = 0; iTry < 10; ++iTry)
+	{
+		P Net;
+		ASSERT_TRUE(Net.Init());
+		C4TimeMilliseconds tStart = C4TimeMilliseconds::Now();
+		P::Pkt ConnA, ConnB;
+		Net.Proxy.DropAtoB = [&](const P::Pkt &pkt) { if (P::GetID(pkt) == P::ID_Conn) ConnA = pkt; return false; };
+		Net.Proxy.DropBtoA = [&](const P::Pkt &pkt) { if (P::GetID(pkt) == P::ID_Conn) ConnB = pkt; return false; };
+		ASSERT_TRUE(Net.Connect());
+		ASSERT_TRUE(Net.SendAtoB());
+		ASSERT_TRUE(Net.SendBtoA());
+		ASSERT_TRUE(Net.Run([&] { return Net.Received(); }));
+		ASSERT_FALSE(ConnA.empty());
+		ASSERT_FALSE(ConnB.empty());
+		Net.Proxy.InjectAtoB(ConnA);
+		Net.Proxy.InjectBtoA(ConnB);
+		ASSERT_TRUE(Net.SendAtoB());
+		ASSERT_TRUE(Net.SendBtoA());
+		ASSERT_TRUE(Net.Run([&] { return Net.Received() || !Net.EventsA.Disconnected.empty() || !Net.EventsB.Disconnected.empty(); }));
+		if (C4TimeMilliseconds::Now() - tStart >= 900) continue;
+		Net.ExpectHealthy();
+		return;
+	}
+	GTEST_SKIP() << "machine too busy";
+}
+
+// A peer that is gone without a word and starts over from the same address gets
+// a new connection, even right after the old one was opened.
+TEST_F(C4NetIOTest, UDPPeerStartsOver)
+{
+	typedef ProxiedUDPPair P;
+	P Net;
+	ASSERT_TRUE(Net.Init());
+	ASSERT_TRUE(Net.Connect());
+	for (int i = 0; i < 3; ++i) { ASSERT_TRUE(Net.SendAtoB()); ASSERT_TRUE(Net.SendBtoA()); }
+	ASSERT_TRUE(Net.Run([&] { return Net.Received(); }));
+
+	Net.Proxy.DropAtoB = [](const P::Pkt &pkt) { return true; };
+	Net.A.Close();
+	Net.Proxy.Pump();
+	Net.Proxy.DropAtoB = nullptr;
+	EXPECT_TRUE(Net.EventsB.Disconnected.empty());
+
+	UDPEvents EventsA2;
+	C4NetIOUDP A2;
+	uint16_t Port = 0;
+	A2.SetCallback(&EventsA2);
+	ASSERT_TRUE(InitUDPOnFreePort(A2, Port));
+	ASSERT_TRUE(A2.Connect(Net.AddrToB));
+	ASSERT_TRUE(RunUntil(Net.Proxy, A2, Net.B, [&] { return !EventsA2.Connected.empty() && Net.EventsB.Connected.size() == 2; }, P::kLimit));
+	EXPECT_EQ(Net.EventsB.Disconnected.size(), 1u);
+	ASSERT_TRUE(A2.Send(C4NetIOPacket("again", 5, false, Net.AddrToB)));
+	ASSERT_TRUE(Net.B.Send(C4NetIOPacket("hello", 5, false, Net.EventsB.Connected.back())));
+	EXPECT_TRUE(RunUntil(Net.Proxy, A2, Net.B, [&] { return !EventsA2.Packets.empty() && Net.EventsB.Packets.size() == 4; }, P::kLimit));
+	EXPECT_EQ(Net.EventsB.Packets.back().second, "again");
+	EXPECT_TRUE(EventsA2.Disconnected.empty());
+}
+
+// A peer that missed more than we keep can never catch up. That connection has
+// to be closed.
+TEST_F(C4NetIOTest, UDPStarvation)
+{
+	typedef ProxiedUDPPair P;
+	P Net;
+	ASSERT_TRUE(Net.Init());
+	ASSERT_TRUE(Net.Connect());
+	Net.Proxy.DropAtoB = [](const P::Pkt &pkt) { return P::GetID(pkt) == P::ID_Data; };
+	for (int i = 0; i < 10100; ++i) // (iMaxOPacketBacklog = 10000)
+	{
+		ASSERT_TRUE(Net.A.Send(C4NetIOPacket("x", 1, false, Net.AddrToB)));
+		if (i % 100 == 0) Net.Proxy.Pump();
+	}
+	Net.Proxy.Pump();
+	Net.Proxy.DropAtoB = nullptr;
+	ASSERT_TRUE(Net.A.Send(C4NetIOPacket("x", 1, false, Net.AddrToB)));
+	EXPECT_TRUE(Net.Run([&] { return !Net.EventsA.Disconnected.empty() && !Net.EventsB.Disconnected.empty(); }));
+	EXPECT_TRUE(Net.EventsB.Packets.empty());
 }
 
 // Verify that when C4NetIOUDP runs inside StdSchedulerThread (sleeping idle on

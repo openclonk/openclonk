@@ -845,6 +845,12 @@ protected:
 
 		unsigned int iMCAckPacketCounter;
 
+		// highest number of our packets the peer acknowledged
+		unsigned int iAckedOPacketCounter{0};
+		// packet number the peer started this connection with, and since when it works
+		unsigned int iConnIPacketNr{0};
+		C4TimeMilliseconds tConnected{C4TimeMilliseconds::NegativeInfinity};
+
 		// output critical section
 		CStdCSec OutCSec;
 
