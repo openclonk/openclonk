@@ -217,6 +217,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/gui/C4UpperBoard.h
 	src/landscape/fow/C4FoW.h
 	src/landscape/fow/C4FoWAmbient.h
+	src/landscape/fow/C4FoWAmbientMap.h
 	src/landscape/fow/C4FoWRegion.h
 	src/landscape/C4Landscape.h
 	src/landscape/C4LandscapeRender.h
@@ -395,6 +396,7 @@ set(OC_CLONK_SOURCES
 	src/gui/C4Startup.cpp
 	src/landscape/fow/C4FoW.cpp
 	src/landscape/fow/C4FoWAmbient.cpp
+	src/landscape/fow/C4FoWAmbientMap.cpp
 	src/landscape/fow/C4FoWRegion.cpp
 	src/landscape/C4Landscape.cpp
 	src/landscape/C4LandscapeRender.cpp

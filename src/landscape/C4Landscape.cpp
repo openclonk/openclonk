@@ -3952,12 +3952,12 @@ int32_t C4Landscape::GetBackPlacement(int32_t x, int32_t y) const // get landsca
 	return p->Pix2Place[GetBackPix(x, y)];
 }
 
-bool C4Landscape::GetLight(int32_t x, int32_t y)
+bool C4Landscape::GetLight(int32_t x, int32_t y) const
 {
 	return GetBackPix(x, y) == 0 || p->Pix2Light[GetPix(x, y)];
 }
 
-bool C4Landscape::_GetLight(int32_t x, int32_t y)
+bool C4Landscape::_GetLight(int32_t x, int32_t y) const
 {
 	return _GetBackPix(x, y) == 0 || p->Pix2Light[_GetPix(x, y)];
 }
@@ -4082,6 +4082,9 @@ void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool
 	}
 	if (updateMatAndPixCnt)
 		ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part) { UpdateMatCnt(d, part, true); });
+	// Ambient light must not remember the SolidMasks, so update it before they return
+	if (pFoW)
+		ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part) { pFoW->Ambient.UpdateFromLandscape(*d, part); });
 	// Restore Solidmasks
 	C4Rect SolidMaskRect = BoundingBox;
 	if (pLandscapeRender)
@@ -4094,11 +4097,7 @@ void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool
 	ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part)
 	{
 		if (updateMatAndPixCnt) UpdatePixCnt(d, part);
-		if (pFoW)
-		{
-			pFoW->Invalidate(part);
-			pFoW->Ambient.UpdateFromLandscape(*d, part);
-		}
+		if (pFoW) pFoW->Invalidate(part);
 	});
 }
 

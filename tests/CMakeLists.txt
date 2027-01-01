@@ -95,6 +95,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     set(TESTS_SOURCES
         Blake2Test.cpp
         C4ControlPreSendTest.cpp
+        C4FoWAmbientMapTest.cpp
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
@@ -110,6 +111,10 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         TestLog.h
         UnicodeHandlingTest.cpp
         main.cpp
+        ../src/landscape/fow/C4FoWAmbientMap.cpp
+        ../src/landscape/fow/C4FoWAmbientMap.h
+        ../src/lib/C4Rect.cpp
+        ../src/lib/C4Rect.h
     )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
     set_property(TARGET "tests" PROPERTY FOLDER "Testing")
