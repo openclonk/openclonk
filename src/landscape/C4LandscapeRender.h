@@ -186,7 +186,7 @@ private:
 	                  const MetadataSurfaces &target, const GLint *units, C4ShaderCall &call);
 #ifdef OC_PLATFORM_WEB
 	MetadataTile *GetMetadataTile(int x, int y);
-	void DrawMetadataTiles(const C4TargetFacet &cgo, const C4FoWRegion *light, const GLint *units, C4ShaderCall &call);
+	void DrawMetadataTiles(const C4TargetFacet &cgo, int dx, int dy, const C4FoWRegion *light, const GLint *units, C4ShaderCall &call);
 #endif
 	bool InitMaterialTexture(C4TextureMap *pMap);
 	bool LoadShader(C4GroupSet *pGraphics, C4Shader& shader, const char* name, int ssc);
@@ -195,7 +195,7 @@ private:
 	void ClearShaders();
 	bool LoadScaler(C4GroupSet *pGraphics);
 
-	int CalculateScalerBitmask(int x, int y, C4Rect To, C4Landscape *pSource);
+	int CalculateScalerBitmask(int cx, int cy, C4Landscape *pSource);
 
 	int32_t LookupTextureTransition(const char *szFrom, const char *szTo);
 	void AddTextureTransition(const char *szFrom, const char *szTo);

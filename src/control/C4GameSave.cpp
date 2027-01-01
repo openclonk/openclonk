@@ -18,6 +18,7 @@
 #include "C4Include.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
+#include "config/C4Reloc.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "control/C4GameSave.h"
@@ -101,9 +102,11 @@ bool C4GameSave::SaveCore()
 		// keep if assigned already (e.g., when doing a record of a savegame)
 		if (rC4S.Head.Origin.empty())
 		{
-			std::string origin = C4Game::Active().ScenarioFilename;
-			C4Config::Active().ForceRelativePath(&origin);
-			rC4S.Head.Origin = origin;
+			rC4S.Head.Origin = C4Game::Active().ScenarioFilename;
+			if (rC4S.Head.SaveGame)
+				rC4S.Head.Origin = C4Application::Instance().Reloc.ResolveScenarioOrigin(rC4S.Head.Origin);
+			else
+				C4Config::Active().ForceRelativePath(&rC4S.Head.Origin);
 		}
 	}
 	else if (GetClearOrigin())

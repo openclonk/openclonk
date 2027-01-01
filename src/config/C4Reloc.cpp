@@ -188,6 +188,54 @@ bool C4Reloc::Open(C4Group& group, const char* filename) const
 	return false;
 }
 
+// Saves contain the scenario itself, but may still need definitions and other
+// resources from its parent folder. Resolve that folder before registering it.
+std::string C4Reloc::ResolveScenarioOrigin(const std::string &filename) const
+{
+	// On save, keep the complete path within a data root (including --data).
+	// A scenario launched from outside may still have a link under user data.
+	std::string origin = filename;
+	if (IsGlobalPath(filename.c_str()))
+	{
+		for (const auto &path : Paths)
+		{
+			std::string root = path.strBuf;
+			AppendBackslash(root);
+			const char *relative = GetRelativePathS(filename.c_str(), root.c_str());
+			if (relative != filename.c_str()) return relative;
+		}
+		C4Config::Active().ForceRelativePath(&origin);
+	}
+
+	auto parent = origin;
+	if (!TruncatePath(&parent) || !SEqualNoCase(GetExtension(parent.c_str()), "ocf")) return origin;
+
+	// Try the longest path first. Use group lookup so packed folders work too.
+	for (size_t start = 0; start < parent.size(); )
+	{
+		C4Group group;
+		if (Open(group, parent.c_str() + start)) return origin.substr(start);
+		const auto separator = parent.find(DirectorySeparator, start);
+		if (separator == std::string::npos) break;
+		start = parent.find_first_not_of(DirectorySeparator, separator);
+	}
+
+	// Older saves omitted plain directories above the first .ocf. Only restore
+	// a missing prefix if a single user subdirectory has the original scenario.
+	if (GetC4Filename(origin.c_str()) != origin.c_str()) return origin;
+	std::string match;
+	const auto &user = C4Config::Active().General.UserDataPath;
+	for (DirectoryIterator dir(user.c_str()); *dir; ++dir)
+	{
+		if (*GetExtension(*dir) || !DirectoryExists(*dir)) continue;
+		C4Group scenario;
+		if (!scenario.Open((std::string(*dir) + DirSep + origin).c_str())) continue;
+		if (!match.empty()) return origin;
+		match = std::string(GetFilename(*dir)) + DirSep + origin;
+	}
+	return match.empty() ? origin : match;
+}
+
 std::optional<std::string> C4Reloc::LocateItem(const char* filename) const
 {
 	if (IsGlobalPath(filename))

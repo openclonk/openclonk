@@ -24,7 +24,7 @@
         <param>
           <type>int</type>
           <name>level</name>
-          <desc>Size of the smoke.</desc>
+          <desc>Size of the smoke. Defaults to 10 if omitted. Zero or negative values produce no smoke.</desc>
         </param>
       </params>
     </syntax>
