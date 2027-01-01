@@ -20,6 +20,7 @@
 #include "C4Version.h"
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
+#include "c4group/C4ZipArchive.h"
 
 C4Config *GetCfg();
 
@@ -243,6 +244,7 @@ void C4UpdatePackageCore::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(UpGrpCnt, "TargetCount", 0));
 	pComp->Value(mkNamingAdapt(toC4CArrU(GrpChks1), "GrpChks1"));
 	pComp->Value(mkNamingAdapt(GrpChks2, "GrpChks2", 0u));
+	pComp->Value(mkNamingAdapt(TargetZip, "TargetZip", false));
 }
 
 bool C4UpdatePackageCore::Load(C4Group &hGroup)
@@ -380,6 +382,10 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 
 	if (GrpUpdate)
 	{
+		// The new version is a ZIP file, but the installed one still has the old format: convert it
+		if (TargetZip && !C4ZipArchive::IsZipFile(strTarget))
+			if (!C4Group_ExplodeDirectory(strTarget) || !C4Group_PackDirectoryZip(strTarget))
+				return false;
 		// check the result
 		uint32_t iResChks;
 		if (!GetFileCRC(strTarget, &iResChks))
@@ -624,6 +630,9 @@ bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, con
 	if (Group1.HasPackedMother()) { WriteLog("Error: source group %s must not have a packed mother group!\n", strFile1); return false; }
 	if (Group2.HasPackedMother()) { WriteLog("Error: target group %s must not have a packed mother group!\n", strFile2); return false; }
 
+	// The updated file must match the target group byte by byte. Old packs can be converted to ZIP, but not back.
+	if (Group1.IsZip() && !Group2.IsZip()) { WriteLog("Error: cannot update ZIP group %s to a target group in the old format!\n", strFile1); return false; }
+
 	// create/open update-group
 	C4GroupEx UpGroup;
 	if (!UpGroup.Open(strUpdateFile, true)) { WriteLog("Error: could not open %s!\n", strUpdateFile); return false; }
@@ -642,6 +651,7 @@ bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, con
 		Name = FormatString("%s Update", GetFilename(strFile1));
 	DestPath = strFile1;
 	GrpUpdate = true;
+	TargetZip = Group2.IsZip();
 	if (!GetFileCRC(strFile1, &GrpChks1[UpGrpCnt]))
 		{ WriteLog("Error: could not calc checksum for %s!\n", strFile1); return false; }
 	if (!GetFileCRC(strFile2, &GrpChks2))

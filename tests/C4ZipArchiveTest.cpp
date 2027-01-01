@@ -9,6 +9,7 @@
 
 #include <C4Include.h>
 #include "c4group/C4Group.h"
+#include "c4group/C4Update.h"
 #include "c4group/C4ZipArchive.h"
 #include "platform/StdFile.h"
 
@@ -470,4 +471,65 @@ TEST(C4ZipArchiveTest, OverwriteZipAfterCloseReleasesHandles)
 	C4Group g2;
 	ASSERT_TRUE(g2.Open(zip_path.c_str()));
 	EXPECT_EQ(g2.LoadEntryString("A.txt"), std::optional<std::string>("second"));
+}
+
+TEST(C4ZipArchiveTest, EmptyLegacyGroup)
+{
+	TempDirGuard tmp("empty_legacy");
+	std::string path = tmp.sub("Empty.ocd");
+	C4Group grp;
+	ASSERT_TRUE(grp.Open(path.c_str(), true));
+	ASSERT_TRUE(grp.Close());
+	ASSERT_TRUE(grp.Open(path.c_str()));
+	EXPECT_EQ(grp.EntryCount(), 0);
+}
+
+// Update packages must recreate the target file byte by byte. A pack in the old format becomes a ZIP file if the target is one.
+TEST(C4ZipArchiveTest, UpdatePackagesBetweenFormats)
+{
+	TempDirGuard tmp("update");
+	C4Group_SetSortList(C4CFN_FLS);
+	C4Group_SetTempPath((tmp.str() + DirectorySeparator).c_str());
+	const fs::path v1 = tmp.path() / "v1" / "Pack.ocd", v2 = tmp.path() / "v2" / "Pack.ocd";
+	for (const fs::path &dir : { v1, v2 })
+	{
+		WriteTextFile(dir / "Keep.txt", "unchanged");
+		WriteTextFile(dir / "Child.ocd" / "DefCore.txt", "[DefCore]");
+		WriteTextFile(dir / "Child.ocd" / "Script.c", dir == v1 ? "// version 1" : "// version 2");
+	}
+	WriteTextFile(v1 / "Removed.ocd" / "Script.c", "// removed");
+	WriteTextFile(v2 / "Added.ocd" / "Script.c", "// added");
+
+	// MakeUpdate writes Update.log to the working directory
+	const fs::path old_cwd = fs::current_path();
+	fs::current_path(tmp.path());
+	auto pack = [](const fs::path &dir, const std::string &to, bool zip)
+	{
+		return zip ? C4Group_PackDirectoryToZip(dir.string().c_str(), to.c_str()) : C4Group_PackDirectoryTo(dir.string().c_str(), to.c_str());
+	};
+	for (bool from_zip : { false, true })
+		for (bool to_zip : { false, true })
+		{
+			SCOPED_TRACE(std::string(from_zip ? "zip" : "legacy") + " to " + (to_zip ? "zip" : "legacy"));
+			EraseItem("Installed.ocd"); EraseItem("New.ocd"); EraseItem("Update.ocu");
+			EXPECT_TRUE(pack(v1, "Installed.ocd", from_zip));
+			EXPECT_TRUE(pack(v2, "New.ocd", to_zip));
+			const auto installed = ReadBinaryFile("Installed.ocd");
+			{
+				C4UpdatePackage update;
+				EXPECT_EQ(update.MakeUpdate("Installed.ocd", "New.ocd", "Update.ocu", "Test"), to_zip || !from_zip);
+			}
+			if (from_zip && !to_zip)
+			{
+				EXPECT_FALSE(FileExists("Update.ocu"));
+				EXPECT_EQ(ReadBinaryFile("Installed.ocd"), installed);
+				continue;
+			}
+			C4Group package;
+			EXPECT_TRUE(package.Open("Update.ocu"));
+			EXPECT_TRUE(C4Group_ApplyUpdate(package, 0));
+			package.Close();
+			EXPECT_EQ(ReadBinaryFile("Installed.ocd"), ReadBinaryFile("New.ocd"));
+		}
+	fs::current_path(old_cwd);
 }

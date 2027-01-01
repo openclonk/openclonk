@@ -63,7 +63,9 @@ def provide_data(build_dir):
 	link(planet, os.path.join(build_dir, 'planet'))
 
 
-def run(server, seed, length, timeout=300):
+def play(server, seed, length, data=None, timeout=300):
+	"""Run ProfileSlice until it is done or cannot be loaded, return the log.
+	data: folder with the game data and the scenario, instead of the usual places."""
 	userdata = tempfile.mkdtemp(prefix='oc-ci-')
 	config = os.path.join(userdata, 'config.txt')
 	with open(config, 'w') as f:
@@ -72,27 +74,33 @@ def run(server, seed, length, timeout=300):
 	log_path = os.path.join(userdata, 'server.log')
 	args = [server, '--unthrottled', '--config=' + config, '--language=US',
 	        '--seed=%d' % seed, '--scenpar=Length=%d' % length,
-	        os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')]
+	        os.path.join(data or os.path.join(SRC, 'planet'), 'Tests.ocf', 'ProfileSlice.ocs')]
+	env = dict(os.environ, OC_SYSTEM_DATA_PATH=data) if data else None
 	with open(log_path, 'w') as log:
 		# The server quits when stdin closes, so keep a pipe open.
-		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, env=env)
 		deadline = time.time() + timeout * TIMEOUT_SCALE
 		text = ''
 		while time.time() < deadline:
 			time.sleep(1)
 			with open(log_path, errors='replace') as f:
 				text = f.read()
-			if 'ProfileSlice: done' in text or proc.poll() is not None:
+			if 'ProfileSlice: done' in text or 'FATAL ERROR' in text or proc.poll() is not None:
 				break
 		proc.kill()
 		proc.wait()
 	keep_log(log_path, 'checksum-%d-%d' % (seed, length))
+	shutil.rmtree(userdata, ignore_errors=True)
+	if time.time() >= deadline:
+		text += '\n*** timed out after %ds' % (timeout * TIMEOUT_SCALE)
+	return text
+
+
+def run(*args, **kwargs):
+	text = play(*args, **kwargs)
 	match = re.search(r'ProfileSlice: checksum=(\d+)', text)
 	if not match:
 		print(text[-3000:])
-		if time.time() >= deadline:
-			print('*** timed out after %ds' % (timeout * TIMEOUT_SCALE))
-	shutil.rmtree(userdata, ignore_errors=True)
 	return int(match.group(1)) if match else None
 
 

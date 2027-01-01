@@ -11,6 +11,10 @@ processes and talk over TCP/UDP on localhost:
   dynamic savegame and sends it to the client together with the other
   resources) and plays on to the end.
 
+The host plays the scenario out of a ZIP-packed folder, the format of the game
+data in releases. The clients have the folder without the scenario, so they
+download the scenario from the host.
+
 The host and every client that stays to the end must log the same
 ProfileSlice checksum, none may log a desync ("Synchronization loss") or
 another error, and all processes must shut down by themselves.
@@ -46,6 +50,7 @@ usage: ci_network.py <build dir>
 """
 import os
 import random
+import re
 import shutil
 import socket
 import subprocess
@@ -82,6 +87,8 @@ TIMEOUT = 120 * TIMEOUT_SCALE
 
 DESYNC_LINES = ['Synchronization loss']
 SHUTDOWN_LINE = 'Engine shut down.'
+# Written to OpenClonk.log only
+DOWNLOAD_LINE = re.compile(r'Packed\.ocf.ProfileSlice\.ocs received')
 
 
 def free_ports(count):
@@ -238,6 +245,9 @@ def check(processes, host, lobby, leaver, joiner):
 		errors = ERROR_LINE.findall(text) + [line for line in DESYNC_LINES if line in text]
 		if errors:
 			problems.append('%s: %d error(s), first: %s' % (p.name, len(errors), errors[0]))
+	for p in lobby + [joiner]:
+		if not DOWNLOAD_LINE.search(p.text(p.full_log_path)):
+			problems.append('%s: did not download the scenario' % p.name)
 	# The lobby clients take part from the start, the runtime joiner does not.
 	for p in lobby:
 		if 'ProfileSlice: start' not in texts[p.name]:
@@ -272,6 +282,14 @@ def main():
 	processes = [Process(server, c4group, root, name, ports[2 * i], ports[2 * i + 1], refserver, name != 'host')
 	             for i, name in enumerate(names)]
 	host, lobby, joiner = processes[0], processes[1:4], processes[4]
+	# In the user data folder of the host: the clients could open any other path on
+	# the same machine themselves.
+	folder = os.path.join(host.userdata, 'Packed.ocf')
+	scenario = os.path.join(folder, os.path.basename(SCENARIO))
+	shutil.copytree(SCENARIO, scenario)
+	subprocess.run([c4group, folder, '-pz'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+	for p in processes[1:]:
+		os.mkdir(os.path.join(p.userdata, 'Packed.ocf'))
 	leaver = lobby[-1]
 	problems = []
 	try:
@@ -279,7 +297,7 @@ def main():
 		host.start(['--lobby=%d' % LOBBY_SECONDS, '--runtimejoin', '--seed=%d' % SEED,
 		            '--scenpar=Length=%d' % LENGTH, '--scenpar=Speed=%d' % HOST_SPEED,
 		            '--scenpar=WaitForJoin=%d' % WAIT_FOR_JOIN_SPEED,
-		            '--quit-after-frames=%d' % HOST_END_FRAME, SCENARIO])
+		            '--quit-after-frames=%d' % HOST_END_FRAME, scenario])
 		if not host.wait_for('Awaiting participants', deadline):
 			problems.append('host did not open the lobby')
 		else:

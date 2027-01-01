@@ -14,7 +14,7 @@ cmake --build out/wasm --target web-assets
 
 The final command builds `openclonk.mjs` and `openclonk.wasm` and stages the launcher and game packs under `out/wasm/web`. It uses native asset tools from the same checkout. CMake selects the browser paths when its target system is Emscripten. Configure with `-DOC_WEB_INCLUDE_MUSIC=OFF` to omit the optional music pack, or `-DAudio_TK=none` for a silent engine. `-DCMAKE_BUILD_TYPE=Debug` enables Emscripten assertions.
 
-The packer checks the produced C4Group streams and case-exact required entries with the native tools and Python, then hashes the archive bytes. It publishes `asset-manifest.json` after staging the packs and shell. Each pack gets the URL `assets/<buildId>/<path>`. The manifest carries `version: 1`, `buildId`, and `entries` with `path`, `size`, `sha256`, and `required`. The build ID hashes an index of the entries sorted by path.
+The packer builds each game pack as a ZIP archive and checks it and its case-exact required entries with Python, then hashes the archive bytes. It publishes `asset-manifest.json` after staging the packs and shell. Each pack gets the URL `assets/<buildId>/<path>`. The manifest carries `version: 1`, `buildId`, and `entries` with `path`, `size`, `sha256`, and `required`. The build ID hashes an index of the entries sorted by path.
 
 For a local run, serve the staged directory and open `http://127.0.0.1:8000/`. Loopback qualifies as a browser secure context. Choose a tutorial or Sandbox, create or import a player, and press Start. You can import a packed scenario or saved game through the launcher.
 

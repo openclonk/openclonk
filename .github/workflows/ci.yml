@@ -54,6 +54,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Packed game data
+        run: python3 tools/ci_packs.py build 42:1:373546
       - name: Test scenarios
         run: python3 tools/ci_scenarios.py --write-values=sync-values-linux.txt build
       - name: Upload sync values
@@ -234,6 +236,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Packed game data
+        run: python3 tools/ci_packs.py build 42:1:373546
       - name: Test scenarios
         run: python3 tools/ci_scenarios.py --write-values=sync-values-macos.txt build
       - name: Upload sync values
@@ -288,6 +292,8 @@ jobs:
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check
         run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')
+      - name: Packed game data
+        run: python tools/ci_packs.py build 42:1:373546
       - name: Test scenarios
         run: python tools/ci_scenarios.py --write-values=sync-values-windows.txt build
       - name: Upload sync values
