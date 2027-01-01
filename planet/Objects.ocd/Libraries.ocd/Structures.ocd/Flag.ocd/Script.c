@@ -24,6 +24,9 @@
 // A static variable is used to keep track of all flags.
 static LIB_FLAG_FlagList;
 
+// The last hostility or team change and the state of all flags for which they have been redrawn.
+static LIB_FLAG_LastAllianceChange;
+
 // Radius of new flag of this type, unless overwritten by SetFlagRadius().
 local DefaultFlagRadius = 200;
 
@@ -291,8 +294,9 @@ public func FindFlagsInRadius(object center_object, int radius, int owner)
 }
 
 // Refreshes the linked flags for this flags and also updates the linked flags of the flages linked to this flag.
+// If keep_network is set, the power network is only replaced if it does not consist of exactly these flags.
 // TODO: Maybe there is a need to update the links of the flags which were linked before but are not now.
-public func RefreshLinkedFlags()
+public func RefreshLinkedFlags(bool keep_network)
 {
 	// Debugging logs.
 	//Log("FLAG - RefreshLinkedFlags(): flag = %v", this);
@@ -350,12 +354,26 @@ public func RefreshLinkedFlags()
 	// Since the connected flags have been updated it is necessary to update the power helper as well.
 	// Create a new power network for ths flag since we don't know whether flag links have been lost.
 	// We then just possibly remove the old ones if they exist.
-	SetPowerHelper(GetPowerSystem()->CreateNetwork(), true, false);
+	if (!keep_network || !HasOwnPowerNetwork())
+		SetPowerHelper(GetPowerSystem()->CreateNetwork(), true, false);
 	// Now merge all networks into the newly created network.
 	GetPowerSystem()->RefreshAllPowerNetworks();
 	// Debugging logs.
 	//LogFlags();
 	return;
+}
+
+// Returns whether this flag shares a power network with all of its linked flags and no others.
+private func HasOwnPowerNetwork()
+{
+	var network = GetPowerHelper();
+	if (!network)
+		return false;
+	for (var flag in LIB_FLAG_FlagList)
+		if (flag && flag != this)
+			if ((flag->~GetPowerHelper() == network) != (GetIndexOf(lib_flag.linked_flags, flag) != -1))
+				return false;
+	return true;
 }
 
 // Copy the linked flags from another flag (from) and its flaglist.
@@ -396,11 +414,11 @@ protected func OnHostilityChange(int player1, int player2, bool hostile, bool ol
 	// Debugging logs.
 	//Log("FLAG - OnHostilityChange(): flag = %v, player1 = %d, player2 = %d, hostile = %v, old_hostility = %v", this, player1, player2, hostile, old_hostility);
 	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
+	RedrawForAllianceChange(["OnHostilityChange", player1, player2, hostile, old_hostility]);
 	// Refresh the ownership of the flag's surroundings.
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag.
-	RefreshLinkedFlags();
+	RefreshLinkedFlags(true);
 	return _inherited(player1, player2, hostile, old_hostility);
 }
 
@@ -410,12 +428,28 @@ protected func OnTeamSwitch(int player, int new_team, int old_team)
 	// Debugging logs.
 	//Log("FLAG - OnTeamSwitch(): flag = %v, player = %d, new_team = %d, old_team = %d", this, player, new_team, old_team);
 	// Redraw radiuses of all flags.
-	RedrawAllFlagRadiuses();
+	RedrawForAllianceChange(["OnTeamSwitch", player, new_team, old_team]);
 	// Refresh the ownership of the flag's surroundings.
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag.
-	RefreshLinkedFlags();		
+	RefreshLinkedFlags(true);
 	return _inherited(player, new_team, old_team, ...);
+}
+
+// All flags receive the callback for a hostility or team change one after another. Only redraw
+// for the first one, unless the flags have changed since. Redrawing may do so itself, because it
+// increases equal construction times.
+private func RedrawForAllianceChange(array change)
+{
+	PushBack(change, FrameCounter());
+	for (var flag in LIB_FLAG_FlagList)
+		if (flag)
+			PushBack(change, [flag, flag->GetOwner(), flag->GetX(), flag->GetY(), flag->~GetFlagRadius(), flag->GetFlagConstructionTime()]);
+	if (DeepEqual(LIB_FLAG_LastAllianceChange, change))
+		return;
+	LIB_FLAG_LastAllianceChange = change;
+	RedrawAllFlagRadiuses();
+	return;
 }
 
 

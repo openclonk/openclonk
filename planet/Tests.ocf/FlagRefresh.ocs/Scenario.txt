@@ -1,0 +1,13 @@
+[Head]
+Title=Flag refresh
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapWidth=160
+MapHeight=80
+MapZoom=10
+TopOpen=1
+BottomOpen=1
