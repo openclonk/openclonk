@@ -250,6 +250,9 @@ private:
 	using TimePoint = Clock::time_point;
 	using Duration = std::chrono::microseconds;
 
+	// A frame may be drawn this much before it is due
+	static constexpr Duration RenderTolerance{500};
+
 	uint32_t iGameTickDelay{26};
 	bool initialized{false};
 	bool lastSimAdvanced{false};

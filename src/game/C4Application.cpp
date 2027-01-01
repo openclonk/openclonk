@@ -1703,7 +1703,7 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::ComputeWaitDuration() c
 	}
 	else if (renderInterval != Duration::max())
 	{
-		Duration renderRemaining = std::chrono::duration_cast<Duration>(nextRenderTime - now);
+		Duration renderRemaining = std::chrono::duration_cast<Duration>(nextRenderTime - now) - RenderTolerance;
 		if (renderRemaining < Duration::zero()) renderRemaining = Duration::zero();
 		if (renderRemaining < waitUs) waitUs = renderRemaining;
 	}
@@ -1718,24 +1718,22 @@ C4TimeMilliseconds C4ApplicationGameTimer::GetNextTick(C4TimeMilliseconds tNow)
 	{
 		return tNow;
 	}
-#ifdef _WIN32
-	// On Windows with a high-resolution waitable timer, let the kernel timer wake
-	// WaitForMultipleObjects cleanly instead of triggering early via integer ms truncation.
-	if (hWaitableTimer)
-	{
-		return tNow + static_cast<uint32_t>((waitUs.count() + 999) / 1000);
-	}
-#endif
-	// Within 0.5 ms of deadline: wake immediately so we don't oversleep by a whole OS tick
-	if (waitUs.count() <= 500)
-	{
-		return tNow;
-	}
-	return tNow + static_cast<uint32_t>(waitUs.count() / 1000);
+	// Never wake up early, that would spin until the deadline. Waking up to 1 ms late does not
+	// slow the game down because Execute accumulates the real time. On Windows, the
+	// high-resolution waitable timer normally wakes us before this.
+	return tNow.AfterWait(waitUs);
 }
 
 bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 {
+#ifndef USE_CONSOLE
+	// Handle the input that arrived while waiting now, not one frame later
+	if (GetTargetRenderInterval() > Duration::zero())
+	{
+		C4Application::Instance().FlushMessages();
+	}
+#endif
+
 	// Drain any pending NextTick() wakeup signal
 	CheckAndReset();
 	const bool forceTick = bForceNextTick.exchange(false, std::memory_order_acq_rel);
@@ -1844,7 +1842,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		: 1.0f;
 
 	const Duration renderInterval = GetTargetRenderInterval();
-	const bool renderDue = (renderInterval == Duration::zero()) || (now + Duration(500) >= nextRenderTime);
+	const bool renderDue = (renderInterval == Duration::zero()) || (now + RenderTolerance >= nextRenderTime);
 
 	if (renderDue)
 	{

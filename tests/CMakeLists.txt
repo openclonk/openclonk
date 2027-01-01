@@ -103,6 +103,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4ZipArchiveTest.cpp
         DirectExecTest.cpp
         StdFileTest.cpp
+        StdSchedulerTest.cpp
         StdStringTest.cpp
         StdUniquePtrAdaptTest.cpp
         StringSerializationTest.cpp
