@@ -21,6 +21,7 @@
 
 #include "network/C4InteractiveThread.h"
 #include "platform/StdScheduler.h"
+#include "platform/StdSync.h"
 
 #ifdef __APPLE__
 #import <CoreFoundation/CoreFoundation.h>
@@ -64,7 +65,8 @@ private:
 
 #ifdef HAVE_SYS_INOTIFY_H
 	int fd;
-	std::map<int, const char *> watch_descriptors;
+	CStdCSec WatchCSec; // directories are added by the main thread and looked up by the interactive thread
+	std::map<int, std::string> watch_descriptors;
 #elif defined(_WIN32)
 
 	HANDLE hEvent;
