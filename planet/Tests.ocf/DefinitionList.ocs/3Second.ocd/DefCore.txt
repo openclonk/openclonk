@@ -1,0 +1,8 @@
+[DefCore]
+id=DefListTest_Second
+Version=8,0
+Category=C4D_Object
+Width=8
+Height=8
+Offset=-4,-4
+Value=770103

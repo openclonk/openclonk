@@ -2755,7 +2755,7 @@ bool C4Game::ReloadDef(C4ID id)
 		// better update everything :)
 		for (C4Object *obj : Objects)
 		{
-			if (obj->id == id)
+			if (obj->Status && obj->id == id)
 			{
 				obj->UpdateFace(true);
 			}

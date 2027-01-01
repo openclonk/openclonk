@@ -1,0 +1,6 @@
+[Head]
+Title=Definition list
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd

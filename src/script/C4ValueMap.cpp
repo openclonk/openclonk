@@ -61,7 +61,7 @@ void C4ValueMapData::Reset()
 	if (pNames) UnRegister();
 	pNames = nullptr;
 	// free data
-	pData.reset();
+	pData.clear();
 }
 
 void C4ValueMapData::ResetContent()
@@ -71,7 +71,7 @@ void C4ValueMapData::ResetContent()
 		ReAllocList();
 	else
 	{
-		pData.reset();
+		pData.clear();
 	}
 }
 
@@ -138,7 +138,7 @@ void C4ValueMapData::UnRegister()
 	bTempNameList = false;
 
 	// delete data array
-	pData.reset();
+	pData.clear();
 }
 
 C4ValueMapNames *C4ValueMapData::CreateTempNameList()
@@ -170,7 +170,7 @@ void C4ValueMapData::ReAllocList()
 	}
 
 	// create new one (deletes old array)
-	pData = std::make_unique<C4Value[]>(pNames->iSize);
+	pData = std::vector<C4Value>(pNames->iSize);
 
 	// ok...
 }
@@ -186,11 +186,11 @@ void C4ValueMapData::OnNameListChanged(const std::vector<std::string> &OldNames)
 	// this function does not use ReAllocList because the old values
 	// have to be hold.
 
-	// save pointer on old data
-	std::unique_ptr<C4Value[]> pOldData = std::move(pData);
+	// save old data
+	std::vector<C4Value> pOldData = std::move(pData);
 
 	// create new data list
-	pData = std::make_unique<C4Value[]>(pNames->iSize);
+	pData = std::vector<C4Value>(pNames->iSize);
 
 	// (try to) copy data
 	int32_t i, j;
@@ -266,14 +266,14 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Data
 	std::vector<std::string> Names;
-	std::unique_ptr<C4Value[]> pNewValues;
+	std::vector<C4Value> pNewValues;
 	if (deserializing)
 	{
 		Names.resize(iValueCnt);
-		pNewValues = std::make_unique<C4Value[]>(iValueCnt);
+		pNewValues.resize(iValueCnt);
 	}
 	std::vector<std::string> &rNames = !deserializing ? pNames->pNames : Names;
-	C4Value *pValues = !deserializing ? pData.get() : pNewValues.get();
+	C4Value *pValues = !deserializing ? pData.data() : pNewValues.data();
 	// Compile
 	for (int32_t i = 0; i < iValueCnt; i++)
 	{
@@ -300,6 +300,9 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 // *** C4ValueMapNames ***
 
+// Lists up to this size are searched directly
+static const int32_t MaxUnindexedNames = 16;
+
 C4ValueMapNames::C4ValueMapNames() = default;
 
 C4ValueMapNames::C4ValueMapNames(const C4ValueMapNames& NamesToCopy)
@@ -325,6 +328,7 @@ void C4ValueMapNames::Reset()
 	// free name list
 	pNames.clear();
 	iSize = 0;
+	pIndex.reset();
 }
 
 void C4ValueMapNames::Register(C4ValueMapData *pData)
@@ -368,6 +372,8 @@ void C4ValueMapNames::ChangeNameList(std::vector<std::string> NewNames)
 	// set new list and size
 	pNames = std::move(NewNames);
 	iSize = pNames.size();
+	pIndex.reset();
+	IndexNames(0);
 
 	// call OnNameListChanged list for all "child" lists
 	C4ValueMapData *pAktData = pFirst;
@@ -391,10 +397,12 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 	if ((iNr=GetItemNr(pnName)) != -1)
 		return iNr;
 
-	// change list
-	std::vector<std::string> NewNames = pNames;
-	NewNames.emplace_back(pnName ? pnName : "");
-	ChangeNameList(std::move(NewNames));
+	// append to list; all other names keep their index, so the data lists only have to grow
+	pNames.emplace_back(pnName ? pnName : "");
+	++iSize;
+	IndexNames(iSize - 1);
+	for (C4ValueMapData *pAktData = pFirst; pAktData; pAktData = pAktData->pNext)
+		pAktData->pData.resize(iSize);
 
 	// return index to new element (simply last element)
 	return iSize-1;
@@ -403,8 +411,27 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 int32_t C4ValueMapNames::GetItemNr(const char *strName) const
 {
 	if (!strName) return -1;
+	if (pIndex)
+	{
+		NameIndex::const_iterator it = pIndex->find(std::string_view(strName));
+		return it != pIndex->end() ? it->second : -1;
+	}
 	for (int32_t i = 0; i < iSize; i++)
 		if (pNames[i] == strName)
 			return i;
 	return -1;
+}
+
+void C4ValueMapNames::IndexNames(int32_t iFirst)
+{
+	// The index is maintained here and not in GetItemNr, so that lookups stay free of side effects
+	if (iSize <= MaxUnindexedNames) return;
+	if (!pIndex)
+	{
+		pIndex = std::make_unique<NameIndex>();
+		iFirst = 0;
+	}
+	// for duplicate names, the first one counts
+	for (int32_t i = iFirst; i < iSize; i++)
+		pIndex->emplace(pNames[i], i);
 }
