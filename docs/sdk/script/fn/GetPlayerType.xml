@@ -42,10 +42,10 @@
     <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <code><funclink>GetPlayer</funclink>(player).Type</code>, see examples below.</remark>
     <examples>
       <example>
-        <code>protected func InitializePlayer(int player)
+        <code>protected func InitializePlayer(proplist player)
   {
   // Is it a script player?
-  if (GetPlayerType(player) == C4PT_Script)
+  if (player.Type == C4PT_Script)
     // then create an AI controller object for that player
     <funclink>CreateObject</funclink>(SomeAIController, 50,50, player);
 	return true;

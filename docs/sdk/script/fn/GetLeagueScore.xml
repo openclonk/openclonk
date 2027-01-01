@@ -12,15 +12,14 @@
       <rtype>int</rtype>
       <params>
         <param>
-          <type>proplist</type>
-          <name>player_id</name>
-          <desc>Player or ID whose score shall shall be returned.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID whose score shall be returned.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Returns the league score of the given player. This function can be used for custom scoring e.g. in competition leagues.</desc>
-    <remark>Pass a player reference or its ID.</remark>
     <related><funclink>GetLeagueProgressData</funclink><funclink>SetLeaguePerformance</funclink></related>
   </func>
   <author>Sven2</author><date>2014-04</date>

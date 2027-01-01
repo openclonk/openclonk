@@ -27,11 +27,11 @@
     <remark>In 9.0 OC this function was deprecated, because it can be called on a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;SetViewLocked(true)</code>.</remark>
     <examples>
       <example>
-        <code>func InitializePlayer(int plr)
+        <code>func InitializePlayer(proplist player)
 {
-  <funclink>SetPlayerZoomByViewRange</funclink>(plr, 1000, 0, PLRZOOM_LimitMin);
-  <funclink>SetPlayerZoomByViewRange</funclink>(plr, 1000, 0, PLRZOOM_LimitMax);
-  <funclink>GetPlayer</funclink>-&gt;SetViewLocked(true);
+  <funclink>SetPlayerZoomByViewRange</funclink>(player.ID, 1000, 0, PLRZOOM_LimitMin);
+  <funclink>SetPlayerZoomByViewRange</funclink>(player.ID, 1000, 0, PLRZOOM_LimitMax);
+  player-&gt;SetViewLocked(true);
   return true;
 }</code>
         <text>Code for a scenario script: Players can see exactly 1000 pixels wide around their Clonk and cannot scroll further.</text>

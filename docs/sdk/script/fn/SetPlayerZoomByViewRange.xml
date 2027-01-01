@@ -67,11 +67,11 @@
     <desc>Adjusts the zoom or zoom limit of all viewports of a player.</desc>
     <examples>
       <example>
-        <code>func InitializePlayer(int plr)
+        <code>func InitializePlayer(proplist player)
 {
-  SetPlayerZoomByViewRange(plr, 1000, 0, PLRZOOM_LimitMin);
-  SetPlayerZoomByViewRange(plr, 1000, 0, PLRZOOM_LimitMax);
-  <funclink>SetPlayerViewLock</funclink>(plr, true);
+  SetPlayerZoomByViewRange(player.ID, 1000, 0, PLRZOOM_LimitMin);
+  SetPlayerZoomByViewRange(player.ID, 1000, 0, PLRZOOM_LimitMax);
+  player-&gt;SetViewLocked(true);
   return true;
 }</code>
         <text>Code for a scenario script: Players can see exactly 1000 pixels wide around their Clonk and cannot scroll further.</text>

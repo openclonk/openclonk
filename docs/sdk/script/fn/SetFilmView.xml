@@ -21,9 +21,9 @@
     <desc>Sets film playback view to the specified player.</desc>
     <examples>
       <example>
-        <code>protected func InitializePlayer(int player)
+        <code>protected func InitializePlayer(proplist player)
 {
-	<funclink>if</funclink> (<funclink>GetPlayerName</funclink>(player) eq &quot;Camera&quot;) SetFilmView(player);
+	<funclink>if</funclink> (player.Name == &quot;Camera&quot;) SetFilmView(player.ID);
 }</code>
         <text>This scenario script sets the playback view of the recorded round to the player with the name "Camera".</text>
       </example>

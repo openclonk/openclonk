@@ -12,9 +12,9 @@
       <rtype>string</rtype>
       <params>
         <param>
-          <type>proplist</type>
-          <name>player_id</name>
-          <desc>Player or ID whose progress data shall be returned. Pass a player reference or its ID.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID whose progress data shall be returned.</desc>
         </param>
       </params>
     </syntax>

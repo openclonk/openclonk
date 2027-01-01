@@ -315,7 +315,7 @@
         </row>
         <row id="InitializePlayer">
           <literal_col>InitializePlayer</literal_col>
-          <col>int player</col>
+          <col>proplist player, int x, int y, proplist team, id extra_data</col>
           <col>Called in game goals, rules, or environment objects after the joining of a new player and before the corresponding call in the scenario script.</col>
         </row>
         <row id="SellTo">
@@ -335,17 +335,17 @@
         </row>
         <row id="Recruitment">
           <literal_col>Recruitment</literal_col>
-          <col>int player</col>
+          <col>proplist player</col>
           <col>When the objet is added to the crew of a player.</col>
         </row>
         <row id="RejectTeamSwitch">
           <literal_col>RejectTeamSwitch</literal_col>
-          <col>int player, int new_team</col>
+          <col>proplist player, proplist new_team</col>
           <col>Callback in game goal, rule, and environment objects and in the scenario script. If RejectTeamSwitch returns <code>true</code>, the team switch of a player can be prevented (see <funclink>SetPlayerTeam</funclink>).</col>
         </row>
         <row id="OnTeamSwitch">
           <literal_col>OnTeamSwitch</literal_col>
-          <col>int player, int new_team, int old_team</col>
+          <col>proplist player, proplist new_team, proplist old_team</col>
           <col>Callback in game goal, rule, and environment objects and in the scenario script. Called when a player has successfully switch from old_team to new_team (see <funclink>SetPlayerTeam</funclink>).</col>
         </row>
         <row id="OnCompletionChange">

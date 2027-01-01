@@ -73,7 +73,7 @@
 
         <row id="OnWealthChanged">
           <literal_col>OnWealthChanged</literal_col>
-          <col>int player</col>
+          <col>proplist player</col>
           <col>Called when the wealth of a player has changed.</col>
         </row>
 
