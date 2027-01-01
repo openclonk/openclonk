@@ -68,6 +68,7 @@ public func ControlUse(object clonk, int x, int y)
 
 public func UpdateSegmentOverlays()
 {
+	lib_rope_redraw = true;
 	for (var i = 1; i < GetLength(lib_rope_segments); i++)
 	{
 		lib_rope_segments[i]->SetGraphics("Line", GetID(), 2, 1);
@@ -289,13 +290,22 @@ private func RopeRemoved()
 public func UpdateLines()
 {
 	var oldangle = 0;
+	var changed = GetChangedSegments();
+	var left_end, right_end;
 	for (var i = 1; i < lib_rope_particle_count; i++)
 	{
+		if (!changed[i])
+		{
+			oldangle = left_end = right_end = nil;
+			continue;
+		}
+		// Calculate the angle to the previous segment and the angle of that segment.
+		var angle = Angle(lib_rope_particles[i].x, lib_rope_particles[i].y, lib_rope_particles[i - 1].x, lib_rope_particles[i - 1].y);
+		if (oldangle == nil)
+			oldangle = Angle(lib_rope_particles[i - 1].x, lib_rope_particles[i - 1].y, lib_rope_particles[i - 2].x, lib_rope_particles[i - 2].y);
+
 		// Update the position of the segment.
 		lib_rope_segments[i]->SetPosition(GetPartX(i), GetPartY(i));
-
-		// Calculate the angle to the previous segment.
-		var angle = Angle(lib_rope_particles[i].x, lib_rope_particles[i].y, lib_rope_particles[i - 1].x, lib_rope_particles[i - 1].y);
 		lib_rope_segments[i]->SetAngle(angle);
 
 		// Every segment does not have its own graphics, but the graphics of the previous segment (or achor for the first).
@@ -314,9 +324,10 @@ public func UpdateLines()
 			SetLineTransform(lib_rope_segments[i], -GetR(), GetX() * 1000 - GetPartX(i) * 1000, GetY() * 1000 - GetPartY(i) * 1000, 1000, 5);
 		}
 
-		// Draw the left line
-		var start = GetRopeConnectPosition(i, 0, 0, angle, oldangle);
+		// Draw the left line. It starts where the one of the previous segment ends.
+		var start = left_end ?? GetRopeConnectPosition(i, 0, 0, angle, oldangle);
 		var end   = GetRopeConnectPosition(i, 0, 1, angle, oldangle);
+		left_end = end;
 
 		var diff = Vec_Sub(end, start);
 		var diffangle = Vec_Angle(diff, [0, 0]);
@@ -326,8 +337,9 @@ public func UpdateLines()
 		SetLineTransform(lib_rope_segments[i], -diffangle, point[0] * 10 - GetPartX(i) * 1000, point[1] * 10 - GetPartY(i) * 1000, length, 2);
 
 		// Draw the right line
-		var start = GetRopeConnectPosition(i, 1, 0, angle, oldangle);
+		var start = right_end ?? GetRopeConnectPosition(i, 1, 0, angle, oldangle);
 		var end   = GetRopeConnectPosition(i, 1, 1, angle, oldangle);
+		right_end = end;
 		
 		var diff = Vec_Sub(end, start);
 		var diffangle = Vec_Angle(diff, [0, 0]);

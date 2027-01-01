@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>ConstrainRopeLength</title>
+    <category>Arithmetics</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>void</rtype>
+      <params>
+        <param>
+          <type>array</type>
+          <name>particles</name>
+          <desc>Array of proplists, one for each particle of the rope from start to end. Uses and changes the properties <code>x</code> and <code>y</code>; <code>mass</code> is the share with which the particle gives way (0 for fixed particles).</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>segment_length</name>
+          <desc>Maximum distance between neighbouring particles, in the same unit as their coordinates.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>last_length</name>
+          <desc>Maximum distance between the last two particles.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Runs one pass of the length constraint of Library_Rope: neighbouring particles which are too far apart are pulled together. Links shorter than the maximum are not changed. Call it several times for a stiffer rope. Two neighbouring particles which are too far apart must not both have a mass of 0.</desc>
+    <related>
+      <funclink>ConstrainRopeLandscape</funclink>
+    </related>
+  </func>
+</funcs>

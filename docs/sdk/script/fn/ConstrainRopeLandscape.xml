@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>ConstrainRopeLandscape</title>
+    <category>Arithmetics</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>void</rtype>
+      <params>
+        <param>
+          <type>array</type>
+          <name>particles</name>
+          <desc>Array of proplists, one for each particle of the rope from start to end. Uses the properties <code>x</code>, <code>y</code> (current position) and <code>oldx</code>, <code>oldy</code> (previous position), in global coordinates.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>precision</name>
+          <desc>Number of coordinate units per pixel.</desc>
+        </param>
+        <param>
+          <type>array</type>
+          <name>move_dirs</name>
+          <desc>Offsets <code>[x, y]</code> in pixels to try for a particle in solid material, nearest first. They point against the direction in which the particle moves.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Runs one pass of the landscape constraint of Library_Rope: particles in solid material are moved to the first free offset and their property <code>friction</code> is set to 1. If no offset is free, the particle returns to its previous position.</desc>
+    <related>
+      <funclink>ConstrainRopeLength</funclink>
+    </related>
+  </func>
+</funcs>
