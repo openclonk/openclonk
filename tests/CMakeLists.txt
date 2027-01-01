@@ -98,6 +98,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
+        C4Network2ResWindowTest.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
         C4ZipArchiveTest.cpp

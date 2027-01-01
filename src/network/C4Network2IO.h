@@ -20,6 +20,7 @@
 #include "network/C4Client.h"
 #include "network/C4InteractiveThread.h"
 #include "network/C4NetIO.h"
+#include "network/C4Network2ResWindow.h"
 
 #include <atomic>
 
@@ -258,6 +259,9 @@ protected:
 	PacketLogEntry *pPacketLog{nullptr};
 	CStdCSec PacketLogCSec;
 
+	// resource chunks requested from this peer (network thread)
+	C4Network2ResWindow ResWindow;
+
 	// list (C4Network2IO)
 	C4Network2IOConnection *pNext{nullptr};
 
@@ -281,6 +285,7 @@ public:
 	int       getIRate()      const { return iIRate; }
 	int       getORate()      const { return iORate; }
 	int       getPacketLoss() const { return iPacketLoss; }
+	C4Network2ResWindow &getResWindow() { return ResWindow; }
 	const char *getPassword() const { return Password.c_str(); }
 	bool      isConnSent()    const { return fConnSent; }
 	bool      isPeerAccepted() const { return fPeerAccepted; }
