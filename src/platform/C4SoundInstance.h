@@ -23,6 +23,11 @@
 
 class C4Object; 
 class C4SoundModifier;
+namespace C4SoundLoaders
+{
+	class SoundDecoder;
+	struct SoundInfo;
+}
 
 class C4SoundEffect
 {
@@ -42,8 +47,9 @@ public:
 	bool Load(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
 	bool LoadLazy(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
 	bool Load(uint8_t *pData, size_t iDataLen, bool fRaw=false); // load directly from memory
-	bool EnsureLoaded();
-	bool IsLazyFailed() const { return fLazyAttempted && !pSample; }
+	bool EnsureLoaded(); // decode now or start decoding on a thread; false if there is nothing to play
+	bool IsDecoding() const { return !!Decoder; }
+	bool IsLazyFailed() const { return fLazyAttempted && !pSample && !Decoder; }
 	void Execute();
 	C4SoundInstance *New(bool fLoop = false, int32_t iVolume = 100, C4Object *pObj = nullptr, int32_t iCustomFalloffDistance = 0, int32_t iPitch = 0, C4SoundModifier *modifier = nullptr);
 	C4SoundInstance *GetInstance(C4Object *pObj);
@@ -56,6 +62,9 @@ protected:
 	std::string LazyFilePath;
 	StdBuf LazyRawData;
 	bool fLazyAttempted{false};
+	std::unique_ptr<C4SoundLoaders::SoundDecoder> Decoder; // set while the sample is decoded on a thread
+	bool CreateSample(C4SoundLoaders::SoundInfo &info);
+	void FinishDecoding();
 	void AddInst(std::unique_ptr<C4SoundInstance> pInst);
 	void RemoveInst(C4SoundInstance *pInst);
 };
@@ -73,6 +82,7 @@ protected:
 	C4SoundEffect *pEffect{nullptr};
 	int32_t iVolume{0}, iPan{0}, iPitch{0}, iChannel{-1};
 	bool pitch_dirty{false};
+	bool fAwaitingSample{false}; // started, but silent until the effect is decoded
 	C4TimeMilliseconds tStarted;
 	int32_t iNearInstanceMax;
 	bool fLooping;
@@ -89,7 +99,7 @@ protected:
 	int32_t player;
 public:
 	C4Object *getObj() const { return pObj; }
-	bool isStarted() const { return iChannel != -1; }
+	bool isStarted() const { return iChannel != -1 || fAwaitingSample; }
 	void Clear();
 	bool Create(C4SoundEffect *pEffect, bool fLoop = false, int32_t iVolume = 100, C4Object *pObj = nullptr, int32_t iNearInstanceMax = 0, int32_t iFalloffDistance = 0, int32_t inPitch = 0, C4SoundModifier *modifier = nullptr);
 	bool CheckStart();

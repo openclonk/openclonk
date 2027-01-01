@@ -22,6 +22,7 @@
 #include "platform/C4SoundInstance.h"
 
 #include "game/C4Application.h"
+#include "game/C4Game.h"
 #include "game/C4Viewport.h"
 #include "lib/C4Random.h"
 #include "object/C4Object.h"
@@ -29,6 +30,11 @@
 #include "platform/C4SoundLoaders.h"
 
 using namespace C4SoundLoaders;
+
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(OC_PLATFORM_WEB)
+// Compressed sounds up to this size are decoded within about 3 ms, so they are not worth a thread
+static const size_t MaxImmediateDecodeSize = 16 * 1024;
+#endif
 
 C4SoundEffect::C4SoundEffect() = default;
 
@@ -40,6 +46,7 @@ C4SoundEffect::~C4SoundEffect()
 void C4SoundEffect::Clear()
 {
 	while (FirstInst) RemoveInst(FirstInst);
+	Decoder.reset();
 #if AUDIO_TK == AUDIO_TK_OPENAL
 	if (pSample) alDeleteBuffers(1, &pSample);
 #endif
@@ -135,10 +142,22 @@ bool C4SoundEffect::LoadLazy(const char *szFileName, C4Group &hGroup, const char
 
 bool C4SoundEffect::EnsureLoaded()
 {
-	if (pSample) return true;
+	if (pSample || Decoder) return true;
 	if (fLazyAttempted) return false;
 	if (LazyRawData.isNull() && LazyFilePath.empty()) return false;
 	fLazyAttempted = true;
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(OC_PLATFORM_WEB)
+	// Decoding a long sound here would freeze the running game, for all players in network games.
+	// Nobody notices the delay in menus and while loading, where Execute may not be called for a while.
+	if (C4Config::Active().Sound.RXSound && C4Game::HasActive() && C4Game::Active().IsRunning &&
+	    (LazyRawData.isNull() ? FileSize(LazyFilePath.c_str()) : LazyRawData.getSize()) > MaxImmediateDecodeSize)
+	{
+		Decoder = std::make_unique<SoundDecoder>(std::move(LazyRawData), std::move(LazyFilePath));
+		LazyRawData.Clear();
+		LazyFilePath.clear();
+		return true;
+	}
+#endif
 	std::string saved_name = std::move(Name);
 	bool ok = false;
 	if (!LazyRawData.isNull())
@@ -165,36 +184,52 @@ bool C4SoundEffect::Load(uint8_t *pData, size_t iDataLen, bool fRaw)
 	if (!C4Config::Active().Sound.RXSound) return false;
 
 	SoundInfo info;
-	for (SoundLoader* loader = SoundLoader::first_loader; loader; loader = loader->next)
-	{
-		if (loader->ReadInfo(&info, pData, iDataLen))
-		{
-			if (info.final_handle)
-			{
-				// loader supplied the handle specific to the sound system used; just assign to pSample
-				pSample = info.final_handle;
-			}
-			else
-			{
-#if AUDIO_TK == AUDIO_TK_OPENAL
-				C4Application::Instance().MusicSystem.SelectContext();
-				alGenBuffers(1, &pSample);
-				alBufferData(pSample, info.format, &info.sound_data[0], info.sound_data.size(), info.sample_rate);
-#else
-				Log("SoundLoader does not provide a ready-made handle");
-#endif
-			}
-			SampleRate = info.sample_rate;
-			Length = info.sample_length*1000;
-			break;
-		}
-	}
+	if (SoundLoader::Decode(&info, pData, iDataLen)) CreateSample(info);
 	Name.clear();
 	return !!pSample;
 }
 
+bool C4SoundEffect::CreateSample(SoundInfo &info)
+{
+	if (info.final_handle)
+	{
+		// loader supplied the handle specific to the sound system used; just assign to pSample
+		pSample = info.final_handle;
+	}
+	else
+	{
+#if AUDIO_TK == AUDIO_TK_OPENAL
+		C4Application::Instance().MusicSystem.SelectContext();
+		alGenBuffers(1, &pSample);
+		alBufferData(pSample, info.format, info.sound_data.data(), info.sound_data.size(), info.sample_rate);
+#else
+		Log("SoundLoader does not provide a ready-made handle");
+#endif
+	}
+	SampleRate = info.sample_rate;
+	Length = info.sample_length*1000;
+	return !!pSample;
+}
+
+void C4SoundEffect::FinishDecoding()
+{
+	const std::unique_ptr<SoundDecoder> decoder = std::move(Decoder);
+	SoundInfo *info = decoder->GetResult();
+	if (!info || !CreateSample(*info))
+	{
+		LogF("Warning: could not load sound %s", Name.c_str());
+		while (FirstInst) RemoveInst(FirstInst);
+		return;
+	}
+	// Start everything that was requested in the meantime
+	for (C4SoundInstance *pInst = FirstInst; pInst; pInst = pInst->pNext)
+		if (pInst->fAwaitingSample)
+			pInst->Start();
+}
+
 void C4SoundEffect::Execute()
 {
+	if (Decoder && Decoder->IsFinished()) FinishDecoding();
 	// check for instances that have stopped and volume changes
 	for (C4SoundInstance *pInst = FirstInst; pInst; )
 	{
@@ -352,6 +387,9 @@ bool C4SoundInstance::CheckStart()
 bool C4SoundInstance::Start()
 {
 #if AUDIO_TK == AUDIO_TK_OPENAL
+	// Sample not decoded yet? Then count as started; C4SoundEffect::FinishDecoding calls this again.
+	fAwaitingSample = pEffect->IsDecoding();
+	if (fAwaitingSample) return true;
 	C4Application::Instance().MusicSystem.SelectContext();
 	alGenSources(1, (ALuint*)&iChannel);
 	alSourcei(iChannel, AL_BUFFER, pEffect->pSample);
@@ -382,6 +420,7 @@ bool C4SoundInstance::Stop()
 	}
 #endif
 	iChannel = -1;
+	fAwaitingSample = false;
 	tStarted = 0;
 	fLooping = false;
 	return fRet;
@@ -390,7 +429,7 @@ bool C4SoundInstance::Stop()
 bool C4SoundInstance::Playing()
 {
 	if (!pEffect) return false;
-	if (fLooping) return true;
+	if (fLooping || fAwaitingSample) return true;
 #if AUDIO_TK == AUDIO_TK_OPENAL
 	if (iChannel == -1)
 		return false;
@@ -431,9 +470,10 @@ void C4SoundInstance::Execute()
 		if (isStarted())
 		{
 #if AUDIO_TK == AUDIO_TK_OPENAL
-			alDeleteSources(1, (ALuint*)&iChannel);
+			if (iChannel != -1) alDeleteSources(1, (ALuint*)&iChannel);
 #endif
 			iChannel = -1;
+			fAwaitingSample = false;
 		}
 	}
 	else
@@ -442,6 +482,8 @@ void C4SoundInstance::Execute()
 		if (!isStarted())
 			if (!CheckStart())
 				return;
+		// settings are applied when the sample is ready
+		if (fAwaitingSample) return;
 		// set volume & panning
 #if AUDIO_TK == AUDIO_TK_OPENAL
 		alSource3f(iChannel, AL_POSITION, Clamp<float>(float(iPan)/100.0f, -1.0f, +1.0f), 0, -0.7f);
@@ -504,7 +546,7 @@ void C4SoundInstance::SetModifier(C4SoundModifier *new_modifier, bool is_global)
 		if (modifier) modifier->AddRef();
 		if (old_modifier) old_modifier->DelRef();
 		// Apply new modifier
-		if (isStarted())
+		if (iChannel != -1)
 		{
 			if (modifier)
 			{

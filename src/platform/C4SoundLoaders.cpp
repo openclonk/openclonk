@@ -25,6 +25,62 @@ using namespace C4SoundLoaders;
 
 SoundLoader* SoundLoader::first_loader(nullptr);
 
+bool SoundLoader::Decode(SoundInfo* info, uint8_t* data, size_t data_length)
+{
+	for (SoundLoader* loader = first_loader; loader; loader = loader->next)
+		if (loader->ReadInfo(info, data, data_length))
+			return true;
+	return false;
+}
+
+SoundDecoder::SoundDecoder(StdBuf &&data, std::string &&filename):
+		data(std::move(data)), filename(std::move(filename))
+{
+	info.cancel = &cancel;
+	try
+	{
+		result = std::async(std::launch::async, [this]() { return Run(); });
+	}
+	catch (const std::system_error &)
+	{
+		// No thread available: decode here when the result is requested
+		result = std::async(std::launch::deferred, [this]() { return Run(); });
+	}
+}
+
+SoundDecoder::~SoundDecoder()
+{
+	cancel = true;
+	if (result.valid()) result.wait();
+}
+
+bool SoundDecoder::Run()
+{
+	if (data.isNull() && !data.LoadFromFile(filename.c_str())) return false;
+	bool ok = SoundLoader::Decode(&info, static_cast<uint8_t *>(data.getMData()), data.getSize());
+	data.Clear();
+	return ok;
+}
+
+bool SoundDecoder::IsFinished() const
+{
+	// Also true for a deferred decode, which is done by GetResult
+	return result.wait_for(std::chrono::seconds(0)) != std::future_status::timeout;
+}
+
+SoundInfo *SoundDecoder::GetResult()
+{
+	try
+	{
+		return result.get() ? &info : nullptr;
+	}
+	catch (const std::exception &)
+	{
+		// Not enough memory, or a damaged header claims an absurd length
+		return nullptr;
+	}
+}
+
 #if AUDIO_TK == AUDIO_TK_OPENAL
 size_t VorbisLoader::mem_read_func(void* ptr, size_t byte_size, size_t size_to_read, void* datasource)
 {
@@ -144,12 +200,17 @@ bool VorbisLoader::ReadInfo(SoundInfo* result, uint8_t* data, size_t data_length
 	unsigned long buffer_size = 0;
 	long bytes_read;
 	do {
+		if (result->cancel && *result->cancel)
+		{
+			ov_clear(&ogg_file);
+			return false;
+		}
 		const int chunk_size = total_size + extra_size - std::min(total_size, buffer_size);
 		int bitStream;
 		if (buffer_size+chunk_size > result->sound_data.size())
 			result->sound_data.resize(buffer_size+chunk_size);
 		bytes_read = ov_read(&ogg_file, (char*)&result->sound_data[buffer_size], chunk_size*sizeof(uint8_t), endian, 2, 1, &bitStream);
-		buffer_size += bytes_read;
+		if (bytes_read > 0) buffer_size += bytes_read; // negative: damaged data, keep what we have
 	} while (bytes_read > 0);
 	result->sound_data.resize(buffer_size);
 	

@@ -92,6 +92,22 @@ if (GTEST_FOUND AND GMOCK_FOUND)
             )
     endif()
 
+    # Runs the engine's sound system on OpenAL Soft's null device, so it is linked from the client's object files
+    if(TARGET openclonk AND Audio_TK STREQUAL "OpenAL" AND UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
+        get_target_property(_client_libraries openclonk LINK_LIBRARIES)
+        add_executable(SoundDecodeTest EXCLUDE_FROM_ALL
+            sound/SoundDecodeTest.cpp
+            $<FILTER:$<TARGET_OBJECTS:openclonk>,EXCLUDE,ClonkMain>
+            )
+        set_property(TARGET SoundDecodeTest PROPERTY FOLDER "Testing")
+        target_link_libraries(SoundDecodeTest PRIVATE ${_client_libraries} gtest)
+        target_compile_definitions(SoundDecodeTest PRIVATE
+            OC_TEST_SOUND_PATH="${CMAKE_SOURCE_DIR}/planet/Sound.ocg"
+            )
+        add_test(NAME SoundDecodeTest COMMAND SoundDecodeTest)
+        set_tests_properties(SoundDecodeTest PROPERTIES ENVIRONMENT "ALSOFT_DRIVERS=null")
+    endif()
+
     set(TESTS_SOURCES
         Blake2Test.cpp
         C4ControlPreSendTest.cpp
