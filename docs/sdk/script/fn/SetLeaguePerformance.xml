@@ -33,11 +33,11 @@ static g_rocks_collected;
 
 func Entrance(clonk)
 {
-	var plr = clonk-><funclink>GetController</funclink>();
-	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; plr != NO_OWNER)
+	var player = clonk-><funclink>GetController</funclink>();
+	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; player)
 	{
 		++g_rocks_collected;
-		<funclink>Log</funclink>("%s found a rock! Score: %d", GetPlayer(plr)-><funclink>GetTaggedName</funclink>(), g_rocks_collected);
+		<funclink>Log</funclink>("%s found a rock! Score: %d", player-><funclink>GetTaggedName</funclink>(), g_rocks_collected);
 		SetLeaguePerformance(g_rocks_collected);
 		return <funclink>RemoveObject</funclink>();
 	}

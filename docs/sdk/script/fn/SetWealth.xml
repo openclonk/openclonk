@@ -21,8 +21,8 @@
     <remark>Call this method on a player proplist.</remark>
     <examples>
       <example>
-        <code>SetWealth(5, 0);</code>
-        <text>Brankrupts player number six.</text>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;SetWealth(0);</code>
+        <text>Bankrupts the first player.</text>
       </example>
     </examples>
     <related>

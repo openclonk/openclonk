@@ -18,7 +18,7 @@ The converter changes callback parameters, forwards references to inherited impl
 
 A getter like `crew->GetOwner()` is valid in both versions. If the tool cannot infer the version, inspect the file. Run with `--legacy-accessors` on individual files known to use integer getters. After reviewing files that only contain ambiguous getters, use `--keep-accessors` to leave those files unchanged while converting the rest of the pack. Review mixed versions, direct callback calls, computed names, code in strings, custom methods and shadowed variables. The source checker catches literal legacy names in scheduled code but cannot resolve dynamically constructed calls.
 
-The converter also moves player sections, vegetation, buried objects, animals and environment settings into the scenario script. Verify definitions against loaded groups. Review scenario sections separately and keep shared start settings on the main scenario. The standalone `tools/migrate_scenario_starts.py --exclude OldDefinition` can omit definitions known to have been ignored. Old wealth settings were already ignored.
+The converter also moves player sections, vegetation, buried objects, animals and environment settings into the scenario script. Verify definitions against loaded groups. Scenario sections cannot run these scripts. The converter reports such settings there without writing anything. Move them to the main scenario by hand. The standalone `tools/migrate_scenario_starts.py --exclude OldDefinition` can omit definitions known to have been ignored. Old wealth settings were already ignored.
 
 ## Choosing an identity
 
