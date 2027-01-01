@@ -139,6 +139,7 @@ void C4LogBuffer::AppendSingleLine(const char *szLine, int iLineLength, const ch
 	LineData &rData = pLineDataBuf[iNextLineDataPos];
 	rData.pFont = pFont;
 	rData.dwClr = dwClr;
+	rData.iTextPos = iAfterLastLinePos - iLineLength;
 	rData.fNewParagraph = fNewPar;
 	// new message successfully added; count it
 	++iLineCount;
@@ -274,17 +275,7 @@ const char *C4LogBuffer::GetLine(int iLineIndex, CStdFont **ppFont, uint32_t *pd
 	if (ppFont) *ppFont = rData.pFont;
 	if (pdwClr) *pdwClr = rData.dwClr;
 	if (pfNewPar) *pfNewPar = rData.fNewParagraph;
-	// advance in lines until desired line is found
-	char *szResult = szBuf.get() + iFirstLinePos;
-	while (iLineIndex--)
-	{
-		// skip this line
-		while (*szResult++) ;
-		// double delimeter or end of buffer: reset searching to front of buffer
-		if (szResult == (szBuf.get()+iBufSize) || !*szResult) szResult = szBuf.get();
-	}
-	// return found buffer pos
-	return szResult;
+	return szBuf.get() + rData.iTextPos;
 }
 
 void C4LogBuffer::Clear()

@@ -78,6 +78,15 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         "math/StdMeshQuaternionTest.cpp"
         )
 
+    create_test(C4LogBufTest
+        SOURCES
+        "../src/lib/C4LogBuf.cpp"
+        "../src/lib/C4LogBuf.h"
+        "C4LogBufTest.cpp"
+        LIBRARIES
+        libmisc
+        )
+
     if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB AND HARFBUZZ_FOUND)
         create_test(TextShapingTest
             SOURCES
@@ -121,6 +130,8 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         target_link_libraries(tests PRIVATE winmm)
     endif()
     add_test(NAME tests COMMAND tests)
+    # Has its own font class, so it cannot be a part of the program above
+    add_dependencies(tests C4LogBufTest)
 
     create_test(aul_test
         SOURCES

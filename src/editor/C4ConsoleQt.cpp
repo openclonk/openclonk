@@ -113,12 +113,11 @@ void C4ConsoleGUI::Out(const char* message)
 	// Log text: Add to log window
 	if (state->window.get())
 	{
-		// Append text
-		state->ui.logView->append(QString(message));
-		// Scroll to end to display it
-		QScrollBar *sb = state->ui.logView->verticalScrollBar();
-		if (sb) sb->setValue(sb->maximum());
-		state->Redraw();
+		// Every change lays out the log again, so add all lines logged until Qt handles events in one go.
+		// The log cannot be repainted before that anyway.
+		state->pending_log.append(QString(message));
+		if (state->pending_log.size() == 1)
+			QMetaObject::invokeMethod(state->window.get(), [this]() { state->FlushLog(); }, Qt::QueuedConnection);
 	}
 }
 
@@ -126,6 +125,7 @@ bool C4ConsoleGUI::ClearLog()
 {
 	// Empty log window
 	if (!Active) return false;
+	state->pending_log.clear();
 	state->ui.logView->clear();
 	return true;
 }
