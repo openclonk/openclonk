@@ -14,6 +14,16 @@ func CreateSlab(int x, int y)
 	return slab;
 }
 
+func CreatePair(int x, bool remove_resting_first)
+{
+	DrawMaterialQuad("Earth", x - 10, 230, x + 30, 230, x + 30, 250, x - 10, 250);
+	var resting = CreateSlab(x, 240);
+	var incoming = CreateSlab(x + 60, 240);
+	var pair = { x = x, incoming = incoming, first = incoming, last = resting };
+	if (remove_resting_first) { pair.first = resting; pair.last = incoming; }
+	return pair;
+}
+
 static slabs;
 
 func Initialize()
@@ -36,6 +46,8 @@ func Initialize()
 	slabs.half_above = CreateSlab(220, 120);
 	slabs.inside = CreateSlab(200, 180);
 	slabs.outside = CreateSlab(200, 180);
+	// Let both pairs settle apart before moving the right slabs onto the left ones.
+	slabs.pairs = [CreatePair(200, true), CreatePair(320, false)];
 	DrawMaterialQuad("Earth", 100, 115, 140, 115, 140, 135, 100, 135);
 	slabs.slow = CreateSlab(320, 60);
 	slabs.lift = CreateSlab(320, 120);
@@ -57,6 +69,9 @@ func StartMoving()
 
 func Change()
 {
+	for (var pair in slabs.pairs)
+		pair.incoming->SetPosition(pair.x + 20, 240);
+
 	// None of these changes checks for instable material on its own.
 	DrawMaterialQuad("Water", 35, 45, 45, 45, 45, 55, 35, 55);
 	Check(GetMaterial(40, 46) == Material("Water"), "water drawn");
@@ -92,6 +107,12 @@ func CheckChanges()
 	Check(GetMaterial(120, 180) == Material("Earth") && !GBackSolid(120, 195), "filled below rotated mask");
 
 	// Remove one of two overlapping masks.
+	for (var pair in slabs.pairs)
+	{
+		Check(GetMaterial(pair.x + 35, 240) == Material("Vehicle") && !GBackSolid(pair.x + 60, 240), "slab moved into overlap");
+		pair.first->RemoveObject();
+		Check(GetMaterial(pair.x + 10, 240) == Material("Vehicle"), "late overlap still covered");
+	}
 	slabs.below->RemoveObject();
 	Check(GBackSolid(205, 60) && GBackSolid(235, 60) && !GBackSolid(185, 60), "upper mask");
 	slabs.half_above->RemoveObject();
@@ -103,6 +124,15 @@ func CheckChanges()
 
 func CheckOverlap()
 {
+	for (var pair in slabs.pairs)
+	{
+		Check(GetMaterial(pair.x + 10, 240) == Material("Vehicle"), "late overlap stayed covered");
+		pair.last->RemoveObject();
+		// Check every pixel in the 20x10 intersection.
+		for (var x = pair.x; x < pair.x + 20; ++x)
+			for (var y = 235; y < 245; ++y)
+				Check(GetMaterial(x, y) == Material("Earth"), Format("earth restored at %d,%d after late overlap", x, y));
+	}
 	Check(GBackSolid(205, 60) && GetMaterial(205, 120) == Material("HalfVehicle") && GBackSolid(200, 180), "remaining masks");
 	slabs.above->RemoveObject();
 	slabs.half_below->RemoveObject();
