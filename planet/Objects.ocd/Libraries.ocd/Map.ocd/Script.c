@@ -31,7 +31,7 @@ func DrawVaried(string mat, proplist algo, array rect, vary_mats)
 		}
 		var rand_algo = {Algo = MAPALGO_RndChecker, Ratio = ratio, Wdt = sx, Hgt = sy};
 		var turb_algo = {Algo = MAPALGO_Turbulence, Amplitude = 12, Scale = 8, Op = rand_algo};
-		this->Draw(vary_def, {Algo = MAPALGO_And, Op=[main_shape, turb_algo]});
+		this->Draw(vary_def, {Algo = MAPALGO_And, Op=[main_shape, turb_algo]}, rect);
 	}
 	return main_shape;
 }
@@ -48,14 +48,28 @@ func DrawSpots(string mat, int num, sizex, sizey, array rect, inmat, vary_mats)
 	while (num--)
 	{
 		if (!this->FindPosition(spot, inmat, rect)) break;
-		var mask = this->Duplicate(inmat);
 		spot.Wdt = EvalIntPar(sizex)/2;
 		spot.Hgt = EvalIntPar(sizey)/2;
-		var algo = {Algo = MAPALGO_And, Op=[mask, {Algo = MAPALGO_Turbulence, Amplitude = Max(spot.Wdt, spot.Hgt), Scale = Max(spot.Wdt, spot.Hgt), Op = spot}]};
+		var size = Max(spot.Wdt, spot.Hgt);
+		// Turbulence moves pixels by less than its amplitude. So only the surroundings of the spot need to be drawn.
+		var x1 = 0, y1 = 0, x2 = this.Wdt, y2 = this.Hgt;
+		if (rect)
+		{
+			x1 = Max(x1, rect[0]); x2 = Min(x2, rect[0] + rect[2]);
+			y1 = Max(y1, rect[1]); y2 = Min(y2, rect[1] + rect[3]);
+		}
+		if (spot.Wdt > 0 && spot.Hgt > 0) // the algorithms replace sizes of zero by defaults
+		{
+			x1 = Max(x1, spot.X - spot.Wdt - size); x2 = Min(x2, spot.X + spot.Wdt + size + 1);
+			y1 = Max(y1, spot.Y - spot.Hgt - size); y2 = Min(y2, spot.Y + spot.Hgt + size + 1);
+		}
+		var spot_rect = [x1, y1, x2 - x1, y2 - y1];
+		var mask = {Algo = MAPALGO_Offset, OffX = x1, OffY = y1, Op = this->Duplicate(inmat, spot_rect)};
+		var algo = {Algo = MAPALGO_And, Op=[mask, {Algo = MAPALGO_Turbulence, Amplitude = size, Scale = size, Op = spot}]};
 		if (vary_mats)
-			DrawVaried(mat, algo, rect, vary_mats);
+			DrawVaried(mat, algo, spot_rect, vary_mats);
 		else
-			this->Draw(mat, algo, rect);
+			this->Draw(mat, algo, spot_rect);
 	}
 	return true;
 }

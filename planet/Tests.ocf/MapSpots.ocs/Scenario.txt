@@ -1,0 +1,6 @@
+[Head]
+Title=Map spots
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
