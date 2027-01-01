@@ -263,7 +263,10 @@ C4LandscapeRenderGL::MetadataTile *C4LandscapeRenderGL::GetMetadataTile(int x, i
 {
 	C4Rect textureRect(x, y, std::min(metadataTileSize, iWidth - x), std::min(metadataTileSize, iHeight - y));
 	textureRect.Enlarge(MetadataHalo);
-	textureRect.Intersect(C4Rect(0, 0, iWidth, iHeight));
+	// Filtering and scaler lookups need the opposite edge in the tile border.
+	const int borderX = metadataSource->XAxis.period ? MetadataHalo : 0;
+	const int borderY = metadataSource->YAxis.period ? MetadataHalo : 0;
+	textureRect.Intersect(C4Rect(-borderX, -borderY, iWidth + 2 * borderX, iHeight + 2 * borderY));
 
 	auto it = std::find_if(metadataTiles.begin(), metadataTiles.end(), [&](const MetadataTile &tile)
 	{
@@ -556,10 +559,15 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 	To = GetAffectedRect(To);
 	for (auto &tile : metadataTiles)
 	{
-		C4Rect dirty = To;
-		dirty.Intersect(tile.textureRect);
-		if (dirty.Wdt && dirty.Hgt)
-			tile.dirty.Add(dirty);
+		const auto &rect = tile.textureRect;
+		pSource->ForEachImage(rect.x, rect.y, rect.Wdt, rect.Hgt,
+		                      To.x, To.y, To.x + To.Wdt, To.y + To.Hgt, [&](int dx, int dy)
+		{
+			C4Rect dirty(To.x + dx, To.y + dy, To.Wdt, To.Hgt);
+			dirty.Intersect(rect);
+			if (dirty.Wdt && dirty.Hgt)
+				tile.dirty.Add(dirty);
+		});
 	}
 #else
 	UpdateMetadata(To, pSource, surfaces, C4Rect(0, 0, iWidth, iHeight));
@@ -631,8 +639,10 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 			int x = 0;
 			for (; x < To.Wdt; x++)
 			{
-				int pixel = pSource->_GetPix(To.x + x, To.y + y);
-				int placement = pSource->_GetPlacement(To.x + x, To.y + y);
+				int cx = To.x + x, cy = To.y + y;
+				pSource->Normalize(cx, cy);
+				int pixel = pSource->_GetPix(cx, cy);
+				int placement = pSource->_GetPlacement(cx, cy);
 
 				const int horizontalFactor = C4LR_BiasDistanceX * (2 * C4LR_BiasDistanceY + 1);
 				int horizontalBias = std::max(0, placement * horizontalFactor - sumRight) -
@@ -649,7 +659,7 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 				data[C4LR_Material] = pixel;
 				data[C4LR_BiasX] = horizontalBiasScaled;
 				data[C4LR_BiasY] = verticalBiasScaled;
-				data[C4LR_Scaler] = CalculateScalerBitmask(x, y, To, pSource);
+				data[C4LR_Scaler] = CalculateScalerBitmask(cx, cy, pSource);
 				data[C4LR_Place] = placement;
 
 				for (int i = 0; i < C4LR_SurfaceCount; i++)
@@ -716,9 +726,8 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 	  6 7 8
 	... and denote whether the pixels belongs to the same group as this pixel.
 	*/
-int C4LandscapeRenderGL::CalculateScalerBitmask(int x, int y, C4Rect To, C4Landscape *pSource)
+int C4LandscapeRenderGL::CalculateScalerBitmask(int cx, int cy, C4Landscape *pSource)
 {
-	const int cx = To.x + x, cy = To.y + y;
 	const int pixel = pSource->_GetPix(cx, cy);
 	const int placement = pSource->_GetPlacement(cx, cy);
 	// Only the immediate neighbours can be outside the landscape.
@@ -1238,11 +1247,7 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	const auto &land = C4Landscape::Active();
 	land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt, 0, 0, iWidth, iHeight, [&](int dx, int dy)
 	{
-		C4TargetFacet image;
-		image.Set(cgo);
-		image.TargetX -= dx;
-		image.TargetY -= dy;
-		DrawMetadataTiles(image, Light, metadataUnits, ShaderCall);
+		DrawMetadataTiles(cgo, dx, dy, Light, metadataUnits, ShaderCall);
 	});
 #else
 	const FLOAT_RECT worldRect{cgo.TargetX, cgo.TargetX + cgo.Wdt, cgo.TargetY, cgo.TargetY + cgo.Hgt};
@@ -1252,17 +1257,20 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 }
 
 #ifdef OC_PLATFORM_WEB
-void C4LandscapeRenderGL::DrawMetadataTiles(const C4TargetFacet &cgo, const C4FoWRegion *Light,
+void C4LandscapeRenderGL::DrawMetadataTiles(const C4TargetFacet &cgo, int dx, int dy, const C4FoWRegion *Light,
                                            const GLint *units, C4ShaderCall &call)
 {
 	if (!metadataSource || cgo.Wdt <= 0 || cgo.Hgt <= 0) return;
 
 	const auto &land = C4Landscape::Active();
+	// Select tiles in the base landscape, but draw in the continuous viewport
+	// coordinates used by the light framebuffer, including after multiple laps.
+	const float left = cgo.TargetX - dx, top = cgo.TargetY - dy;
 	const FLOAT_RECT view{
-		land.XAxis.period ? std::max(0.f, cgo.TargetX) : cgo.TargetX,
-		land.XAxis.period ? std::min(float(iWidth), cgo.TargetX + cgo.Wdt) : cgo.TargetX + cgo.Wdt,
-		land.YAxis.period ? std::max(0.f, cgo.TargetY) : cgo.TargetY,
-		land.YAxis.period ? std::min(float(iHeight), cgo.TargetY + cgo.Hgt) : cgo.TargetY + cgo.Hgt};
+		land.XAxis.period ? std::max(0.f, left) : left,
+		land.XAxis.period ? std::min(float(iWidth), left + cgo.Wdt) : left + cgo.Wdt,
+		land.YAxis.period ? std::max(0.f, top) : top,
+		land.YAxis.period ? std::min(float(iHeight), top + cgo.Hgt) : top + cgo.Hgt};
 	if (view.right <= view.left || view.bottom <= view.top) return;
 	const auto tileOrigin = [&](float position, int worldSize)
 	{
@@ -1280,13 +1288,13 @@ void C4LandscapeRenderGL::DrawMetadataTiles(const C4TargetFacet &cgo, const C4Fo
 			const MetadataTile *tile = GetMetadataTile(x, y);
 			if (!tile) continue;
 			const C4Rect &textureRect = tile->textureRect;
-			call.SetUniform4f(C4LRU_MetadataTile, textureRect.x, textureRect.y, textureRect.Wdt, textureRect.Hgt);
+			call.SetUniform4f(C4LRU_MetadataTile, textureRect.x + dx, textureRect.y + dy, textureRect.Wdt, textureRect.Hgt);
 			// The edge tiles keep world-edge clamping for views extending outside the map.
 			const FLOAT_RECT worldRect{
-				x == 0 ? view.left : std::max(view.left, float(x)),
-				x + metadataTileSize >= iWidth ? view.right : std::min(view.right, float(x + metadataTileSize)),
-				y == 0 ? view.top : std::max(view.top, float(y)),
-				y + metadataTileSize >= iHeight ? view.bottom : std::min(view.bottom, float(y + metadataTileSize))
+				dx + (x == 0 ? view.left : std::max(view.left, float(x))),
+				dx + (x + metadataTileSize >= iWidth ? view.right : std::min(view.right, float(x + metadataTileSize))),
+				dy + (y == 0 ? view.top : std::max(view.top, float(y))),
+				dy + (y + metadataTileSize >= iHeight ? view.bottom : std::min(view.bottom, float(y + metadataTileSize))),
 			};
 			DrawMetadata(cgo, Light, worldRect, tile->surfaces, units, call);
 		}
