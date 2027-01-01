@@ -117,8 +117,8 @@ def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 	try:
 		# Exercise a moved user folder in the short case. Keep two ordinary
 		# directories above the .ocf so a basename-only search cannot find it.
-		scenario = SCENARIO
-		if end:
+		collection = None
+		if end and scenario == SCENARIO:
 			collection = os.path.join(userdata, 'Downloads', 'Local Scenarios', 'Collection')
 			scenario = os.path.join(collection, 'Tests', 'Benchmark.ocf', 'ProfileSlice.ocs')
 			shutil.copytree(SCENARIO, scenario)
@@ -131,7 +131,7 @@ def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 		if 'Saved game at frame %d' % frame not in saving:
 			problems.append('no savegame written')
 		else:
-			if end:
+			if collection:
 				os.rename(collection, os.path.join(userdata, 'Collection'))
 			# Same seed: loading reseeds the random number generator with it.
 			# The player file is saved when the player is removed. After that
