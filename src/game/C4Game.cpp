@@ -2748,6 +2748,7 @@ bool C4Game::ReloadDef(C4ID id)
 	bool reload_succeeded;
 	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem))
 	{
+		C4SolidMask::InvalidateSolidMasks();
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
 		// Success, update all concerned object faces

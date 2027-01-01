@@ -1,0 +1,11 @@
+[Head]
+Title=Resting solid masks
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapWidth=50,0,50,50
+MapHeight=30,0,30,30
+MapZoom=10

@@ -45,6 +45,15 @@ protected:
 
 	C4Object *pForObject;
 
+	// State of the last regular put. An object that rests updates its mask in every frame, but taking the mask out and
+	// putting it back can only have an effect if something around it is different from the last time (see Update).
+	int32_t MaskPutX, MaskPutY; // object position
+	uint8_t MaskPutMaterial;
+	uint64_t MaskPutSerial;     // landscape changes up to this serial have been seen
+	bool Settled;               // the last update of the unmoved mask had no effect at all
+	bool Overlapping;           // there was another mask (or vehicle material) below this one
+	bool Disturbed;             // the mask did not find its own pixels in the landscape as it had left them
+
 	// provides density within put SolidMask of an object
 	class DensityProvider : public C4DensityProvider
 	{
@@ -75,6 +84,7 @@ public:
 
 	void Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRestoreAttachment);    // put mask to landscape
 	void Remove(bool fBackupAttachment, bool fCauseInstability = true); // remove mask from landscape
+	void Update(bool fRestoreAttachment); // remove mask if it is put and put it at the current position of the object
 	void Draw(C4TargetFacet &cgo);           // draw the solidmask (dbg display)
 
 	bool IsPut() { return MaskPut; }
@@ -84,6 +94,7 @@ public:
 	static bool CheckConsistency();
 	static void RemoveSolidMasks();
 	static void PutSolidMasks();
+	static void InvalidateSolidMasks(); // mask bitmaps may have changed: do not take any mask as unchanged on its next update
 #ifdef OC_PLATFORM_WEB
 	static void RemoveSolidMasks(const C4Rect &where);
 	static void PutSolidMasks(const C4Rect &where);
