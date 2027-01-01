@@ -17,33 +17,31 @@
           <desc>New player or scenario score</desc>
         </param>
         <param>
-          <type>proplist</type>
-          <name>player_id</name>
-          <desc>Player or ID whose score shall be set. If not given, global performance for all players is set.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID whose score shall be set. If not given, global performance for all players is set.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Sets the league score. This function can be used for custom scenario scoring in competition or adventure leagues.</desc>
-    <remark>Pass a player reference or its ID.</remark>
     <examples>
       <example>
         <code>#appendto Rock
-static g_rocks_collected;
 
 func Entrance(clonk)
 {
 	var player = clonk-><funclink>GetController</funclink>();
 	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; player)
 	{
-		++g_rocks_collected;
-		<funclink>Log</funclink>("%s found a rock! Score: %d", player-><funclink>GetTaggedName</funclink>(), g_rocks_collected);
-		SetLeaguePerformance(g_rocks_collected);
+		player.Data.RocksCollected = (player.Data.RocksCollected ?? 0) + 1;
+		<funclink>Log</funclink>("%s found a rock! Score: %d", player-><funclink>GetTaggedName</funclink>(), player.Data.RocksCollected);
+		SetLeaguePerformance(player.Data.RocksCollected, player);
 		return <funclink>RemoveObject</funclink>();
 	}
 	return <funclink>_inherited</funclink>(clonk, ...);
 }</code>
-        <text>Rock script modification: Whenever a rock is collected by a Clonk, the score of all players is increased.</text>
+        <text>Rock script modification: Whenever a rock is collected by a Clonk, the score of the controlling player is increased.</text>
       </example>
     </examples>
     <related><funclink>SetLeagueProgressData</funclink><funclink>GetLeagueScore</funclink></related>
