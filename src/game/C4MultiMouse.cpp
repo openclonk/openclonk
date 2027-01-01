@@ -50,17 +50,17 @@ void C4MultiMouse::PrepareStartup()
 	{
 		const auto *info = infos->GetPlayerInfo(i);
 		if (info->GetType() == C4PT_User && !info->IsRemoved())
-			startup_players.push_back(info->GetID());
+			local_player_ids.push_back(info->GetID());
 	}
-	if (startup_players.size() < 2) startup_players.clear();
+	if (local_player_ids.size() < 2) local_player_ids.clear();
 }
 
 void C4MultiMouse::TryStart()
 {
-	if (startup_players.empty() || backend) return;
+	if (local_player_ids.empty() || backend) return;
 	int32_t joined = 0;
 	bool wants_mouse = false;
-	for (auto id : startup_players)
+	for (auto id : local_player_ids)
 	{
 		const auto *info = game.PlayerInfos.GetPlayerInfoByID(id);
 		if (info && info->HasJoinPending()) return;
@@ -72,7 +72,7 @@ void C4MultiMouse::TryStart()
 	}
 	if (joined >= 2 && wants_mouse)
 		backend = C4RawMouse::Create(*this);
-	if (!backend) startup_players.clear();
+	if (!backend) local_player_ids.clear();
 	else Poll();
 }
 
@@ -80,15 +80,24 @@ void C4MultiMouse::Clear()
 {
 	backend.reset();
 	devices.clear();
-	startup_players.clear();
+	local_player_ids.clear();
 	selecting = reassigning = routing_input = has_mouse_players = false;
 	startup_devices = StartupDevices::Unchecked;
 	waiting_for_arrival_click = false;
 }
 
+void C4MultiMouse::PlayerJoined(int32_t id)
+{
+	// PrepareStartup already registered the initial players. Late joins have
+	// a viewport now, so they can claim a free mouse in the running session.
+	if (!backend || std::ranges::find(local_player_ids, id) != local_player_ids.end()) return;
+	local_player_ids.push_back(id);
+	UpdateAssignments();
+}
+
 void C4MultiMouse::PlayerRemoved(int32_t id)
 {
-	if (std::erase(startup_players, id) && backend) UpdateAssignments();
+	if (std::erase(local_player_ids, id) && backend) UpdateAssignments();
 }
 
 bool C4MultiMouse::PausesGame() const
@@ -107,7 +116,7 @@ bool C4MultiMouse::CanReassign() const
 {
 	if (!game.IsRunning || selecting || devices.empty()) return false;
 	// Even a single mouse can be handed to another local player.
-	return std::ranges::count_if(startup_players, [&](int32_t id)
+	return std::ranges::count_if(local_player_ids, [&](int32_t id)
 	{
 		auto *player = game.Players.GetByInfoID(id);
 		return player && player->LocalControl && player->WantsIndependentMouse()
@@ -173,28 +182,31 @@ void C4MultiMouse::UpdateDevices(const DeviceList &attached)
 void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 {
 	auto &viewports = C4Application::Instance().Viewports;
-	std::vector<C4Player *> unassigned_players;
-	for (auto id : startup_players)
+	std::vector<C4Player *> eligible_players;
+	for (auto id : local_player_ids)
 	{
 		auto *player = game.Players.GetByInfoID(id);
 		if (player && player->LocalControl)
 		{
 			if (player->WantsIndependentMouse() && viewports.GetViewport(player->Number))
-				unassigned_players.push_back(player);
+				eligible_players.push_back(player);
 			player->MouseControl = false;
 		}
 	}
-	has_mouse_players = !unassigned_players.empty();
+	has_mouse_players = !eligible_players.empty();
 	const bool first_assignment = startup_devices == StartupDevices::Unchecked;
 	if (first_assignment)
-		startup_devices = devices.size() < unassigned_players.size()
+		startup_devices = devices.size() < eligible_players.size()
 		                  ? StartupDevices::Insufficient : StartupDevices::Sufficient;
 	if (devices.empty())
 	{
 		selecting = reassigning = waiting_for_arrival_click = false;
-		if (!unassigned_players.empty())
+		// Even when Raw Input reports no individual devices, the system
+		// cursor may still deliver mouse events. Fall back to single-mouse
+		// control for the first eligible player.
+		if (has_mouse_players)
 		{
-			auto *player = unassigned_players.front();
+			auto *player = eligible_players.front();
 			player->MouseControl = true;
 			if (!game.MouseControl.IsActive() || game.MouseControl.GetPlayer() != player->Number)
 				game.MouseControl.Init(player->Number);
@@ -202,6 +214,8 @@ void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 		return;
 	}
 
+	// Remove players from this list as we restore their existing assignments.
+	auto unassigned_players = eligible_players;
 	std::vector<Device *> unassigned_devices;
 	for (auto &[handle, device] : devices)
 	{
@@ -320,10 +334,10 @@ void C4MultiMouse::Input(DeviceHandle handle, int32_t x, int32_t y, bool absolut
 			if (!viewport->GetOutputRect().Contains(device.x, device.y)) continue;
 			auto *player = game.Players.Get(viewport->GetPlayer());
 			if (player && !player->MouseControl && player->WantsIndependentMouse()
-			    && std::ranges::find(startup_players, player->ID) != startup_players.end())
+			    && std::ranges::find(local_player_ids, player->ID) != local_player_ids.end())
 			{
 				// A manual handoff must survive a restart, regardless of join order.
-				for (auto id : startup_players)
+				for (auto id : local_player_ids)
 				{
 					auto *previous = game.Players.GetByInfoID(id);
 					if (previous && previous != player && previous->LocalControl && previous->PrefMouseDevice == device.id)
@@ -413,7 +427,7 @@ void C4MultiMouse::Draw(C4Surface *surface)
 	{
 		const auto *player = game.Players.Get(viewport->GetPlayer());
 		if (!player || player->MouseControl || !player->WantsIndependentMouse()
-		    || std::ranges::find(startup_players, player->ID) == startup_players.end()) continue;
+		    || std::ranges::find(local_player_ids, player->ID) == local_player_ids.end()) continue;
 		const auto rect = viewport->GetOutputRect();
 		const int32_t thickness = std::clamp(std::min(rect.Wdt, rect.Hgt) / 20, 4, 14);
 		if (rect.Wdt < 2 * thickness || rect.Hgt < 2 * thickness) continue;
