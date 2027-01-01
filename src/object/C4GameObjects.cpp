@@ -24,6 +24,7 @@
 
 #include "control/C4Record.h"
 #include "game/C4Physics.h"
+#include "landscape/C4SolidMask.h"
 #include "lib/C4Random.h"
 #include "network/C4Network2Stats.h"
 #include "object/C4Def.h"
@@ -499,6 +500,16 @@ C4Object *C4GameObjects::SafeObjectPointer(int32_t object_number)
 
 void C4GameObjects::UpdateSolidMasks()
 {
+	// A game that is saved and loaded synchronizes once more than the running game and creates its solid masks
+	// in the order of the objects. So this must neither start mass movers nor depend on the previous masks.
+	for (C4Object *object : *this)
+	{
+		if (object->pSolidMaskData)
+		{
+			object->pSolidMaskData->Remove(false, false);
+			object->pSolidMaskData.reset();
+		}
+	}
 	for (C4Object *object : *this)
 	{
 		if (object->Status)

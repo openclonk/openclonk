@@ -253,7 +253,7 @@ static void ForMaskOverlap(C4Rect mask, C4Rect area, Fn fn)
 	});
 }
 
-void C4SolidMask::Remove(bool fBackupAttachment)
+void C4SolidMask::Remove(bool fBackupAttachment, bool fCauseInstability)
 {
 	// If put, restore background pixels from buffer
 
@@ -281,7 +281,7 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 				if (IsSomeVehicle(C4Game::Active().Landscape._GetPix(iTx, iTy)))
 					C4Game::Active().Landscape._SetPix2(iTx, iTy, *pPix, C4Game::Active().Landscape.Transparent);
 				// Instability
-				C4Game::Active().Landscape.CheckInstabilityRange(iTx,iTy);
+				if (fCauseInstability) C4Game::Active().Landscape.CheckInstabilityRange(iTx,iTy);
 			}
 	}
 	// Mask not put flag
