@@ -1749,24 +1749,32 @@ bool C4Landscape::Save(C4Group &hGroup) const
 	return r;
 }
 
+static bool AddSurfaceToGroup(C4Group &hGroup, const CSurface8 &Surface, const char *szEntryName, const char *szTempName, CStdPalette *pPalette = nullptr, const uint8_t *pBase = nullptr)
+{
+	// The group keeps the uncompressed bitmap until it is closed.
+	// Don't put very large ones on top of the memory used by the running game.
+	if (Surface.BitmapSize() < size_t(C4GroupSwapThreshold))
+	{
+		StdBuf Buf;
+		return Surface.SaveToBuf(Buf, pPalette, pBase, C4M_MaxTexIndex)
+			&& hGroup.Add(szEntryName, Buf, false, true);
+	}
+	// Move temp file to group
+	std::string szTempFilename = C4Config::Active().AtTempPath(szTempName);
+	MakeTempFilename(&szTempFilename);
+	if (Surface.Save(szTempFilename.c_str(), pPalette, pBase, C4M_MaxTexIndex)
+		&& hGroup.Move(szTempFilename.c_str(), szEntryName))
+		return true;
+	EraseItem(szTempFilename.c_str());
+	return false;
+}
+
 bool C4Landscape::P::SaveInternal(const C4Landscape *d, C4Group &hGroup) const
 {
-	// Save landscape surface
-	std::string szTempLandscape = C4Config::Active().AtTempPath(C4CFN_TempLandscape);
-	MakeTempFilename(&szTempLandscape);
-	if (!Surface8->Save(szTempLandscape.c_str()))
+	// Save landscape surfaces
+	if (!AddSurfaceToGroup(hGroup, *Surface8, C4CFN_LandscapeFg, C4CFN_TempLandscape))
 		return false;
-
-	// Move temp file to group
-	if (!hGroup.Move(szTempLandscape.c_str(), C4CFN_LandscapeFg))
-		return false;
-
-	// Same for background surface
-	szTempLandscape = C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg);
-	MakeTempFilename(&szTempLandscape);
-	if (!Surface8Bkg->Save(szTempLandscape.c_str()))
-		return false;
-	if (!hGroup.Move(szTempLandscape.c_str(), C4CFN_LandscapeBg))
+	if (!AddSurfaceToGroup(hGroup, *Surface8Bkg, C4CFN_LandscapeBg, C4CFN_TempLandscapeBkg))
 		return false;
 
 	// Save map
@@ -1794,58 +1802,21 @@ bool C4Landscape::P::SaveDiffInternal(const C4Landscape *d, C4Group &hGroup, boo
 	assert(pInitial && pInitialBkg);
 	if (!pInitial || !pInitialBkg) return false;
 
-	// If it shouldn't be sync-save: Clear all bytes that have not changed, i.e.
-	// set them to C4M_MaxTexIndex
-	bool fChanged = false, fChangedBkg = false;;
-	if (!fSyncSave)
-		for (int y = 0; y < Height; y++)
-			for (int x = 0; x < Width; x++)
-			{
-				if (pInitial[y * Width + x] == Surface8->_GetPix(x, y))
-					Surface8->SetPix(x, y, C4M_MaxTexIndex);
-				else
-					fChanged = true;
-
-				if (pInitialBkg[y * Width + x] == Surface8Bkg->_GetPix(x, y))
-					Surface8Bkg->SetPix(x, y, C4M_MaxTexIndex);
-				else
-					fChangedBkg = true;
-			}
-
-	if (fSyncSave || fChanged)
+	// If it shouldn't be sync-save: Write all bytes that have not changed as
+	// C4M_MaxTexIndex, and leave out surfaces without any changes
+	const auto IsChanged = [this](const CSurface8 &Surface, const uint8_t *pBase)
 	{
-		// Save landscape surface
-		if (!Surface8->Save(C4Config::Active().AtTempPath(C4CFN_TempLandscape)))
-			return false;
-
-		// Move temp file to group
-		if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempLandscape),
-			C4CFN_DiffLandscape))
-			return false;
-	}
-
-	if (fSyncSave || fChangedBkg)
-	{
-		// Save landscape surface
-		if (!Surface8Bkg->Save(C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg)))
-			return false;
-
-		// Move temp file to group
-		if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg),
-			C4CFN_DiffLandscapeBkg))
-			return false;
-	}
-
-	// Restore landscape pixels
-	if (!fSyncSave)
 		for (int y = 0; y < Height; y++)
-			for (int x = 0; x < Width; x++)
-			{
-				if (Surface8->_GetPix(x, y) == C4M_MaxTexIndex)
-					Surface8->SetPix(x, y, pInitial[y * Width + x]);
-				if (Surface8Bkg->_GetPix(x, y) == C4M_MaxTexIndex)
-					Surface8Bkg->SetPix(x, y, pInitialBkg[y * Width + x]);
-			}
+			if (memcmp(Surface.Bits.get() + y * Surface.Pitch, pBase + y * Width, Width))
+				return true;
+		return false;
+	};
+	if (fSyncSave || IsChanged(*Surface8, pInitial.get()))
+		if (!AddSurfaceToGroup(hGroup, *Surface8, C4CFN_DiffLandscape, C4CFN_TempLandscape, nullptr, fSyncSave ? nullptr : pInitial.get()))
+			return false;
+	if (fSyncSave || IsChanged(*Surface8Bkg, pInitialBkg.get()))
+		if (!AddSurfaceToGroup(hGroup, *Surface8Bkg, C4CFN_DiffLandscapeBkg, C4CFN_TempLandscapeBkg, nullptr, fSyncSave ? nullptr : pInitialBkg.get()))
+			return false;
 
 	// Save changed map, too
 	if (fMapChanged && Map)
@@ -2014,22 +1985,10 @@ bool C4Landscape::SaveMap(C4Group &hGroup) const
 	CStdPalette Palette;
 	C4Game::Active().TextureMap.StoreMapPalette(&Palette, C4Game::Active().MaterialMap);
 
-	// Save map surface
-	if (!p->Map->Save(C4Config::Active().AtTempPath(C4CFN_TempMapFg), &Palette))
+	// Save map surfaces
+	if (!AddSurfaceToGroup(hGroup, *p->Map, C4CFN_MapFg, C4CFN_TempMapFg, &Palette))
 		return false;
-
-	// Move temp file to group
-	if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempMapFg),
-		C4CFN_MapFg))
-		return false;
-
-	// Save background map surface
-	if (!p->MapBkg->Save(C4Config::Active().AtTempPath(C4CFN_TempMapBg), &Palette))
-		return false;
-
-	// Move temp file to group
-	if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempMapBg),
-		C4CFN_MapBg))
+	if (!AddSurfaceToGroup(hGroup, *p->MapBkg, C4CFN_MapBg, C4CFN_TempMapBg, &Palette))
 		return false;
 
 	// Success

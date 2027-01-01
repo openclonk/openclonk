@@ -135,7 +135,7 @@ bool C4Console::SaveGame(const char * path)
 
 	{
 		C4GameSaveSavegame GameSave;
-		if (!GameSave.Save(path))
+		if (!GameSave.Save(path) || !GameSave.Close())
 			{ Out("Save failed"); fOkay=false; }
 	}
 
