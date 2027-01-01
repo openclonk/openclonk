@@ -147,7 +147,6 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 					const char *szFriendly = LoadResStr(isFriendly ? "IDS_MENU_ATTACKHOSTILE" : "IDS_MENU_ATTACKFRIENDLY");
 					const char *szNot = isFriendly ? "" : LoadResStr("IDS_MENU_ATTACKNOT");
 					std::string szInfoCaption = FormatString(LoadResStr("IDS_MENU_ATTACKINFO"),pPlr->GetName(),szFriendly,szNot);
-					if (iIndex==pPlayer->ID) szInfoCaption = LoadResStr("IDS_MENU_ATTACKSELF");
 					// Add item
 					Add(sMsg.c_str(),fctSymbol,szCommand.c_str(),C4MN_Item_NoCount,nullptr,szInfoCaption.c_str());
 					fctSymbol.Default();
