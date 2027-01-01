@@ -278,22 +278,22 @@ private func GetTeamPoints()
 	for (var i = 0;i<GetLength(teams);++i)
 	{
 		var t = teams[i];
-		var p = 0;
+		var points = 0;
 		var names = "";
 		for (var d = 0;d<GetPlayerCount();++d)
 		{
-			var p = GetPlayerIDByIndex(d);
-			if (GetPlayer(p)->GetTeamID() != t) continue;
+			var player = GetPlayerByIndex(d);
+			if (player->GetTeamID() != t) continue;
 			
-			p += player_points[p];
+			points += player_points[player.ID];
 
 			var comma = ", ";
 			if (GetLength(names) == 0) comma = "";
-			names = Format("%s%s%s", names, comma, GetPlayer(p)->GetTaggedName());
+			names = Format("%s%s%s", names, comma, player->GetTaggedName());
 		}
 		
 
-		ret[GetLength(ret)]={nr = t, points = p, player_names = names};
+		ret[GetLength(ret)]={nr = t, points = points, player_names = names};
 	}
 	return ret;
 }

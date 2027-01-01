@@ -699,13 +699,13 @@ public func ResetPersonalBest(int plr)
 private func SetEvalData(int winner)
 {
 	var winner_player = GetPlayer(winner);
-	var winteam = (winner_player && winner_player->GetTeamID()) ?? 0;
+	var winteam = winner_player && winner_player->GetTeam();
 	var effect = GetEffect("IntBestTime", this);
 	var time = effect.besttime;
 	var msg;
 	// General data.
 	if (winteam)
-		msg = Format("$MsgEvalTeamWon$", winner_player->GetTeam().Name, TimeToString(time));
+		msg = Format("$MsgEvalTeamWon$", winteam.Name, TimeToString(time));
 	else
 		msg = Format("$MsgEvalPlrWon$", (winner_player && winner_player->GetName()), TimeToString(time));
 	AddEvaluationData(msg, 0);

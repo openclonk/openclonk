@@ -93,7 +93,8 @@ protected func FxFlagCarriedStart(object target, effect, int temp)
 	effect.mesh_id = target->AttachMesh(this, "pos_back1", "main", trans);
 	this.Visibility = VIS_None;
 	
-	var color = GetTeamByID(this->GetTeam())->GetColor();
+	var flag_team = GetTeamByID(this->GetTeam());
+	var color = (flag_team && flag_team->GetColor()) ?? 0;
 	effect.tracer_particles = 
 	{
 		Size = PV_KeyFrames(0, 0, 0, 200, 5, 900, 10, 1000, 0),

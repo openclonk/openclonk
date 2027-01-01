@@ -148,12 +148,15 @@ global func Find_AnyContainer()
 global func Find_Owner(owner)
 {
 	if (GetType(owner) == C4V_Player) owner = owner.ID;
+	// GetOwner() of an unowned object is nil.
+	owner = owner ?? NO_OWNER;
 	return [C4FO_Owner, owner];
 }
 
 global func Find_Controller(controller)
 {
 	if (GetType(controller) == C4V_Player) controller = controller.ID;
+	controller = controller ?? NO_OWNER;
 	return [C4FO_Controller, controller];
 }
 
@@ -171,9 +174,9 @@ global func Find_Hostile(plr)
 /*
 Similar to Find_Hostile, but defaults to treating all players as hostile when plr = NO_OWNER.
 */
-global func Find_AnimalHostile(int plr)
+global func Find_AnimalHostile(plr)
 {
-	if (plr == NO_OWNER)
+	if (plr == nil || plr == NO_OWNER)
 		return Find_Not(Find_Owner(NO_OWNER));
 	return Find_Or(Find_Owner(NO_OWNER), Find_Hostile(plr));
 }
@@ -193,6 +196,8 @@ global func Find_Allied(plr)
 global func Find_Team(team)
 {
 	if (GetType(team) == C4V_PropList) team = team.ID;
+	// GetTeam() of a player without a team is nil.
+	team = team ?? 0;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 	{

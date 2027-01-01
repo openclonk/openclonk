@@ -63,7 +63,7 @@ public func GetDescription(int plr)
 	if (IsFulfilled())
 		message = Format("$MsgGoalFulfilled$", GetWealthGoal());	
 	else
-		message = Format("$MsgGoalUnfulfilled$", GetPlayer(plr)->GetWealth(), GetWealthGoal());
+		message = Format("$MsgGoalUnfulfilled$", GetPlrWealth(plr) ?? 0, GetWealthGoal());
 
 	return message;
 }
@@ -84,7 +84,7 @@ public func Activate(int plr)
 	if (IsFulfilled())
 		message = Format("@$MsgGoalFulfilled$", GetWealthGoal());	
 	else
-		message = Format("@$MsgGoalUnfulfilled$", GetPlayer(plr)->GetWealth(), GetWealthGoal());
+		message = Format("@$MsgGoalUnfulfilled$", GetPlrWealth(plr) ?? 0, GetWealthGoal());
 
 	CustomMessage(message, nil, plr, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
 	return;
@@ -95,7 +95,7 @@ protected func FxGoalMessageStart() {}
 public func GetShortDescription(int plr)
 {
 	// Show acquired wealth compared to goal.
-	var wealth = GetPlayer(plr)->GetWealth();
+	var wealth = GetPlrWealth(plr) ?? 0;
 	var goal = GetWealthGoal();
 	var clr = RGB(255, 0, 0);
 	if (wealth >= goal)

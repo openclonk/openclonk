@@ -60,8 +60,9 @@ func GetTeamSpawnPosition(int team_id)
 	{
 		var location = FindLocation(Loc_Wall(CNAT_Bottom), Loc_Space(25, CNAT_Top));
 		team_spawn_positions[team_id] = location;
+		var team = GetTeamByID(team_id);
 		if (location)
-			Fireworks(GetTeamByID(team_id)->GetColor(), location.x, location.y - 20);
+			Fireworks((team && team->GetColor()) ?? 0, location.x, location.y - 20);
 	}
 
 	return team_spawn_positions[team_id];

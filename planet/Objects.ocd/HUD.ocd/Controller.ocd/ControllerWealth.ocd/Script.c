@@ -71,7 +71,7 @@ private func Construction()
 {
 	wealth_display = GUI_Controller_Wealth_shown; // initial show/hide setting
 	var plr = GetOwnerID();
-	var wealth = GetOwner()->GetWealth();
+	var wealth = GetPlrWealth(plr) ?? 0;
 
 	var margin = GUI_Controller_Wealth_IconMargin;
 	var whole = margin + GUI_Controller_Wealth_IconSize;
