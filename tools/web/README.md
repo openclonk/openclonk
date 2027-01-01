@@ -22,6 +22,8 @@ Add `?scenario=Tutorial01` or `?scenario=Sandbox` to open a fresh game directly.
 
 Use `?scenario=Sandbox&player=test` to start with a fresh **Test Player** every time. The session runs in memory without reading or changing saved profiles, settings or games. Download anything you want to keep before reloading. The player option only applies to valid bundled scenario links.
 
+For scenarios that define parameters, append `&scenpar=Difficulty=2` to a direct link. Repeat `scenpar=ID=value` for additional settings. Use the exact parameter ID and numeric value from the scenario's `ParameterDefs.txt`. The launcher accepts up to 32 signed 32-bit integer settings and ignores malformed entries. Returning to the menu clears the link settings.
+
 ```powershell
 python -m http.server 8000 --bind 127.0.0.1 --directory out/wasm/web
 ```

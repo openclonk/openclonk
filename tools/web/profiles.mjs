@@ -208,6 +208,20 @@ export function listArchives(fs, kind) {
   return paths.sort((a, b) => a.localeCompare(b));
 }
 
+// Only forward scenario identifiers and signed 32-bit integers, never arbitrary engine options.
+export function linkedScenarioArguments(params) {
+  const args = [];
+  for (const entry of params.getAll("scenpar")) {
+    const match = /^([A-Za-z_][A-Za-z0-9_]{0,63})=(-?[0-9]+)$/.exec(entry);
+    if (!match) continue;
+    const value = Number(match[2]);
+    if (value < -2147483648 || value > 2147483647) continue;
+    args.push(`--scenpar=${match[1]}=${value}`);
+    if (args.length === 32) break;
+  }
+  return args;
+}
+
 export function launchArguments(scenario, player) {
   const bundled = SCENARIOS.some(({ path }) => scenario === `${ASSET_ROOT}/${path}`);
   const savePath = scenario.startsWith(SAVE_ROOT + "/") && scenario.toLowerCase().endsWith(".ocs") &&
