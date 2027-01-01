@@ -36,7 +36,7 @@ const int16_t C4NetStdPortTCP = 11112,
 const int C4NetResRetrieveTimeout = 100000; // (ms)
 
 // client (de)activation
-const int C4NetActivationReqInterval = 5000, // (ms)
+const int C4NetActivationReqInterval = 300, // (ms) - short, because the host ignores requests that come too early
           C4NetMaxBehind4Activation = 20, // (ticks)
           C4NetDeactivationDelay = 500; // (ticks)
 

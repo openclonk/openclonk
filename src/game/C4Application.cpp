@@ -1795,6 +1795,9 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	}
 
 	// Fixed-timestep simulation accumulator (~38 Hz by default)
+	// Keep accumulating while paused: The simulation is halted, but GameTick() still has to run the network
+	// (IsPaused() is also true while clients synchronize), the debug control and the menus. Less than one
+	// tick is left over below, so the game does not jump ahead when it is resumed.
 	const Duration simInterval = std::chrono::milliseconds(paused_unthrottled ? 26 : iGameTickDelay);
 	simAccumulator += dt;
 
@@ -1828,11 +1831,6 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	if (ticksRun > 0)
 	{
 		lastSimAdvanced = simAdvanced;
-	}
-
-	if (C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && C4Game::Active().IsPaused())
-	{
-		simAccumulator = Duration::zero();
 	}
 
 #ifndef USE_CONSOLE
