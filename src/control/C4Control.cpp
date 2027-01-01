@@ -699,8 +699,8 @@ void C4ControlPlayerAction::Execute() const
 		if (!team && target != TEAMID_New) return;
 
 		// Proxy the team switch through C4Aul, in case a script wants to capture it
-		C4AulParSet pars(source_player->ID, target);
-		C4AulScriptEngine::Active().Call("SetPlayerTeam", &pars);
+		C4AulParSet pars(target);
+		source_player->Call("SetTeam", &pars);
 		break;
 	}
 
