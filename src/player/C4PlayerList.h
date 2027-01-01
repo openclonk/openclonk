@@ -49,7 +49,7 @@ public:
 	C4Player *GetAtClient(const char *szName, int iIndex=0) const;
 	C4Player *GetAtRemoteClient(int iIndex=0) const;
 	C4Player *GetByInfoID(int iInfoID) const;
-	C4Player *Join(const char *szFilename, bool fScenarioInit, int iAtClient, const char *szAtClientName, class C4PlayerInfo *pInfo, C4ValueNumbers *);
+	C4Player *Join(const char *szFilename, bool fScenarioInit, int iAtClient, const char *szAtClientName, class C4PlayerInfo *pInfo, C4ValueNumbers *, int32_t iAbsentLowerTeamPlayers = 0);
 	void JoinNew(const char *szFilename);
 	bool CtrlJoin(const class C4Network2ResCore &ResCore, int iClientID, int idPlayerInfo);
 	bool FileInUse(const char *szFilename) const;

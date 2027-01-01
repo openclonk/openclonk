@@ -186,6 +186,7 @@ public:
 	int32_t FPS,cFPS;
 	int32_t HaltCount;
 	bool InitialPlayersJoined; // true after the InitializeFinal callback has been made
+	std::vector<int32_t> PendingJoinClients; // clients of the players who were yet to join at the last player join
 	bool GameOver;
 	bool EvaluateOnAbort; // set in Scenario.txt, copied here because of sections
 	bool Evaluated;
@@ -243,7 +244,7 @@ public:
 	void SetScenarioFilename(const char*);
 	bool HasScenario() { return !DirectJoinAddress.empty() || !ScenarioFilename.empty() || !RecordStream.empty(); }
 	bool Execute();
-	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info);
+	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info, int32_t absent_lower_team_players);
 	void OnPlayerJoinFinished();
 	bool DoGameOver();
 	bool CanQuickSave();

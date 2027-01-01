@@ -986,6 +986,8 @@ void C4ControlClientRemove::Execute() const
 	// host only
 	if (iByClient != C4ClientIDHost) return;
 	if (iID == C4ClientIDHost) return;
+	// its players will not join anymore
+	std::erase(C4Game::Active().PendingJoinClients, iID);
 	// find client
 	C4Client *pClient = C4Game::Active().Clients.getClientByID(iID);
 	if (!pClient)
@@ -1087,6 +1089,8 @@ void C4ControlJoinPlayer::Execute() const
 {
 	const char *szFilename = Filename.c_str();
 
+	C4Game::Active().PendingJoinClients = PendingClients;
+
 	// get client
 	C4Client *pClient = C4Game::Active().Clients.getClientByID(iAtClient);
 	if (pClient)
@@ -1101,7 +1105,7 @@ void C4ControlJoinPlayer::Execute() const
 		else if (LocalControl())
 		{
 			// Local player: Just join from local file
-			C4Game::Active().JoinPlayer(szFilename, iAtClient, pClient->getName(), pInfo);
+			C4Game::Active().JoinPlayer(szFilename, iAtClient, pClient->getName(), pInfo, iAbsentLowerTeamPlayers);
 		}
 		else if (!fByRes)
 		{
@@ -1112,14 +1116,14 @@ void C4ControlJoinPlayer::Execute() const
 				// copy to it
 				if (PlrData.SaveToFile(PlayerFilename.c_str()))
 				{
-					C4Game::Active().JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient->getName(), pInfo);
+					C4Game::Active().JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient->getName(), pInfo, iAbsentLowerTeamPlayers);
 					EraseFile(PlayerFilename.c_str());
 				}
 			}
 			else if (pInfo->GetType() == C4PT_Script)
 			{
 				// script players may join without data
-				C4Game::Active().JoinPlayer(nullptr, iAtClient, pClient->getName(), pInfo);
+				C4Game::Active().JoinPlayer(nullptr, iAtClient, pClient->getName(), pInfo, iAbsentLowerTeamPlayers);
 			}
 			else
 			{
@@ -1133,13 +1137,13 @@ void C4ControlJoinPlayer::Execute() const
 			// Find resource
 			C4Network2Res::Ref pRes = C4Application::Instance().Network.ResList.getRefRes(ResCore.getID());
 			if (pRes && pRes->isComplete())
-				C4Game::Active().JoinPlayer(pRes->getFile(), iAtClient, pClient->getName(), pInfo);
+				C4Game::Active().JoinPlayer(pRes->getFile(), iAtClient, pClient->getName(), pInfo, iAbsentLowerTeamPlayers);
 		}
 		else if (C4Application::Instance().Control.isReplay())
 		{
 			// Expect player in scenario file
 			std::string PlayerFilename = FormatString("%s" DirSep "%d-%s", C4Game::Active().ScenarioFilename.c_str(), ResCore.getID(), GetFilename(ResCore.getFileName()));
-			C4Game::Active().JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient ? pClient->getName() : "Unknown", pInfo);
+			C4Game::Active().JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient ? pClient->getName() : "Unknown", pInfo, iAbsentLowerTeamPlayers);
 		}
 		else
 		{
@@ -1149,6 +1153,39 @@ void C4ControlJoinPlayer::Execute() const
 	}
 	// After last of the initial player joins, do a game callback
 	C4Game::Active().OnPlayerJoinFinished();
+}
+
+void C4ControlJoinPlayer::SetAbsentPlayers(const C4Control &Input)
+{
+	std::vector<C4ControlJoinPlayer *> Joins;
+	for (C4IDPacket *pPkt = Input.firstPkt(); pPkt; pPkt = Input.nextPkt(pPkt))
+		if (pPkt->getPktType() == CID_JoinPlr)
+			Joins.push_back(static_cast<C4ControlJoinPlayer *>(pPkt->getPkt()));
+	if (Joins.empty()) return;
+	// Players who left, and those whose join is not in the queue yet
+	std::vector<int32_t> AbsentTeams, PendingClients;
+	C4ClientPlayerInfos *pClientInfo;
+	for (int32_t i = 0; (pClientInfo = C4Game::Active().PlayerInfos.GetIndexedInfo(i)); i++)
+	{
+		C4PlayerInfo *pInfo;
+		for (int32_t j = 0; (pInfo = pClientInfo->GetPlayerInfo(j)); j++)
+		{
+			if (pInfo->IsRemoved() || !pInfo->HasJoinIssued()) AbsentTeams.push_back(pInfo->GetTeam());
+			if (!pInfo->IsRemoved() && !pInfo->HasJoinIssued()) PendingClients.push_back(pClientInfo->GetClientID());
+		}
+	}
+	// For each join, the later ones are absent as well
+	std::reverse(Joins.begin(), Joins.end());
+	for (C4ControlJoinPlayer *pJoin : Joins)
+	{
+		pJoin->PendingClients = PendingClients;
+		PendingClients.push_back(pJoin->iAtClient);
+		C4PlayerInfo *pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(pJoin->idInfo);
+		if (!pInfo) continue;
+		int32_t idTeam = pInfo->GetTeam();
+		pJoin->iAbsentLowerTeamPlayers = std::count_if(AbsentTeams.begin(), AbsentTeams.end(), [idTeam](int32_t id) { return id < idTeam; });
+		AbsentTeams.push_back(idTeam);
+	}
 }
 
 void C4ControlJoinPlayer::Strip()
@@ -1231,6 +1268,8 @@ void C4ControlJoinPlayer::CompileFunc(StdCompiler *pComp)
 		pComp->Value(mkNamingAdapt(ResCore, "ResCore"));
 	else
 		pComp->Value(mkNamingAdapt(PlrData, "PlrData"));
+	pComp->Value(mkNamingAdapt(mkIntPackAdapt(iAbsentLowerTeamPlayers), "AbsentLowerTeamPlayers", 0));
+	pComp->Value(mkNamingAdapt(mkSTLContainerAdapt(PendingClients), "PendingClients", std::vector<int32_t>()));
 	C4ControlPacket::CompileFunc(pComp);
 }
 

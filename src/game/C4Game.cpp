@@ -1993,6 +1993,7 @@ void C4Game::Default()
 	IsRunning = false;
 	FrameCounter = 0;
 	GameOver = GameOverDlgShown = InitialPlayersJoined = false;
+	PendingJoinClients.clear();
 	ScenarioFilename.clear();
 	PlayerFilenames.clear();
 	DefinitionFilenames.clear();
@@ -2280,6 +2281,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		{
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.ControlTick,   "ControlTick",           0));
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
+			compiler->Value(mkNamingAdapt(mkSTLContainerAdapt(PendingJoinClients), "PendingJoinClients", std::vector<int32_t>()));
 		}
 		compiler->Value(mkNamingAdapt(iTick2,                "Tick2",                 0));
 		compiler->Value(mkNamingAdapt(iTick3,                "Tick3",                 0));
@@ -4079,12 +4081,12 @@ bool C4Game::InitPlayerControlUserSettings()
 	return true;
 }
 
-C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info)
+C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info, int32_t absent_lower_team_players)
 {
 	assert(info);
 	C4Player *player;
 	// Join
-	if (!( player = Players.Join(filename, true, at_client, at_client_name, info, nullptr) ))
+	if (!( player = Players.Join(filename, true, at_client, at_client_name, info, nullptr, absent_lower_team_players) ))
 	{
 		return nullptr;
 	}
@@ -4115,7 +4117,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 void C4Game::OnPlayerJoinFinished()
 {
 	// Do the InitializePlayers callback once all player joins have finished with at least one human player
-	if (!InitialPlayersJoined && !PlayerInfos.GetJoinPendingPlayerCount() && !Players.HasPlayerInTeamSelection() && (Players.GetCount(C4PT_User) > 0))
+	if (!InitialPlayersJoined && PendingJoinClients.empty() && !Players.HasPlayerInTeamSelection() && (Players.GetCount(C4PT_User) > 0))
 	{
 		InitialPlayersJoined = true;
 		GRBroadcast(PSF_InitializePlayers);
