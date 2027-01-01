@@ -7,9 +7,9 @@ local Description = "$Description$";
 
 local storm_debug = false;
 local streams, n_streams;
-local execution_index = 0, n_exec_per_loop = 1;
+local execution_index = 0; // next stream to be executed
 local max_stream_len = 1000; // maximum number of intervals to be calculated for each stream of this storm
-local exec_interval = 10; // exec every n frames
+local exec_interval = 10; // every stream is executed once in n frames
 local find_mask; // Find_-condition for objects to be flung by wind
 local strength; // storm strength
 local stream_density = 20;
@@ -148,21 +148,23 @@ func SetStorm(int dir_x, int dir_y, int astrength)
 	//Log("%d total", n_streams);
 	streams = streams[0:n_streams];
 	// create timer for stream execution
-	n_exec_per_loop = n_streams;
-	AddEffect("IntExecute", this, 1, exec_interval, this);
+	execution_index = 0;
+	AddEffect("IntExecute", this, 1, 1, this);
 }
 
-func FxIntExecuteTimer()
+func FxIntExecuteTimer(object target, effect fx, int time)
 {
-	for (var i_exec = 0; i_exec<n_exec_per_loop; ++i_exec)
+	// Spread the streams evenly over the interval instead of executing all of them in one frame.
+	// Neighbouring streams stay together because their pushes on the same object stack diminishingly.
+	var frame = time % exec_interval;
+	if (!frame) frame = exec_interval;
+	var end = n_streams * frame / exec_interval;
+	while (execution_index < end)
 	{
-		// exec current stream
 		//Log("exec %d", execution_index);
-		ExecuteStream(streams[execution_index]);
-		// next stream (++execution_index %= n_streams may or may not work)
-		++execution_index;
-		execution_index %= n_streams;
+		ExecuteStream(streams[execution_index++]);
 	}
+	if (frame == exec_interval) execution_index = 0;
 }
 
 private func CreateStream(int x0, int y0)
