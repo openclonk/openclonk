@@ -151,7 +151,7 @@ global func GetPlayerControlEnabled(int player_nr, int ctrl)
 
 global func GetPlayerControlState(int player_nr, int ctrl, bool analog_strength)
 {
-	LogLegacyWarning("GetPlayerControlAssignment", "GetPlayer(player)->GetControlState(ctrl, analog_strength)", VERSION_10_0_OC);
+	LogLegacyWarning("GetPlayerControlState", "GetPlayer(player)->GetControlState(ctrl, analog_strength)", VERSION_10_0_OC);
 	var player = GetPlayer(player_nr);
 	if (player)
 	{
@@ -499,20 +499,23 @@ global func SetBridgeActionData()
 	LogLegacyWarningRemoved("SetBridgeActionData");
 }
 
-/* -- Internal helpers -- */
+/* -- Internal helpers --
+
+	Each legacy function is logged only once per round, because scenarios may call them every frame.
+*/
 
 global func LogLegacyWarning(string function_name, string replacement_name, string version)
 {
-	DebugLog("WARNING: Do not use the legacy function \"%s\" anymore; you can use \"%s\" instead (complete removal is planned for \"%s\").", function_name, replacement_name, version);
+	DebugLogOnce(function_name, "WARNING: Do not use the legacy function \"%s\" anymore; you can use \"%s\" instead (complete removal is planned for \"%s\").", function_name, replacement_name, version);
 }
 
 global func LogLegacyWarningRemoved(string function_name)
 {
-	DebugLog("WARNING: Do not use the legacy function \"%s\" anymore; it was removed and has no effect.", function_name);
+	DebugLogOnce(function_name, "WARNING: Do not use the legacy function \"%s\" anymore; it was removed and has no effect.", function_name);
 }
 
 global func LogLegacyWarningCustom(string function_name, string custom, string version)
 {
-	DebugLog("WARNING: Do not use the legacy function \"%s\" anymore; %s (complete removal is planned for \"%s\").", function_name, custom, version);
+	DebugLogOnce(function_name, "WARNING: Do not use the legacy function \"%s\" anymore; %s (complete removal is planned for \"%s\").", function_name, custom, version);
 }
 

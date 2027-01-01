@@ -155,6 +155,7 @@ void C4ScriptHost::UnLink()
 void C4AulScriptEngine::UnLink()
 {
 	warnCnt = errCnt = lineCnt = 0;
+	LoggedOnce.clear(); // show the messages again after a script has been reloaded
 
 	// Make everything writeable
 	GetPropList()->ThawRecursively();
