@@ -32,7 +32,9 @@ def start_value(key, value):
     if key == 'Knowledge':
         values = list(dict.fromkeys(name for name, _ in entries(value)))
     elif key in ('Crew', 'Buildings', 'Material', 'Vehicles', 'BaseMaterial', 'BaseProduction'):
-        values = [f'[{name}, {count}]' for name, count in entries(value)]
+        # The old engine placed at least one crew member per entry.
+        least = 1 if key == 'Crew' else 0
+        values = [f'[{name}, {max(count, least)}]' for name, count in entries(value)]
     else:
         raise ValueError(f"Unknown player setting {key}")
     return '[' + ', '.join(values) + ']'
@@ -68,6 +70,15 @@ def environment(settings):
     if lines:
         return 'protected func InitializeScenarioEnvironment()\n{\n\t' + '\n\t'.join(lines) + '\n}\n'
     return ''
+
+
+def is_section(path):
+    """The engine loads no Script.c from scenario sections."""
+    return re.fullmatch(r'Sect.*\.ocg', path.parent.name, re.I) is not None
+
+
+SECTION_ISSUE = ('scenario sections cannot run start or placement scripts, '
+                 'move these settings to the main scenario by hand')
 
 
 def convert(source):
@@ -137,6 +148,8 @@ def main():
         source = path.read_text(encoding='utf-8')
         if not re.search(r'(?m)^(?:\[(?:Player[1-4]|Animals|Environment)\]|(?:Vegetation|InEarth)(?:Level)?=)', source):
             continue
+        if is_section(path):
+            raise ValueError(f'{path}: {SECTION_ISSUE}')
         updated, extra = convert(source)
         script = next((p for p in path.parent.iterdir() if p.name.lower() == 'script.c'), path.with_name('Script.c'))
         old = script.read_text(encoding='utf-8') if script.exists() else ''

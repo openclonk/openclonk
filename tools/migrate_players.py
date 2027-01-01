@@ -8,17 +8,17 @@ import sys
 from check_legacy_calls import legacy_names, references
 from migrate_player_callbacks import (FUNC, IDENT, MASK, PLAYER_HELPER, SCRIPT_PLAYERS, TEAMS,
                                       finish, migrate, migrate_helpers, player_positions)
-from migrate_scenario_starts import convert
+from migrate_scenario_starts import SECTION_ISSUE, convert, is_section
 
 SETTINGS = re.compile(r'(?m)^(?:\[(?:Player[1-4]|Animals|Environment)\]|(?:Vegetation|InEarth)(?:Level)?=)')
 GETTER = r'\b(?:GetPlayers|GetPlayerByIndex|GetTeamByIndex|Get(?:Owner|Controller|Killer|Team))\s*\([^()]*\)'
 MODERN = re.compile(GETTER + r'\s*(?:->|\.)')
 STORED = re.compile(r'\b(\w+)\s*(?:=\s*(?:\w+\s*->\s*)?|\s+in\s+)' + GETTER)
 LITERAL = re.compile(
-    r'\b(?:SetOwner|SetController|SetKiller)\s*\(\s*\d+\s*\)'
-    r'|\bCreateObject(?:Above)?\s*\((?:[^,();]*,){3}\s*\d+\s*[,)]'
-    r'|\bGet(?:Owner|Controller|Killer)(?:ID)?\s*\(\s*\)\s*[!=]=\s*\d+\b'
-    r'|\b\d+\s*[!=]=\s*(?:\w+->)?Get(?:Owner|Controller|Killer)(?:ID)?\s*\(')
+    r'\b(?:SetOwner|SetController|SetKiller)\s*\(\s*(\d+)\s*\)'
+    r'|\bCreateObject(?:Above)?\s*\((?:[^,();]*,){3}\s*(\d+)\s*[,)]'
+    r'|\bGet(?:Owner|Controller|Killer)(?:ID)?\s*\(\s*\)\s*[!=]=\s*(\d+)\b'
+    r'|\b(\d+)\s*[!=]=\s*(?:\w+->)?Get(?:Owner|Controller|Killer)(?:ID)?\s*\(')
 DIRECT = re.compile(r'\b(' + '|'.join((*SCRIPT_PLAYERS, 'InitializePlayer', 'InitializeScriptPlayer',
                                       'RemovePlayer', 'RelaunchPlayer', 'RelaunchPosition')) + r')\s*\(')
 
@@ -55,6 +55,10 @@ def script_changes(source, names, legacy_accessors, keep_accessors=False):
     if new and (old or calls):
         issues.extend((pos, 'mixed API versions, review callback') for pos in old)
         issues.extend((pos, 'mixed API versions, review ' + name) for pos, name in calls)
+    if new:
+        # IDs start at one, so zero is an old position even in modern code.
+        issues.extend((m.start(), 'review literal player position, use an explicit player or ID')
+                      for m in LITERAL.finditer(code) if int(m[m.lastindex]) == 0)
     if new or issues:
         return source, issues
 
@@ -140,6 +144,9 @@ def main(argv=None, *, scripts_only=False):
         source = read(path)
         match = SETTINGS.search(source)
         if not match:
+            continue
+        if is_section(path):
+            report(path, source, match.start(), SECTION_ISSUE)
             continue
         script = next((p for p in path.parent.iterdir() if p.name.lower() == 'script.c'), path.with_name('Script.c'))
         old = edits.get(script)

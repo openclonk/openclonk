@@ -111,6 +111,10 @@ class MigrationTests(unittest.TestCase):
         self.assertIn('i < 4; ++i) PlaceInEarth(Rock)', script)
         self.assertNotIn('Nest', text)
 
+    def test_crew_minimum(self):
+        self.assertIn('Crew = [[Wipf, 1]]', convert('[Player1]\nCrew=Wipf=0\n')[1])
+        self.assertIn('Material = [[Rock, 0]]', convert('[Player1]\nMaterial=Rock=0\n')[1])
+
     def test_unknown_setting(self):
         with self.assertRaises(ValueError):
             convert('[Player1]\nUnrecognized=7\n')
@@ -282,6 +286,40 @@ func OnClonkLeftRelaunch(object clonk, int plr)
         self.script.write_text('func InitializePlayer(proplist player) { SetWealth(player, 5); }')
         self.assertEqual(self.run_tool('--write'), 2)
         self.assertNotIn('GetPlayer(player)', self.script.read_text())
+
+    def test_zero_position_in_modern_code(self):
+        for old in ('rock->SetOwner(0);', 'CreateObject(Rock, 5, 5, 0);', 'if (rock->GetOwnerID() == 0) return;'):
+            self.script.write_text('func InitializePlayer(proplist player) { ' + old + ' }')
+            self.assertEqual(self.run_tool('--check'), 2, old)
+            self.assertIn('review literal player position', self.errors.getvalue())
+        self.script.write_text('func InitializePlayer(proplist player) { CreateObject(Rock, 0, 0, NO_OWNER)->SetOwner(1); }')
+        self.assertEqual(self.run_tool('--check'), 0)
+
+    def test_section_settings_need_review(self):
+        section = self.root / 'SectCave.ocg'
+        section.mkdir()
+        settings = '[Environment]\nObjects=Rock=1\n'
+        (section / 'Scenario.txt').write_text(settings)
+        self.assertEqual(self.run_tool('--write'), 2)
+        self.assertIn('scenario sections cannot run', self.errors.getvalue())
+        self.assertEqual((section / 'Scenario.txt').read_text(), settings)
+        self.assertFalse((section / 'Script.c').exists())
+
+
+class EngineCallTests(unittest.TestCase):
+    def test_required_functions_exist(self):
+        """Calls by name without ~ must reach a function, or menu actions silently do nothing."""
+        import re
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        code = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in sorted((root / 'src').rglob('*.cpp')))
+        scripts = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in sorted((root / 'planet').rglob('*.c')))
+        defined = set(re.findall(r'\bF\((\w+)\)', code)) | set(re.findall(r'AddFunc\(\w+, "(\w+)"', code))
+        defined |= set(re.findall(r'\bfunc (\w+)\s*\(', scripts)) | set(re.findall(r'\b(\w+)\s*=\s*func\b', scripts))
+        called = set(re.findall(r'(?:->|\.)Call\("(\w+)"', code))
+        called.discard('Main')  # defined by the script passed to the standalone interpreter
+        self.assertIn('SetTeam', called)
+        self.assertEqual(called - defined, set())
 
 
 if __name__ == '__main__':

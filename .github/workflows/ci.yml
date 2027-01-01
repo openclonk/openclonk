@@ -52,6 +52,8 @@ jobs:
           ccache -s
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
+      - name: Player migration tests
+        run: python3 tools/test_player_migration.py
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
       - name: Test scenarios
