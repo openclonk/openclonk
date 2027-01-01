@@ -609,6 +609,20 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 	// don't remove connection from list - wait for postmortem or timeout
 }
 
+void C4Network2IO::OnPeerClosed(const C4NetIO::addr_t &addr, C4NetIO *pNetIO)
+{
+	CStdLock ConnListLock(&ConnListCSec);
+	C4Network2IOConnection *pClosed = GetConnection(addr, pNetIO);
+	if (!pClosed || !pClosed->wasHalfAccepted()) return;
+	// Maybe the peer's process is gone. The system closes its TCP connections
+	// then, but nobody tells us about UDP, which would only time out much
+	// later, with everyone in the game waiting. So check whether the peer still
+	// answers there (see CheckTimeout). If it does, nothing changes.
+	for (C4Network2IOConnection *pConn = pConnList; pConn; pConn = pConn->pNext)
+		if (pConn->isAccepted() && pConn->getNetClass() == pNetIO_UDP && pConn->getClientID() == pClosed->getClientID())
+			pConn->StartProbe();
+}
+
 void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 {
 #if C4NET2IO_DUMP_LEVEL > 1
@@ -1247,6 +1261,13 @@ void C4Network2IO::CheckTimeout()
 				C4Application::Instance().InteractiveThread.ThreadLogS("Network: ping timeout to %s", pConn->getPeerAddr().ToString().c_str());
 				pConn->Close();
 			}
+		// peer closed another connection and does not answer on this one either
+		if (pConn->isAccepted() && pConn->Probe.isActive())
+			if (pConn->Probe.Check(C4NetTimer, static_cast<C4NetIOUDP *>(pNetIO_UDP)->GetLastRecvTime(pConn->getPeerAddr()), pConn->tLastPong, pConn->iPingTime))
+			{
+				C4Application::Instance().InteractiveThread.ThreadLogS("Network: %s is gone (closed one connection, no answer on the other)", pConn->getPeerAddr().ToString().c_str());
+				pConn->Close();
+			}
 		// delayed connection removal
 		if (pConn->isClosed())
 			if (difftime(time(nullptr), pConn->getTimestamp()) > C4NetAcceptTimeout)
@@ -1425,6 +1446,14 @@ void C4Network2IOConnection::SetPingTime(int inPingTime)
 	iPingTime = inPingTime;
 	// pong received - save timestamp
 	tLastPong = C4TimeMilliseconds::Now();
+}
+
+void C4Network2IOConnection::StartProbe()
+{
+	Probe.Start(C4TimeMilliseconds::Now());
+	// don't wait for the next regular ping
+	Send(MkC4NetIOPacket(PID_Ping, C4PacketPing(getInPacketCounter(), getOutPacketCounter())));
+	OnPing();
 }
 
 void C4Network2IOConnection::SetStatus(C4Network2IOConnStatus nStatus)

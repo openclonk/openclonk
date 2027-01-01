@@ -80,12 +80,18 @@ void C4Network2Client::SetDataConn(C4Network2IOConnection *pConn)
 
 void C4Network2Client::RemoveConn(C4Network2IOConnection *pConn)
 {
+	const bool fLost = hasConn(pConn);
 	if (pConn == pMsgConn)
 		{ pMsgConn->DelRef(); pMsgConn = nullptr; }
 	if (pConn == pDataConn)
 		{ pDataConn->DelRef(); pDataConn = nullptr; }
 	if (pMsgConn && !pDataConn) SetDataConn(pMsgConn);
 	if (!pMsgConn && pDataConn) SetMsgConn(pDataConn);
+	// One of two connections lost? Get it back at once: if the other one turns
+	// out to be dead, too, it is the only one that is left (see C4PeerProbe).
+	// Again, only one side connects at first (see DoConnectAttempt).
+	if (fLost && isConnected())
+		{ iNextConnAttempt = time(nullptr); iConnectDelay = 0; }
 }
 
 
