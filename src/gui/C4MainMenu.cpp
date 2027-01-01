@@ -136,7 +136,7 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 					pPlayer->DrawHostility(fctSymbol,iIndex);
 					// Message
 					std::string sMsg;
-					bool isFriendly = pPlayer->Hostility.find(pPlr) == pPlayer->Hostility.end();
+					bool isFriendly = !pPlayer->IsHostileTowards(pPlr);
 					if (isFriendly)
 						sMsg = FormatString(LoadResStr("IDS_MENU_ATTACK"),pPlr->GetName());
 					else

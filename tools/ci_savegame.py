@@ -19,6 +19,9 @@ with the same sync values (the ones the network compares to detect
 desyncs). A case can end the runs early, before ProfileSlice logs its
 checksum, then only the sync values are compared.
 
+The ResumePlayers scenario is saved as well. It checks its players itself and
+logs an error if they are not the same in the resumed game.
+
 Every server process gets its own temp directory: the engine picks temp file
 names that processes running side by side can share.
 
@@ -36,18 +39,20 @@ import time
 from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
+PLAYERS = os.path.join(SRC, 'planet', 'Tests.ocf', 'ResumePlayers.ocs')
 TIMEOUT = 300 * TIMEOUT_SCALE
 # The server keeps running after the game is over, so every run is ended
 # with --quit-after-frames. That shuts the engine down properly, which
 # finishes records, unlike killing the process.
 
 # Seed, length, save frame and optionally the frame to end the runs at.
+# A scenario other than ProfileSlice can follow.
 # With length 1 each of the five phases takes 360 frames: frame 1000 is in
 # the liquids phase, frame 1500 in the explosions phase with burning
 # objects. At frame 30 the eliminated player is still in the game. The
 # engine removes it at frame 59, so at frame 58 a resumed game that removed
 # it a frame or more too early is one object short.
-CASES = [(42, 1, 1000), (7, 1, 1500), (42, 1, 30, 58)]
+CASES = [(42, 1, 1000), (7, 1, 1500), (42, 1, 30, 58), (42, 1, 100, 200, PLAYERS)]
 
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
 CHECKSUM = re.compile(r'ProfileSlice: checksum=(\d+)')
@@ -108,7 +113,7 @@ def sync_values(text):
 	return re.sub(r' Ctrl \d+', '', match.group(1)) if match else None
 
 
-def run(server, seed, length, frame, end=None):
+def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 	"""Save at the given frame and resume, return (ok, message, logs)."""
 	userdata = make_userdata()
 	player = make_player(userdata)
@@ -116,7 +121,7 @@ def run(server, seed, length, frame, end=None):
 		save = os.path.join(userdata, 'Save.ocs')
 		quit = '--quit-after-frames=%d' % (end or end_frame(length))
 		saving = run_server(server, userdata, ['--seed=%d' % seed, '--scenpar=Length=%d' % length, quit,
-		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO, player], 'saving')
+		                                       '--save-at-frame=%d:%s' % (frame, save), scenario, player], 'saving')
 		logs = [('saving run', saving)]
 		problems = []
 		if 'Saved game at frame %d' % frame not in saving:
@@ -167,6 +172,8 @@ def main():
 	for case, (ok, message, logs) in zip(cases, results):
 		seed, length, frame = case[:3]
 		ending = ', ended at frame %d' % case[3] if len(case) > 3 else ''
+		if len(case) > 4:
+			ending += ' (%s)' % os.path.basename(case[4])
 		print('seed %d, length %d, saved at frame %d%s: %s - %s' % (seed, length, frame, ending, message, 'ok' if ok else 'FAILED'))
 		if not ok:
 			failed = True

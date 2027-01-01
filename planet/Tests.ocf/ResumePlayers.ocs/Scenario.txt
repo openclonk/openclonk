@@ -1,0 +1,12 @@
+[Head]
+Title=Resume players
+MaxPlayer=20
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapWidth=10,0,10,10
+MapHeight=10,0,10,10
+MapZoom=10

@@ -48,7 +48,8 @@ static const int C4FOW_DefLightRangeX = 300,
 
 class C4Player: public C4PlayerInfoCore, public C4PropList
 {
-	class HostilitySet : public std::set<const C4Player*>
+	// Numbers of the players this player is hostile to
+	class HostilitySet : public std::set<int32_t>
 	{
 	public:
 		void CompileFunc(StdCompiler *pComp);
