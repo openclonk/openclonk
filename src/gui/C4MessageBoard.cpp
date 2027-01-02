@@ -37,13 +37,13 @@ const int C4LogSize=30000, C4LogMaxLines=1000;
 
 C4MessageBoard::C4MessageBoard() : LogBuffer(C4LogSize, C4LogMaxLines, 0, "  ", false)
 {
-	Delay = -1;
+	Delay = DelayNotSet;
 	Fader = 0;
 	Speed = 2;
 	Output.Default();
 	Startup = false;
 	ScreenFader = 0;
-	iBackScroll = -1;
+	iBackScroll = EndOfLog;
 	ScrollUpBinding = nullptr;
 	ScrollDownBinding = nullptr;
 	iLineHgt = 1; // Prevent unitialized access with USE_CONSOLE
@@ -81,7 +81,7 @@ void C4MessageBoard::Tick()
 	if (Fader <= 0)
 	{
 		// no delay set yet?
-		if (Delay == -1)
+		if (Delay == DelayNotSet)
 		{
 			// set delay based on msg length
 			const char *szCurrMsg = LogBuffer.GetLine(std::min(-iBackScroll, -1), nullptr, nullptr, nullptr);
@@ -93,10 +93,10 @@ void C4MessageBoard::Tick()
 		if (Delay == 0)
 		{
 			// set cursor to next msg (or at end of log)
-			iBackScroll = std::max(iBackScroll - 1, -1);
+			iBackScroll = std::max(iBackScroll - 1, EndOfLog);
 			// reset fade
 			Fader = iLineHgt;
-			Delay = -1;
+			Delay = DelayNotSet;
 		}
 	}
 }
@@ -120,7 +120,7 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 	if (!Startup)
 	{
 		// set cursor to end of log
-		iBackScroll = -1;
+		iBackScroll = EndOfLog;
 		Fader = 0;
 		Speed = 2;
 		ScreenFader = 1.0f; // msgs faded out
@@ -196,16 +196,16 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 
 void C4MessageBoard::EnsureLastMessage()
 {
-	// Ingore if startup or typein
+	// Ignore if startup
 	if (Startup) return;
-	// scroll until end of log
-	for (int i = 0; i < 100; i++)
-	{
-		C4Application::Instance().GraphicsSystem.Execute();
-		Execute();
-		if (iBackScroll < 0) break;
-		Delay=0;
-	}
+	// jump to end of log; same state as Tick() leaves after the last message
+	iBackScroll = EndOfLog;
+	Fader = iLineHgt;
+	Delay = DelayNotSet;
+	// make sure it is readable even if older messages have faded out already
+	ScreenFader = std::min(ScreenFader, 0.0f);
+	// a single frame is enough: the caller is about to block
+	C4Application::Instance().GraphicsSystem.Execute();
 }
 
 void C4MessageBoard::AddLog(const char *szMessage)
@@ -284,14 +284,14 @@ C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)
 
 bool C4MessageBoard::ControlScrollUp()
 {
-	Delay=-1; Fader=0;
+	Delay=DelayNotSet; Fader=0;
 	iBackScroll++;
 	return true;
 }
 
 bool C4MessageBoard::ControlScrollDown()
 {
-	Delay=-1; Fader=0;
-	if (iBackScroll > -1) iBackScroll--;
+	Delay=DelayNotSet; Fader=0;
+	if (iBackScroll > EndOfLog) iBackScroll--;
 	return true;
 }

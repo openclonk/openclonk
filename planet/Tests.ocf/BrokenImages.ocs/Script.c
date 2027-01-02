@@ -1,0 +1,6 @@
+/*
+	Broken images
+
+	Material.ocg contains JPEG textures that are cut off at different places.
+	The engine has to load or refuse them. It must not hang or crash.
+*/

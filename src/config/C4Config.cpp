@@ -141,7 +141,12 @@ void C4ConfigGraphics::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(Monitor,               "Monitor",              0             )); // 0 = D3DADAPTER_DEFAULT
 	compiler->Value(mkNamingAdapt(MaxRefreshDelay,       "MaxRefreshDelay",      30            ));
 	compiler->Value(mkNamingAdapt(NoOffscreenBlits,      "NoOffscreenBlits",     1             ));
+#ifdef OC_PLATFORM_WEB
+	// A multisampled canvas can cost most of the frame rate on integrated GPUs.
+	compiler->Value(mkNamingAdapt(MultiSampling,         "MultiSampling",        0             ));
+#else
 	compiler->Value(mkNamingAdapt(MultiSampling,         "MultiSampling",        4             ));
+#endif
 	compiler->Value(mkNamingAdapt(AutoFrameSkip,         "AutoFrameSkip",        1          ));
 	compiler->Value(mkNamingAdapt(VSync,                 "VSync",                1          ));
 	compiler->Value(mkNamingAdapt(MaxFPS,                "MaxFPS",               0          ));

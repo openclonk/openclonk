@@ -101,6 +101,7 @@ public:
 
 class C4Object: public C4PropListNumbered
 {
+	friend class C4GameObjects;
 	friend class C4LSectors;  // owns sector bookkeeping: old_x, old_y, Area
 	friend class C4SolidMask; // reads SolidMask, HalfVehicleSolidMask; updates iLastAttachMovementFrame
 public:
@@ -153,7 +154,9 @@ private:
 	RenderInterp interp; // Client-only (NoSave); kept adjacent to fix_* for per-tick snapshot locality
 
 	// --- Sector bookkeeping (rebuilt cache, NoSave; owned by C4LSectors via UpdatePos) ---
-	int32_t old_x, old_y;
+	C4Def *indexedDef{nullptr}; // Direct definition prototype, resolved after loading
+	C4ObjectLink *mainLink{nullptr}; // Transient position in the main list for owner changes
+	int32_t old_x{0}, old_y{0};
 	C4LArea Area;
 
 	// --- Collision shape (leading 16B C4Rect stays near the hot header; inline up to 12 vertices) ---
@@ -377,6 +380,7 @@ public:
 	void UpdateLight();
 	void SetAudibilityAt(C4TargetFacet &cgo, int32_t iX, int32_t iY, int32_t player);
 	bool IsVisible(int32_t iForPlr, bool fAsOverlay) const;  // return whether an object is visible for the given player
+	bool IsOutsideView(const C4TargetFacet &cgo, float offX, float offY) const; // return whether nothing would be seen of an object drawn at this position
 	void SetRotation(int32_t nr);
 	void PrepareDrawing() const;  // set blit modulation and/or additive blitting
 	void FinishedDrawing() const; // reset any modulation

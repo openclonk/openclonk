@@ -10,6 +10,12 @@ const MIB = 1024 * 1024;
 const MAX_GROUP_BYTES = 128 * MIB;
 const MAX_ASSET_BYTES = 256 * MIB;
 const SHA256 = /^[a-f0-9]{64}$/;
+// The smallest module with a WebAssembly try block, as the engine uses for C++ exceptions.
+const EXCEPTIONS_PROBE = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 64, 25, 11, 11);
+
+export function supportsWasmExceptions() {
+  return Boolean(globalThis.WebAssembly?.validate(EXCEPTIONS_PROBE));
+}
 
 export function validateManifest(manifest) {
   if (!manifest || manifest.version !== 1 || typeof manifest.buildId !== "string" ||

@@ -18,6 +18,8 @@
 
 #include <gtest/gtest.h>
 
+static_assert(sizeof(C4Value) == 2 * sizeof(void *));
+
 TEST(C4ValueTest, SanityTests)
 {
 	const int a = 123456;
@@ -31,6 +33,63 @@ TEST(C4ValueTest, SanityTests)
 	EXPECT_FALSE(C4Value(0));
 	EXPECT_TRUE(C4Value(true));
 	EXPECT_FALSE(C4Value(false));
+}
+
+TEST(C4ValueTest, EqualPayloadDoesNotPreventTypeChange)
+{
+	C4Value value;
+	value.SetObjectEnum(42);
+	value.SetInt(42);
+	EXPECT_TRUE(value.IsIdenticalTo(C4VInt(42)));
+}
+
+TEST(C4ValueTest, PropListReferencesSurviveRelocationAndReassignment)
+{
+	C4StringTable strings;
+	struct Host : C4PropList
+	{
+		using C4PropList::ClearRefs;
+	};
+	Host first;
+	std::vector<C4Value> values;
+	{
+		Host second;
+		for (int i = 0; i < 100; ++i)
+			values.emplace_back(static_cast<C4PropList *>(&first));
+
+		// Remove non-tail entries, then reassign some of the relocated entries.
+		for (int i = 0; i < 100; i += 2)
+			values[i].SetPropList(&second);
+		for (int i = 99; i >= 0; i -= 3)
+			values[i].Set0();
+		const auto &alias = values[1];
+		values[1] = alias;
+		EXPECT_EQ(&first, values[1].getPropList());
+		C4Value moved(std::move(values[1]));
+		EXPECT_EQ(C4VNull, values[1]);
+		EXPECT_EQ(&first, moved.getPropList());
+		values[1] = moved;
+		first.ClearRefs();
+		EXPECT_EQ(C4VNull, moved);
+		for (int i = 0; i < 100; ++i)
+			EXPECT_EQ(i % 2 == 0 && i % 3 != 0 ? &second : nullptr, values[i].getPropList());
+	}
+	for (const auto &value : values)
+		EXPECT_EQ(C4VNull, value);
+}
+
+TEST(C4ValueTest, ReplaceArrayWithItsOnlyPropListReference)
+{
+	C4StringTable strings;
+	const auto before = C4PropListScript::GetInstanceCount();
+	C4Value value(new C4ValueArray(1));
+	value.getArray()->SetItem(0, C4Value(C4PropList::New()));
+	// Destroying the array removes the old slot and moves the new reference into it.
+	value = value.getArray()->GetItem(0);
+	EXPECT_EQ(C4V_PropList, value.GetType());
+	EXPECT_EQ(before + 1, C4PropListScript::GetInstanceCount());
+	value.Set0();
+	EXPECT_EQ(before, C4PropListScript::GetInstanceCount());
 }
 
 TEST(C4ValueTest, ToJSON)
@@ -208,4 +267,57 @@ TEST(C4ValueTest, CycleCollectionPropListAndArray)
 	}
 	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl);
 	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
+}
+
+TEST(C4ValueTest, GrowAndInsertOverlappingSlice)
+{
+	C4StringTable strings;
+	C4ValueArray array(8);
+	for (int i = 0; i < 8; ++i) array.SetItem(i, C4VInt(i));
+	array.SetItem(8, array.GetItem(2));
+	EXPECT_EQ(C4VInt(2), array.GetItem(8));
+	C4Value insertion(new C4ValueArray(1));
+	insertion.getArray()->SetItem(0, C4VInt(42));
+	array.SetSlice(1, 1, insertion);
+	ASSERT_EQ(10, array.GetSize());
+	EXPECT_EQ(C4VInt(42), array.GetItem(1));
+	for (int i = 2; i < 9; ++i) EXPECT_EQ(C4VInt(i - 1), array.GetItem(i));
+	EXPECT_EQ(C4VInt(2), array.GetItem(9));
+	array.SetSize(1);
+	array.SetSize(10);
+	for (int i = 1; i < 10; ++i) EXPECT_EQ(C4VNull, array.GetItem(i));
+}
+
+TEST(C4ValueTest, InsertArrayIntoItselfWithSpareCapacity)
+{
+	C4Value owner(new C4ValueArray(8));
+	auto *array = owner.getArray();
+	array->SetSize(3);
+	for (int i = 0; i < 3; ++i) array->SetItem(i, C4VInt(i));
+	array->SetSlice(1, 1, owner);
+	ASSERT_EQ(6, array->GetSize());
+	const int expected[] = {0, 0, 1, 2, 1, 2};
+	for (int i = 0; i < 6; ++i) EXPECT_EQ(C4VInt(expected[i]), array->GetItem(i));
+}
+
+TEST(C4ValueTest, MoveAssignmentPreservesReferenceSlots)
+{
+	C4StringTable strings;
+	const auto before = C4PropListScript::GetInstanceCount();
+	C4Value value(C4PropList::New());
+	auto *original = value.getPropList();
+	C4Value alias(value);
+	value = std::move(alias);
+	EXPECT_EQ(original, value.getPropList());
+	EXPECT_EQ(C4VNull, alias);
+	auto &self = value;
+	value = std::move(self);
+	EXPECT_EQ(original, value.getPropList());
+	C4Value container(new C4ValueArray(1));
+	(*container.getArray())[0] = std::move(value);
+	EXPECT_EQ(C4VNull, value);
+	container = std::move((*container.getArray())[0]);
+	EXPECT_EQ(original, container.getPropList());
+	container.Set0();
+	EXPECT_EQ(before, C4PropListScript::GetInstanceCount());
 }

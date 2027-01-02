@@ -171,17 +171,20 @@ public func GiveRandomAttackTarget(object attacker)
 // Returns what boom attacks should go for while on their respective paths.
 public func GiveAttackTargetOnWaypointPath(object boomattack)
 {
-	var controller = boomattack->GetController();
-	var target = boomattack->FindObject(Find_ID(Flagpole), Find_Hostile(controller), Find_Distance(100), boomattack->Find_PathFree(), Sort_Distance());
-	if (target)
-		return target;
-	target = boomattack->FindObject(Find_OCF(OCF_CrewMember), Find_Hostile(controller), Find_Distance(100), boomattack->Find_PathFree(), Sort_Distance());
-	if (target)
-		return target;
-	var target = boomattack->FindObject(Find_Category(C4D_Structure), Find_Hostile(controller), Find_Distance(100), boomattack->Find_PathFree(), Sort_Distance());
-	if (target)
-		return target;		
-	return;
+	// Search once, retaining the closest visible object of each priority.
+	var candidates = Find_Or(Find_ID(Flagpole), Find_OCF(OCF_CrewMember), Find_Category(C4D_Structure));
+	var hostile = Find_Hostile(boomattack->GetController());
+	var crew, structure;
+	for (var target in boomattack->FindObjects(hostile, candidates, Find_Distance(100), boomattack->Find_PathFree(), Sort_Distance()))
+	{
+		if (target->GetID() == Flagpole)
+			return target;
+		if (!crew && (target->GetOCF() & OCF_CrewMember))
+			crew = target;
+		if (!structure && (target->GetCategory() & C4D_Structure))
+			structure = target;
+	}
+	return crew ?? structure;
 }
 
 // Give some of the boom attacks a certain path to ensure the inside of the hill is attacked.

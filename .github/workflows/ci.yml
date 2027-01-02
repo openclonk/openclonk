@@ -48,7 +48,7 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --target openclonk-server c4group c4script tests aul_test engine_test StdMeshMath
           ccache -s
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
@@ -67,6 +67,8 @@ jobs:
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
         run: python3 tools/ci_replay.py build
+      - name: Clients joining together
+        run: python3 tools/ci_join.py build
       - name: Network game
         env:
           OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
@@ -168,6 +170,10 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 $CMAKE_LAUNCHERS
           cmake --build build-web --target web-assets
           ccache -s
+      - name: Check for native WebAssembly exceptions
+        run: |
+          # Only -fwasm-exceptions creates a tag section. -fexceptions makes scripts several times slower.
+          emsdk/upstream/bin/llvm-objdump -h build-web/web/openclonk.wasm | grep -w TAG
       - name: Web shell and asset packer tests
         working-directory: tools/web
         run: |
@@ -222,7 +228,7 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --target openclonk-server c4group c4script tests aul_test engine_test StdMeshMath
           ccache -s
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
@@ -277,7 +283,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
           cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DENABLE_LTO=OFF -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-          cmake --build build --config RelWithDebInfo --parallel --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --config RelWithDebInfo --parallel --target openclonk-server c4group c4script tests aul_test engine_test StdMeshMath
       - name: Unit tests
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check

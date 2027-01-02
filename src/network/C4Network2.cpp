@@ -1081,6 +1081,8 @@ void C4Network2::OnGameSynchronized()
 	{
 		// create dynamic
 		bool fSuccess = CreateDynamic(false);
+		// request a new synchronization for clients that join later, even if this one failed
+		fDynamicNeeded = false;
 		// check for clients that still need join-data
 		C4Network2Client *pClient = nullptr;
 		while ((pClient = Clients.GetNextClient(pClient)))
@@ -1688,11 +1690,17 @@ void C4Network2::OnClientDisconnect(C4Network2Client *pClient)
 void C4Network2::SendJoinData(C4Network2Client *pClient)
 {
 	if (pClient->hasJoinData()) return;
+	// The client was added, but its connection is not accepted yet (see Join)? Nothing could be sent, so
+	// don't flag it. OnClientConnect tries again as soon as there is a connection.
+	if (!pClient->isConnected()) return;
 	// host only, scenario must be available
 	assert(isHost());
 	// dynamic available?
 	if (ResDynamic.isNull() || iDynamicTick < C4Application::Instance().Control.ControlTick)
 	{
+		// already requested for another client? The callback sends the join data to all clients that need it.
+		// Synchronizing again after the dynamic was saved would desync the joining clients.
+		if (fDynamicNeeded) return;
 		fDynamicNeeded = true;
 		// add synchronization control (will callback, see C4Game::Synchronize)
 		C4Application::Instance().Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Sync);
@@ -1831,7 +1839,6 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// save
 	ResDynamic = pRes->getCore();
 	iDynamicTick = C4Application::Instance().Control.getNextControlTick();
-	fDynamicNeeded = false;
 	// ok
 	return true;
 }

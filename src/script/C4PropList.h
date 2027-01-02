@@ -30,118 +30,11 @@
 All PropLists can be destroyed while there are still C4Values referencing them, though
 Definitions do not get destroyed during the game. So always check for nullpointers.
 
-The set Refs is used to change all C4Values referencing the destroyed Proplist to contain nil instead.
+The list Refs is used to change all C4Values referencing the destroyed Proplist to contain nil instead.
 Objects are also cleaned up via various ClearPointer functions.
 The list is also used as a reference count to remove unused Proplists.
 The exception are C4PropListNumbered and C4Def, which have implicit references
 from C4GameObjects, C4Object and C4DefList. They have to be destroyed when loosing that reference.*/
-
-// Set of the C4Values that point to a proplist. Every assignment of a
-// proplist to a C4Value adds to it and removes from it, so it is an open
-// addressing hash table (linear probing, backward shift deletion) that only
-// allocates when it grows, instead of a std::unordered_set that allocates a
-// node per element. The iteration order is unspecified.
-class C4ValueRefSet
-{
-public:
-	C4ValueRefSet() = default;
-	C4ValueRefSet(const C4ValueRefSet &) = delete;
-	C4ValueRefSet &operator=(const C4ValueRefSet &) = delete;
-	~C4ValueRefSet() = default;
-
-	bool empty() const { return size == 0; }
-	size_t GetSize() const { return size; }
-	size_t count(C4Value *ref) const
-	{
-		if (!capacity) return 0;
-		for (size_t i = Home(ref); slots[i]; i = (i + 1) & (capacity - 1))
-			if (slots[i] == ref) return 1;
-		return 0;
-	}
-	void insert(C4Value *ref)
-	{
-		// Keep the load factor at most 3/4
-		if ((size + 1) * 4 > capacity * 3) Grow();
-		size_t i = Home(ref);
-		while (slots[i]) i = (i + 1) & (capacity - 1);
-		slots[i] = ref;
-		++size;
-	}
-	size_t erase(C4Value *ref)
-	{
-		if (!capacity) return 0;
-		size_t mask = capacity - 1;
-		size_t i = Home(ref);
-		while (slots[i] != ref)
-		{
-			if (!slots[i]) return 0;
-			i = (i + 1) & mask;
-		}
-		// Move later entries of the probe run into the gap
-		for (size_t j = (i + 1) & mask; slots[j]; j = (j + 1) & mask)
-		{
-			size_t home = Home(slots[j]);
-			// Entry j may move to i if its home slot is not in (i, j]
-			if (((j - home) & mask) >= ((j - i) & mask))
-			{
-				slots[i] = slots[j];
-				i = j;
-			}
-		}
-		slots[i] = nullptr;
-		--size;
-		return 1;
-	}
-	void clear()
-	{
-		for (size_t i = 0; i < capacity; ++i) slots[i] = nullptr;
-		size = 0;
-	}
-	// Copy of the elements, for code that changes the set while going through it
-	std::vector<C4Value *> ToVector() const
-	{
-		std::vector<C4Value *> result;
-		result.reserve(size);
-		for (size_t i = 0; i < capacity; ++i)
-			if (slots[i]) result.push_back(slots[i]);
-		return result;
-	}
-
-	class const_iterator
-	{
-		C4Value *const *pos, *const *end;
-		void Skip() { while (pos != end && !*pos) ++pos; }
-	public:
-		const_iterator(C4Value *const *pos, C4Value *const *end): pos(pos), end(end) { Skip(); }
-		C4Value *operator*() const { return *pos; }
-		const_iterator &operator++() { ++pos; Skip(); return *this; }
-		bool operator!=(const const_iterator &other) const { return pos != other.pos; }
-	};
-	const_iterator begin() const { return const_iterator(slots.get(), slots.get() + capacity); }
-	const_iterator end() const { return const_iterator(slots.get() + capacity, slots.get() + capacity); }
-
-private:
-	std::unique_ptr<C4Value *[]> slots;
-	size_t capacity{0}; // 0 or a power of two
-	size_t size{0};
-
-	size_t Home(const C4Value *ref) const
-	{
-		// C4Values are at least 8 byte aligned; mix the address bits
-		uint64_t x = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ref)) * 0x9E3779B97F4A7C15ull;
-		return static_cast<size_t>(x >> 32) & (capacity - 1);
-	}
-	void Grow()
-	{
-		std::unique_ptr<C4Value *[]> old_slots = std::move(slots);
-		size_t old_capacity = capacity;
-		capacity = capacity ? capacity * 2 : 4;
-		slots = std::make_unique<C4Value *[]>(capacity);
-		size = 0;
-		for (size_t i = 0; i < old_capacity; ++i)
-			if (old_slots[i]) insert(old_slots[i]);
-	}
-};
 
 class C4Property
 {
@@ -174,6 +67,9 @@ class C4PropListNumbered;
 class C4PropList
 {
 public:
+	C4PropList(const C4PropList &) = delete;
+	C4PropList &operator=(const C4PropList &) = delete;
+
 	void Clear() { constant = false; Properties.Clear(); prototype.Set0(); }
 	virtual const char *GetName() const;
 	virtual void SetName (const char *NewName = nullptr);
@@ -265,16 +161,21 @@ public:
 
 protected:
 	C4PropList(C4PropList * prototype = nullptr);
-	void ClearRefs() { for (C4Value *ref: Refs.ToVector()) ref->Set0(); assert(Refs.empty()); }
+	void ClearRefs()
+	{
+		assert(!Delete());
+		while (!Refs.empty()) Refs.back()->Set0();
+	}
 
 private:
 	void AddRef(C4Value *pRef);
-	void DelRef(C4Value *pRef);
-	C4ValueRefSet Refs;
+	void DelRef(C4Value *pRef, uint32_t index);
+	// Each referring value stores its slot so removal can fill the gap from the back.
+	std::vector<C4Value *> Refs;
 	C4Set<C4Property> Properties;
 	C4Value prototype;
 	bool constant{false}; // if true, this proplist is not changeable
-	size_t GetRefCount() const { return Refs.GetSize(); }
+	size_t GetRefCount() const { return Refs.size(); }
 	friend class C4Value;
 	friend class C4ScriptHost;
 	friend class C4PropListScript;

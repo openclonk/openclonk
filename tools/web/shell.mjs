@@ -1,4 +1,4 @@
-import { ASSET_ROOT, loadManifest, stageAssets } from "./assets.mjs";
+import { ASSET_ROOT, loadManifest, stageAssets, supportsWasmExceptions } from "./assets.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
 import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
 
@@ -101,6 +101,9 @@ function waitForStartup(promise, signal) {
 function checkBrowser() {
   if (!window.isSecureContext || !globalThis.crypto?.subtle) {
     throw new Error("Serve OpenClonk over HTTPS or from localhost.");
+  }
+  if (!supportsWasmExceptions()) {
+    throw new Error("OpenClonk requires WebAssembly exception handling. Update your browser and retry.");
   }
   const probe = document.createElement("canvas").getContext("webgl2");
   if (!probe) throw new Error("OpenClonk requires WebGL 2. Enable hardware acceleration and retry.");

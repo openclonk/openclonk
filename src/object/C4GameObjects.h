@@ -22,6 +22,10 @@
 #include "object/C4ObjectList.h"
 #include "object/C4Sector.h"
 
+#include <deque>
+#include <map>
+#include <vector>
+
 // Main object list class
 class C4GameObjects : public C4NotifyingObjectList
 {
@@ -35,7 +39,27 @@ public:
 	// Don't clear internal objects, because they should not be cleared on section load
 	void Clear() override { Clear(false); }
 
+	// Both orders are observable (first match, sort ties and random draws).
+	struct SearchLists
+	{
+		std::deque<C4Object *> global;
+		std::map<int, std::vector<C4Object *>> sectors;
+	};
+	const SearchLists *GetSearchLists(int32_t owner, const C4Def *definition, bool requireCrew) const;
+	void UpdateDefinition(C4Object *object);
+	void RemoveDefinition(const C4Def *definition);
+	void UpdateCrew(C4Object *object);
+	void ChangeOwner(C4Object *object, int32_t owner);
+
 private:
+	std::map<int32_t, SearchLists> owners;
+	SearchLists crew;
+	std::map<int32_t, SearchLists> crewByOwner;
+	std::map<const C4Def *, SearchLists> definitions;
+	void IndexLink(C4ObjectLink *link);
+	void RemoveLink(C4ObjectLink *link) override;
+	void IndexSector(C4Object *object, C4LSector *sector);
+	void UnindexSector(C4Object *object, C4LSector *sector);
 	void InsertLink(C4ObjectLink *link, C4ObjectLink *after) override;
 	void InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before) override;
 	bool ObjectOrderValid{false};

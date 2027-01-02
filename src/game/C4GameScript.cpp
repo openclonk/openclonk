@@ -1688,6 +1688,18 @@ C4Value GetValByStdCompiler(const char *strEntry, const char *strSection, int iE
 	}
 }
 
+// Returns the current object shape, including SetShape and rotation, as [offset_x, offset_y, width, height].
+static C4ValueArray *FnGetShape(C4Object *obj)
+{
+	const C4Rect &rect = obj->Shape;
+	auto *array = new C4ValueArray(4);
+	array->SetItem(0, C4VInt(rect.x));
+	array->SetItem(1, C4VInt(rect.y));
+	array->SetItem(2, C4VInt(rect.Wdt));
+	array->SetItem(3, C4VInt(rect.Hgt));
+	return array;
+}
+
 static C4Value FnGetDefCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int iEntryNr)
 {
 	if (!_this || !_this->GetDef())
@@ -2830,6 +2842,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GainScenarioAchievement);
 	F(GetPXSCount);
 	F(GetPlrKnowledge);
+	F(GetShape);
 	F(GetDefCoreVal);
 	F(GetObjectVal);
 	F(GetObjectInfoCoreVal);
@@ -2904,6 +2917,7 @@ C4ScriptConstDef C4ScriptGameConstMap[]=
 	{ "C4FO_InArray"              ,C4V_Int,     C4FO_InArray        },
 	{ "C4FO_Property"             ,C4V_Int,     C4FO_Property       },
 	{ "C4FO_AnyLayer"             ,C4V_Int,     C4FO_AnyLayer       },
+	{ "C4FO_PathFree"             ,C4V_Int,     C4FO_PathFree       },
 	{ "C4FO_Cone"                 ,C4V_Int,     C4FO_Cone           },
 
 	{ "MD_DragSource"             ,C4V_Int,     C4MC_MD_DragSource  },

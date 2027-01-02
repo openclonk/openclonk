@@ -1,0 +1,11 @@
+[Head]
+Title=Grass placement
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapZoom=4
+TopOpen=1
+BottomOpen=0

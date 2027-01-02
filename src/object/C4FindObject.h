@@ -50,6 +50,7 @@ enum C4FindObjectCondID
 	C4FO_Property      = 23,
 	C4FO_AnyLayer      = 24,
 	C4FO_Cone          = 25,
+	C4FO_PathFree      = 26,
 	// last C4FO must be smaller than C4SO_First.
 };
 
@@ -100,10 +101,13 @@ protected:
 	virtual bool IsImpossible() { return false; }
 	virtual bool IsEnsured() { return false; }
 	virtual C4Object *GetContainer() const { return nullptr; }
+	virtual const C4Def *RequiredDefinition() const { return nullptr; }
+	virtual bool RequiresCrew() const { return false; }
+	virtual int32_t RequiredOwner() const { return -1; }
 	virtual bool CallsScript() const { return false; }
 
 private:
-	template<typename Visit> void ForEachMatch(const C4ObjectList &objs, bool ordered, Visit visit);
+	template<typename Visit> void ForEachMatch(const C4ObjectList &objs, bool ordered, bool compareDuringVisit, Visit visit);
 	void CheckObjectStatus(C4ValueArray *pArray);
 };
 
@@ -132,6 +136,9 @@ private:
 	C4Rect Bounds; bool fHasBounds;
 protected:
 	C4Object *GetContainer() const override;
+	bool RequiresCrew() const override;
+	int32_t RequiredOwner() const override;
+	const C4Def *RequiredDefinition() const override;
 	bool CallsScript() const override;
 	bool Check(C4Object *pObj) override;
 	C4Rect *GetBounds() override { return fHasBounds ? &Bounds : nullptr; }
@@ -187,6 +194,7 @@ public:
 private:
 	C4PropList * def;
 protected:
+	const C4Def *RequiredDefinition() const override;
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override;
 };
@@ -280,6 +288,7 @@ public:
 			: ocf(ocf) { }
 private:
 	int32_t ocf;
+	bool RequiresCrew() const override;
 protected:
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override;
@@ -360,6 +369,7 @@ public:
 private:
 	int32_t iOwner;
 protected:
+	int32_t RequiredOwner() const override { return iOwner; }
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override;
 };

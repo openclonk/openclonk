@@ -33,14 +33,20 @@ int32_t C4PropListNumbered::EnumerationIndex = 0;
 
 void C4PropList::AddRef(C4Value *pRef)
 {
-	assert(Refs.count(pRef) == 0);
-	Refs.insert(pRef);
+	if (Refs.size() >= C4Value::MaxRefIndex) throw std::length_error("Too many references to proplist");
+	Refs.push_back(pRef);
+	pRef->RefIndex = static_cast<uint32_t>(Refs.size() - 1);
 }
 
-void C4PropList::DelRef(C4Value * pRef)
+void C4PropList::DelRef(C4Value *pRef, uint32_t index)
 {
-	[[maybe_unused]] auto erased = Refs.erase(pRef);
-	assert(erased == 1);
+	assert(index < Refs.size() && Refs[index] == pRef);
+	if (index != Refs.size() - 1)
+	{
+		Refs[index] = Refs.back();
+		Refs[index]->RefIndex = index;
+	}
+	Refs.pop_back();
 	// Only pure script proplists are garbage collected here, host proplists
 	// like definitions and effects have their own memory management.
 	if (Refs.empty() && Delete()) delete this;
@@ -436,7 +442,7 @@ C4PropListStatic *C4PropList::FreezeAndMakeStaticRecursively(std::vector<C4Value
 		this_static = NewStatic(GetPrototype(), parent, key);
 		this_static->Properties.Swap(&Properties); // grab properties
 		this_static->Status = Status;
-		std::vector<C4Value *> pre_freeze_refs = Refs.ToVector(); // copy to avoid iterator validity headaches
+		std::vector<C4Value *> pre_freeze_refs = Refs; // copy to avoid iterator validity headaches
 		C4Value holder = C4VPropList(this); // add another reference to prevent premature deletion
 		for (C4Value * ref : pre_freeze_refs)
 			ref->SetPropList(this_static);
@@ -838,18 +844,8 @@ template<> template<>
 unsigned int C4Set<C4Property>::Hash<const C4String *>(C4String const * const & e)
 {
 	assert(e);
-	unsigned int hash = 4, tmp;
-	hash += ((uintptr_t)e) >> 16;
-	tmp   = ((((uintptr_t)e) & 0xffff) << 11) ^ hash;
-	hash  = (hash << 16) ^ tmp;
-	hash += hash >> 11;
-	hash ^= hash << 3;
-	hash += hash >> 5;
-	hash ^= hash << 4;
-	hash += hash >> 17;
-	hash ^= hash << 25;
-	hash += hash >> 6;
-	return hash;
+	// Interned keys already carry their string hash. Equality still uses identity.
+	return e->Hash;
 }
 
 template<> template<>
@@ -878,9 +874,9 @@ unsigned int C4Set<C4Property>::Hash<C4Property>(C4Property const & p)
 
 bool C4PropList::GetPropertyByS(const C4String * k, C4Value *pResult) const
 {
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		*pResult = Properties.Get(k).Value;
+		*pResult = property.Value;
 		return true;
 	}
 	else if (k == &C4StringTable::Active().P[P_Prototype])
@@ -897,9 +893,9 @@ bool C4PropList::GetPropertyByS(const C4String * k, C4Value *pResult) const
 C4String * C4PropList::GetPropertyStr(C4PropertyName n) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getStr();
+		return property.Value.getStr();
 	}
 	if (GetPrototype())
 	{
@@ -911,9 +907,9 @@ C4String * C4PropList::GetPropertyStr(C4PropertyName n) const
 C4ValueArray * C4PropList::GetPropertyArray(C4PropertyName n) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getArray();
+		return property.Value.getArray();
 	}
 	if (GetPrototype())
 	{
@@ -925,9 +921,9 @@ C4ValueArray * C4PropList::GetPropertyArray(C4PropertyName n) const
 C4AulFunc * C4PropList::GetFunc(C4String * k) const
 {
 	assert(k);
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getFunction();
+		return property.Value.getFunction();
 	}
 	if (GetPrototype())
 	{
@@ -977,9 +973,9 @@ C4Value C4PropList::Call(const char * s, C4AulParSet *Pars, bool fPassErrors)
 C4PropertyName C4PropList::GetPropertyP(C4PropertyName n) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		C4String * v = Properties.Get(k).Value.getStr();
+		C4String * v = property.Value.getStr();
 		if (v >= &C4StringTable::Active().P[0] && v < &C4StringTable::Active().P[P_LAST])
 			return C4PropertyName(v - &C4StringTable::Active().P[0]);
 		return P_LAST;
@@ -994,9 +990,9 @@ C4PropertyName C4PropList::GetPropertyP(C4PropertyName n) const
 int32_t C4PropList::GetPropertyBool(C4PropertyName n, bool default_val) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getBool();
+		return property.Value.getBool();
 	}
 	if (GetPrototype())
 	{
@@ -1008,9 +1004,9 @@ int32_t C4PropList::GetPropertyBool(C4PropertyName n, bool default_val) const
 int32_t C4PropList::GetPropertyInt(C4PropertyName n, int32_t default_val) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getInt();
+		return property.Value.getInt();
 	}
 	if (GetPrototype())
 	{
@@ -1022,9 +1018,9 @@ int32_t C4PropList::GetPropertyInt(C4PropertyName n, int32_t default_val) const
 C4PropList *C4PropList::GetPropertyPropList(C4PropertyName n) const
 {
 	C4String * k = &C4StringTable::Active().P[n];
-	if (Properties.Has(k))
+	if (const auto &property = Properties.Get(k))
 	{
-		return Properties.Get(k).Value.getPropList();
+		return property.Value.getPropList();
 	}
 	if (GetPrototype())
 	{
@@ -1101,9 +1097,9 @@ void C4PropList::SetPropertyByS(C4String * k, const C4Value & to)
 				throw C4AulExecError("Trying to create cyclic prototype structure");
 		prototype.SetPropList(newpt);
 	}
-	else if (Properties.Has(k))
+	else if (auto &property = Properties.Get(k))
 	{
-		Properties.Get(k).Value = to;
+		property.Value = to;
 	}
 	else
 	{

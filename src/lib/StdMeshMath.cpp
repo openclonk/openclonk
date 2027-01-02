@@ -431,6 +431,26 @@ StdProjectionMatrix StdProjectionMatrix::Orthographic(float left, float right, f
 	return matrix;
 }
 
+bool StdProjectionMatrix::IsRectOutsideView(float x1, float y1, float x2, float y2) const
+{
+	// Slightly more than the view, so rounding errors do not matter
+	const float limit = 1.01f;
+	bool left = true, right = true, bottom = true, top = true;
+	for (float x : {x1, x2})
+		for (float y : {y1, y2})
+		{
+			const float px = a[0][0]*x + a[0][1]*y + a[0][3];
+			const float py = a[1][0]*x + a[1][1]*y + a[1][3];
+			const float w = limit * (a[3][0]*x + a[3][1]*y + a[3][3]);
+			left = left && px < -w;
+			right = right && px > w;
+			bottom = bottom && py < -w;
+			top = top && py > w;
+		}
+	// All corners beyond the same border
+	return left || right || bottom || top;
+}
+
 StdMeshMatrix StdProjectionMatrix::Upper3x4(const StdProjectionMatrix& matrix)
 {
 	StdMeshMatrix m;

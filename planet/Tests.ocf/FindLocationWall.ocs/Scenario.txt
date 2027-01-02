@@ -1,0 +1,13 @@
+[Head]
+Title=Wall search of FindLocation
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapZoom=5
+TopOpen=1
+BottomOpen=0
+LeftOpen=1
+RightOpen=0

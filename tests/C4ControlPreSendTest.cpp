@@ -80,6 +80,63 @@ TEST(C4ControlPreSendTest, CentralModeClientVsHost)
 	EXPECT_EQ(Est.Update(HostIn, 1), 1);
 }
 
+TEST(C4ControlPreSendTest, SlowDrawingClientDoesNotStallOthers)
+{
+	// Two clients in decentral mode, 1 ms steps. The slow one cannot run ticks or send control while it draws.
+	constexpr int32_t iTickMs = 26, iTickCostMs = 3, iLatencyMs = 5, iDurationMs = 20000;
+	for (int32_t iDrawMs : {0, 30, 60, 150, 300})
+	{
+		SCOPED_TRACE(iDrawMs);
+		C4ControlPreSendEstimator Est[2];
+		int32_t iPreSend[2] = {1, 1}, iFrame[2] = {0, 0}, iBusyUntil[2] = {0, 0}, iNextTick[2] = {0, 0};
+		// Time at which the control of a client for each frame reaches the other one
+		std::vector<int32_t> Arrival[2] = {{0}, {0}};
+		for (int32_t iNow = 0; iNow < iDurationMs; ++iNow)
+			for (int i = 0; i < 2; ++i)
+			{
+				if (iNow < iBusyUntil[i]) continue;
+				// send control
+				while (static_cast<int32_t>(Arrival[i].size()) <= iFrame[i] + iPreSend[i])
+					Arrival[i].push_back(iNow + iLatencyMs);
+				const auto &Other = Arrival[1 - i];
+				if (iNow >= iNextTick[i] && iFrame[i] < static_cast<int32_t>(Other.size()) && Other[iFrame[i]] <= iNow)
+				{
+					C4ControlPreSendInput In;
+					In.fDecentral = true;
+					In.fHost = !i;
+					(i ? In.iHostPing : In.DirectPeerPings.emplace_back()) = 2 * iLatencyMs;
+					In.iLocalDelayMs = i ? iDrawMs : 0;
+					iPreSend[i] = Est[i].Update(In, iPreSend[i]);
+					++iFrame[i];
+					iNextTick[i] += iTickMs;
+					iBusyUntil[i] = iNow + iTickCostMs;
+				}
+				// all due ticks run: draw a picture
+				else if (i)
+					iBusyUntil[i] = iNow + iDrawMs;
+			}
+		EXPECT_GE(iFrame[0], iDurationMs / iTickMs * 97 / 100);
+		EXPECT_GE(iFrame[1], iDurationMs / iTickMs * 95 / 100);
+	}
+}
+
+TEST(C4ControlPreSendTest, SlowDrawingHostInCentralMode)
+{
+	C4ControlPreSendInput In;
+	In.fDecentral = false;
+	In.fHost = true;
+	In.DirectPeerPings = {60};
+	C4ControlPreSendEstimator Est;
+	EXPECT_EQ(Est.Update(In, 1), 1);
+	In.iLocalDelayMs = 150;
+	int32_t iPreSend = Est.Update(In, 1);
+	EXPECT_EQ(iPreSend, 6);
+	// Back to normal when drawing is fast again
+	In.iLocalDelayMs = 0;
+	for (int i = 0; i < 1000; ++i) iPreSend = Est.Update(In, iPreSend);
+	EXPECT_EQ(iPreSend, 1);
+}
+
 TEST(C4ControlPreSendTest, ImmediateInitialConvergence)
 {
 	C4ControlPreSendEstimator Est;

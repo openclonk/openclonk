@@ -95,6 +95,18 @@ try {
   assert.ok(maxTextureSize, `${browserName} cannot create WebGL 2 on this host`);
   trace.push(`GL_MAX_TEXTURE_SIZE ${maxTextureSize}`);
 
+  // An old browser gets a clear message before it downloads the engine.
+  const old = await context.newPage();
+  const oldRequests = [];
+  old.on("request", (request) => oldRequests.push(request.url()));
+  await old.addInitScript(() => { WebAssembly.validate = () => false; });
+  await old.goto(address);
+  await old.locator('#status[data-state="error"]').waitFor({ state: "visible", timeout: 15_000 });
+  assert.match(await old.locator("#status").textContent(), /requires WebAssembly exception handling\. Update your browser/);
+  assert.ok(await old.locator("#retry").isVisible());
+  assert.ok(!oldRequests.some((url) => /openclonk\.(mjs|wasm)$/.test(url)));
+  await old.close();
+
   // Fail the initial manifest fetch, then use the ordinary Retry UI.
   const badManifest = "**/asset-manifest.json";
   const interruptManifest = (route) => route.abort("failed");

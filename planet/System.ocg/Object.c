@@ -486,53 +486,27 @@ global func InFrontOf(object back)
 // Returns the current left of the object relative to its current position.
 global func GetLeft()
 {
-	var offset_x = GetObjectVal("Offset", nil, 0);
-	if (offset_x == nil)
-		offset_x = GetDefCoreVal("Offset", nil, 0);
-	return offset_x;
+	return GetShape()[0];
 }
 
 // Returns the current right of the object relative to its current position.
 global func GetRight()
 {
-	var offset_x = GetObjectVal("Offset", nil, 0);
-	if (offset_x == nil)
-		offset_x = GetDefCoreVal("Offset", nil, 0);
-	var width = GetObjectVal("Width");
-	return offset_x + width;
+	var shape = GetShape();
+	return shape[0] + shape[2];
 }
 
 // Returns the current top of the object relative to its current position.
 global func GetTop()
 {
-	var offset_y = GetObjectVal("Offset", nil, 1);
-	if (offset_y == nil)
-		offset_y = GetDefCoreVal("Offset", nil, 1);
-	return offset_y;
+	return GetShape()[1];
 }
 
 // Returns the current bottom of the object relative to its current position.
 global func GetBottom()
 {
-	var offset_y = GetObjectVal("Offset", nil, 1);
-	if (offset_y == nil)
-		offset_y = GetDefCoreVal("Offset", nil, 1);
-	var height = GetObjectVal("Height");
-	return offset_y + height;
-}
-
-// Returns the current shape as an array [offset_x, offset_y, width, height].
-global func GetShape()
-{
-	var offset_x = GetObjectVal("Offset", nil, 0);
-	if (offset_x == nil)
-		offset_x= GetDefCoreVal("Offset", nil, 0);
-	var offset_y = GetObjectVal("Offset", nil, 1);
-	if (offset_y == nil)
-		offset_y = GetDefCoreVal("Offset", nil, 1);
-	var width = GetObjectVal("Width");
-	var height = GetObjectVal("Height");
-	return [offset_x, offset_y, width, height];
+	var shape = GetShape();
+	return shape[1] + shape[3];
 }
 
 global func GetEntranceRectangle()

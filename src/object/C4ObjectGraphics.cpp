@@ -245,6 +245,37 @@ void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY, float 
 	DrawFaceImpl(cgo, true, fx, fy, fwdt, fhgt, tx, ty, twdt, thgt, transform_active ? &transform : nullptr);
 }
 
+bool C4Object::IsOutsideView(const C4TargetFacet &cgo, float offX, float offY) const
+{
+#ifndef USE_CONSOLE
+	// Meshes, transformations, overlays and particles are not limited to the shape
+	if (GetGraphics()->Type != C4DefGraphics::TYPE_Bitmap || pDrawTransform || pGfxOverlay || FrontParticles) return false;
+	// Area of the object and action graphics. Depending on the definition,
+	// they are drawn at full size or scaled in one or both directions.
+	const auto &shape = Def->Shape;
+	float x1 = shape.GetX(), y1 = shape.GetY();
+	float x2 = x1 + shape.Wdt, y2 = y1 + shape.Hgt;
+	if (Action.Facet.Surface)
+	{
+		const float ax = shape.GetX() + Action.FacetX, ay = shape.GetY() + Action.FacetY;
+		x1 = std::min(x1, ax); y1 = std::min(y1, ay);
+		x2 = std::max(x2, ax + Action.Facet.Wdt); y2 = std::max(y2, ay + Action.Facet.Hgt);
+	}
+	const float scale = static_cast<float>(Con) / FullCon;
+	x1 = std::min(x1, x1 * scale); y1 = std::min(y1, y1 * scale);
+	x2 = std::max(x2, x2 * scale); y2 = std::max(y2, y2 * scale);
+	if (Def->Rotateable && GetRenderR() != 0.0f)
+	{
+		const float radius = std::hypot(std::max(-x1, x2), std::max(-y1, y2));
+		x1 = y1 = -radius;
+		x2 = y2 = radius;
+	}
+	return C4Application::Instance().pDraw->IsRectOutsideView(cgo.Surface, offX + x1, offY + y1, offX + x2, offY + y2);
+#else
+	return false;
+#endif
+}
+
 void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, float offX, float offY)
 {
 #ifndef USE_CONSOLE
@@ -305,6 +336,9 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 					return; 
 				}
 	}
+	// Parallax objects have their own zoom, so cgo does not tell which part of them is visible.
+	else if (!fYStretchObject && !eDrawMode && IsOutsideView(cgo, offX, offY))
+		return;
 
 	// ensure correct color is set (and lazy bitmap is uploaded before blitting)
 	if (GetGraphics()->Type == C4DefGraphics::TYPE_Bitmap)
