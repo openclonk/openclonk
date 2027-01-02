@@ -69,9 +69,9 @@ local FxAddGravestone = new Effect
 	}
 };
 
-public func Activate(int by_plr)
+public func Activate(proplist player)
 {
-	MessageWindow(this.Description, GetPlayer(by_plr));
+	MessageWindow(this.Description, player);
 	return true;
 }
 

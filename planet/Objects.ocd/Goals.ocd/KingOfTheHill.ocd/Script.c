@@ -235,7 +235,7 @@ public func GetDescription(int plr)
 	return msg;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	var teams = GetTeamPoints();
 	var lines=[];
@@ -248,7 +248,7 @@ public func Activate(int byplr)
 	var msg = Format("$MsgGoalDesc$", GetPointLimit());
 	for (var i = 0;i<GetLength(lines);++i)
 		msg = Format("%s|%s", msg, lines[i]);
-	return MessageWindow(msg, GetPlayer(byplr));
+	return MessageWindow(msg, player);
 }
 
 // returns a list of the teams ingame

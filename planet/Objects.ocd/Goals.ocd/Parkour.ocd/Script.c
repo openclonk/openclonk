@@ -270,23 +270,22 @@ public func GetDescription(int plr)
 	return msg;
 }
 
-public func Activate(int plr)
+public func Activate(proplist player)
 {
-	var player = GetPlayer(plr);
 	var team = (player && player->GetTeamID()) ?? 0;
 	var msg;
 	if (finished)
 	{
 		if (team)
 		{
-			if (IsWinner(plr))
+			if (IsWinner(player.ID))
 				msg = "$MsgParkourWonTeam$";
 			else
 				msg = "$MsgParkourLostTeam$";
 		}
 		else
 		{
-			if (IsWinner(plr))
+			if (IsWinner(player.ID))
 				msg = "$MsgParkourWon$";
 			else
 				msg = "$MsgParkourLost$";

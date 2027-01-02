@@ -180,8 +180,8 @@
         </row>
         <row id="IsFulfilled">
           <literal_col>IsFulfilled</literal_col>
-          <col></col>
-          <col>Only in game goal objects. A return value <code>true</code> indicates that this goal is fulfilled.</col>
+          <col>proplist player</col>
+          <col>Only in game goal objects. A return value <code>true</code> indicates that this goal is fulfilled for the given player. The player is <code>nil</code> if the round is evaluated without a local player.</col>
         </row>
         <row id="ControlContents">
           <literal_col>ControlContents</literal_col>

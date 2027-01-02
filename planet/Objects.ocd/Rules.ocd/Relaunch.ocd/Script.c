@@ -162,9 +162,8 @@ local clonk_type = Clonk;
 
 /*-- Rule Code --*/
 
-public func Activate(int plr)
+public func Activate(proplist player)
 {
-	var player = GetPlayer(plr);
 	if (!player) return;
 	// Only restart player if enabled unless this is a definition call.
 	if (this != Rule_Relaunch && !allow_restart_player)

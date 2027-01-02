@@ -47,6 +47,8 @@ protected func InitializePlayer(proplist player, int x, int y, proplist team)
 
 Initialization, removal, control, mouse, recruitment, ownership, relaunch, hostility, wealth, damage (including effects), energy change, death, value calculation and team-switch callbacks now receive references for the relevant player and team arguments. Forward those references through inherited calls. Check for nil when a player or team is optional. Object creation accepts a player or ID. Omitting the owner or passing nil inherits the creator's controller. Explicit `NO_OWNER` creates an unowned object. Calling `SetOwner(nil)` clears ownership.
 
+The same applies to `Activate(player)` and `IsFulfilled(player)` of goals and rules, `InputCallback(text, player)` and `InflameLandscape(x, y, player)`. The player can be nil in `IsFulfilled` and `InflameLandscape`. `GetDescription` and `GetShortDescription` of goals still receive an ID.
+
 ## Removed globals and callback arguments
 
 The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops for an ambiguous fourth argument or a use beyond simple forwarding.
@@ -75,7 +77,7 @@ Teams expose read-only `ID`, `Name` and `Color`. Store per-team scenario state i
 
 Automatic elimination for empty crews stays enabled by default. Set `player.RequireCrew = false` before removing the last crew member to allow a spectator or a delayed respawn. Restore it after recruitment. The setting is saved with the player.
 
-Player arguments to sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
+Player arguments to hostility, sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
 
 ## Script callbacks and relaunches
 

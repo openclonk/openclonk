@@ -48,28 +48,28 @@ public func GetDescription(int plr)
 	return message;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	if (IsFulfilled())
-		ToggleGoalMessage(Format("$MsgGoalFulfilled$", victim_name), byplr);
+		ToggleGoalMessage(Format("$MsgGoalFulfilled$", victim_name), player);
 	else
-		ToggleGoalMessage(Format("$MsgGoalUnFulfilled$", victim_name), byplr);
+		ToggleGoalMessage(Format("$MsgGoalUnFulfilled$", victim_name), player);
 	return;
 }
 
 // Shows or hides a message window with information.
-private func ToggleGoalMessage(string msg, int plr)
+private func ToggleGoalMessage(string msg, proplist player)
 {
 	// If goal message open -> hide it.
 	if (GetEffect("GoalMessage", this))
 	{
-		CustomMessage("", nil, plr, nil, nil, nil, nil, nil, MSG_HCenter);
+		CustomMessage("", nil, player, nil, nil, nil, nil, nil, MSG_HCenter);
 		RemoveEffect("GoalMessage", this);
 		return;
 	}
 	// Otherwise open a new message.
 	AddEffect("GoalMessage", this, 100, 0, this);
-	CustomMessage(Format("@%s", msg), nil, plr, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
+	CustomMessage(Format("@%s", msg), nil, player, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
 	return;
 }
 

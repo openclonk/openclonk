@@ -80,24 +80,24 @@ public func GetDescription(int plr)
 	return message;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	// Count enemy players.
 	var hostile_count;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var plr = GetPlayerIDByIndex(i);
-		if (plr == byplr)
+		if (plr == player.ID)
 			continue;
-		if (Hostile(plr, byplr) )
+		if (Hostile(plr, player.ID) )
 			hostile_count++;
 	}
 	
 	// Output
 	if (!hostile_count)
-		MessageWindow("$MsgGoalFulfilled$", GetPlayer(byplr));
+		MessageWindow("$MsgGoalFulfilled$", player);
 	else
-		MessageWindow(Format("$MsgGoalUnfulfilled$", hostile_count), GetPlayer(byplr));
+		MessageWindow(Format("$MsgGoalUnfulfilled$", hostile_count), player);
 	return;
 }
 

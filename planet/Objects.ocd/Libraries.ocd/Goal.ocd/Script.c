@@ -140,11 +140,11 @@ public func GetDescription(int plr)
 	return this.Description ?? "WARNING: GetDescription(int plr) not overloaded by goal";
 }
 
-protected func Activate(plr)
+protected func Activate(proplist player)
 {
 	if (IsFulfilled())
-		return MessageWindow("$MsgGoalFulfilled$", GetPlayer(plr));
-	return MessageWindow(this->GetDescription(plr), GetPlayer(plr));
+		return MessageWindow("$MsgGoalFulfilled$", player);
+	return MessageWindow(this->GetDescription(player.ID), player);
 }
 
 // Scenario saving.

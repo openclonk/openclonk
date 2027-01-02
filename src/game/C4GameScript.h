@@ -81,9 +81,9 @@ bool C4ValueToMatrix(const C4ValueArray& array, StdMeshMatrix* matrix);
 #define PSF_OnSynchronized       "~OnSynchronized"
 #define PSF_CalcValue           "~CalcValue" // C4Object *pInBase, player
 #define PSF_CalcDefValue        "~CalcDefValue" // C4Object *pInBase, player
-#define PSF_InputCallback       "InputCallback" // const char *szText
+#define PSF_InputCallback       "InputCallback" // const char *szText, player
 #define PSF_MenuQueryCancel     "~MenuQueryCancel" // int iSelection
-#define PSF_IsFulfilled         "~IsFulfilled" // int for_plr
+#define PSF_IsFulfilled         "~IsFulfilled" // player
 #define PSF_AttachTargetLost    "~AttachTargetLost"
 #define PSF_CrewSelection       "~CrewSelection" // bool fDeselect
 #define PSF_GetObject2Drop      "~GetObject2Drop" // C4Object *pForCollectionOfObj

@@ -205,6 +205,16 @@ class PackMigrationTests(unittest.TestCase):
             self.script.write_text(source.replace('int p) { SetWealth(p, 5)', 'proplist p) { p->SetWealth(5)'))
             self.assertEqual(self.run_tool('--check'), 0)
 
+    def test_goal_and_engine_callbacks(self):
+        self.assertEqual(migrate('func Activate(int plr) { MessageWindow("x", GetPlayer(plr)); }'),
+                         'func Activate(proplist plr_ref) { MessageWindow("x", plr_ref); }')
+        for source in ('func Activate(object caller) { Use(caller); }', 'func Activate(caller) { Use(caller); }',
+                       'func Activate(int from, int to) { Use(from, to); }'):
+            self.assertEqual(migrate(source), source)
+        self.assertIn('proplist p_ref', migrate('func IsFulfilled(int p) { return Use(p); }'))
+        self.assertIn('string text, proplist p_ref', migrate('func InputCallback(string text, int p) { Use(p); }'))
+        self.assertIn('int y, proplist p_ref', migrate('global func InflameLandscape(int x, int y, int p) { Use(p); }'))
+
     def test_untyped_callbacks(self):
         source = 'func InitializePlayer(player) { player->SetWealth(5); }'
         self.script.write_text(source)

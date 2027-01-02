@@ -52,6 +52,8 @@
 #include "object/C4Def.h"
 #include "object/C4FindObject.h"
 #include "object/C4GameObjects.h"
+#include "player/C4Player.h"
+#include "player/C4PlayerList.h"
 
 #include <array>
 
@@ -1123,7 +1125,7 @@ bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 	if (MatValid(mat))
 		if (C4Game::Active().MaterialMap.Map[mat].Inflammable)
 		{
-			C4AulParSet pars(C4VInt(x), C4VInt(y), C4VInt(cause_player));
+			C4AulParSet pars(C4VInt(x), C4VInt(y), C4VPropList(C4Game::Active().Players.Get(cause_player)));
 			C4AulScriptEngine::Active().GetPropList()->Call(P_InflameLandscape, &pars);
 		}
 	return false;

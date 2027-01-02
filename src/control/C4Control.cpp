@@ -323,7 +323,7 @@ void C4ControlMsgBoardReply::Execute() const
 
 	// execute callback if answer present
 	if (!reply) return;
-	C4AulParSet pars(C4VString(reply->c_str()), player);
+	C4AulParSet pars(C4VString(reply->c_str()), C4VPropList(target_player));
 	if (target_object)
 		target_object->Call(PSF_InputCallback, &pars);
 	else
@@ -667,7 +667,7 @@ void C4ControlPlayerAction::Execute() const
 		C4Object *goal = C4Game::Active().Objects.SafeObjectPointer(target);
 		if (!goal) return;
 		// Call it
-		C4AulParSet pars(source_player->ID);
+		C4AulParSet pars(C4VPropList(source_player));
 		goal->Call("Activate", &pars);
 		break;
 	}
@@ -684,7 +684,7 @@ void C4ControlPlayerAction::Execute() const
 		if (!target_player) return;
 		
 		// Proxy the hostility change through C4Aul, in case a script wants to capture it
-		C4AulParSet pars(source_player->ID, target_player->ID, param_int != 0);
+		C4AulParSet pars(C4VPropList(source_player), C4VPropList(target_player), C4VBool(param_int != 0));
 		C4AulScriptEngine::Active().Call("SetHostility", &pars);
 		break;
 	}

@@ -150,11 +150,11 @@ public func GetDescription(int plr)
 	}
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
-	var flags = GetScoreGoal() - score_list[((GetPlayer(byplr) && GetPlayer(byplr)->GetTeamID()) ?? 0)];
+	var flags = GetScoreGoal() - score_list[((player && player->GetTeamID()) ?? 0)];
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", GetPlayer(byplr));
+		MessageWindow("$MsgGoalFulfilled$", player);
 	else
 	{
 		var msg = "$MsgGoalCaptureTheFlag$";
@@ -163,7 +163,7 @@ public func Activate(int byplr)
 		else
 			msg = Format("%s %s", msg, Format("$MsgGoalUnfulfilledX$", flags));
 
-		MessageWindow(msg, GetPlayer(byplr));
+		MessageWindow(msg, player);
 	}
 	return;
 }

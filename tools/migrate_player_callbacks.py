@@ -37,7 +37,8 @@ PLAYERS = {**SCRIPT_PLAYERS, "PlayerControl": (0,), "Recruitment": (0,), "DeRecr
            "OnOwnerRemoved": (0,), "RejectHostilityChange": (0, 1),
            "OnHostilityChange": (0, 1), "OnWealthChanged": (0,),
            "Death": (0,), "Damage": (2,), "OnEnergyChange": (2,),
-           "CalcValue": (1,), "CalcDefValue": (1,)}
+           "CalcValue": (1,), "CalcDefValue": (1,),
+           "IsFulfilled": (0,), "InputCallback": (1,), "InflameLandscape": (2,)}
 MASK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
 FUNC = re.compile(r'\b(?:func\s+(\w+)|(Damage)\s*=\s*func)\s*\(([^()]*)\)\s*\{')
 IDENT = re.compile(r'\b(?:' + '|'.join(IDS) + r')\b(?=\s*\()')
@@ -51,6 +52,9 @@ def player_positions(name, args):
         return (1,) if len(args) > 1 and args[1].strip() != '...' else (0,)
     if name == 'OnPlayerRespawn' and args[0].strip().startswith('object '):
         return (1,)  # Parkour checkpoint method, as opposed to the scenario callback.
+    if name == 'Activate':
+        # Goals and rules receive one player. Custom methods may use the name differently.
+        return (0,) if re.fullmatch(r'\s*(?:(?:int|proplist)\s+\w+|(?:by_?)?(?:plr|player))\s*', ','.join(args)) else None
     return PLAYERS.get(name)
 
 

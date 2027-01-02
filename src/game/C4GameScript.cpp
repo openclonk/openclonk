@@ -945,21 +945,24 @@ C4Object* FnPlaceAnimal(C4PropList * _this, C4PropList * Def)
 	return C4Game::Active().PlaceAnimal(Def? Def : _this);
 }
 
-static bool FnHostile(C4PropList * _this, long player_nr1, long player_nr2, bool check_one_way_only)
+static bool FnHostile(C4PropList * _this, const C4Value &player1, const C4Value &player2, bool check_one_way_only)
 {
+	auto player_id1 = ScriptPlayerID(player1);
+	auto player_id2 = ScriptPlayerID(player2);
 	if (check_one_way_only)
 	{
-		return C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
+		return C4Game::Active().Players.HostilityDeclared(player_id1, player_id2);
 	}
 	else
 	{
-		return !!Hostile(player_nr1, player_nr2);
+		return !!Hostile(player_id1, player_id2);
 	}
 }
 
-static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2, bool hostile, bool silent, bool no_calls)
+static bool FnSetHostility(C4PropList * _this, const C4Value &player1, const C4Value &player2, bool hostile, bool silent, bool no_calls)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr1);
+	auto player_id2 = ScriptPlayerID(player2);
+	C4Player *player = C4Game::Active().Players.Get(ScriptPlayerID(player1));
 	if (!player)
 	{
 		return false;
@@ -967,19 +970,19 @@ static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2,
 	// do rejection test first
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_nr2)), hostile), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_id2)), hostile), true, true))
 		{
 			return false;
 		}
 	}
 	// OK; set hostility
-	bool old_hostility = C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
-	if (!player->SetHostility(player_nr2, hostile, silent))
+	bool old_hostility = C4Game::Active().Players.HostilityDeclared(player->ID, player_id2);
+	if (!player->SetHostility(player_id2, hostile, silent))
 	{
 		return false;
 	}
 	// calls afterwards
-	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_nr2)), C4VBool(hostile), C4VBool(old_hostility)), true);
+	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_id2)), C4VBool(hostile), C4VBool(old_hostility)), true);
 	return true;
 }
 // flags for SetPlayerZoom* calls

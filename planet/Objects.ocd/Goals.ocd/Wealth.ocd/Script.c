@@ -69,12 +69,12 @@ public func GetDescription(int plr)
 }
 
 // Shows or hides a message window with information.
-public func Activate(int plr)
+public func Activate(proplist player)
 {
 	// If goal message open -> hide it.
 	if (GetEffect("GoalMessage", this))
 	{
-		CustomMessage("", nil, plr, nil, nil, nil, nil, nil, MSG_HCenter);
+		CustomMessage("", nil, player, nil, nil, nil, nil, nil, MSG_HCenter);
 		RemoveEffect("GoalMessage", this);
 		return;
 	}
@@ -84,9 +84,9 @@ public func Activate(int plr)
 	if (IsFulfilled())
 		message = Format("@$MsgGoalFulfilled$", GetWealthGoal());	
 	else
-		message = Format("@$MsgGoalUnfulfilled$", GetPlrWealth(plr) ?? 0, GetWealthGoal());
+		message = Format("@$MsgGoalUnfulfilled$", player->GetWealth(), GetWealthGoal());
 
-	CustomMessage(message, nil, plr, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
+	CustomMessage(message, nil, player, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
 	return;
 }
 
