@@ -46,6 +46,7 @@ public:
 	virtual bool Delete() { return false; } // do NOT delete this - it's just a class member!
 
 	void Clear();
+	using C4ComponentHost::Load;
 	virtual bool Load(C4Group &hGroup, const char *szFilename,
 	          const char *szLanguage, C4LangStringTable *pLocalTable);
 	virtual bool LoadData(const char *szFilename, const char *szData, class C4LangStringTable *pLocalTable);

@@ -23,6 +23,54 @@
 
 C4LangStringTable C4LangStringTable::system_string_table;
 
+void C4LangStringTable::AppendFallback(const C4LangStringTable &fallback)
+{
+	if (fallback.Data.empty()) return;
+	if (Data.empty())
+	{
+		Filename = fallback.Filename;
+		FilePath = fallback.FilePath;
+	}
+	if (!Data.empty()) Data += '\n';
+	Data += fallback.Data;
+	OnLoad();
+}
+
+bool C4LangStringTable::Load(C4GroupSet &groups, const char *filename, const char *languages)
+{
+	Clear();
+	for (int i = 0; auto entry = C4Group_GetSegment(filename, i, '|'); ++i)
+	{
+		if (entry->find("%s") == std::string::npos)
+		{
+			if (C4ComponentHost::Load(groups, entry->c_str(), "")) return true;
+			continue;
+		}
+		bool loaded = false;
+		std::string sequence = languages ? languages : "";
+		sequence += ",US";
+		std::set<std::string> seen;
+		for (int lang = 0; auto code = GetSection(sequence, lang, ','); ++lang)
+		{
+			while (!code->empty() && IsWhiteSpace(code->front())) code->remove_prefix(1);
+			const std::string language(code->substr(0, 2));
+			if (language.empty() || !seen.insert(language).second) continue;
+			C4LangStringTable part;
+			if (!part.C4ComponentHost::Load(groups, entry->c_str(), language.c_str())) continue;
+			if (!loaded)
+			{
+				Data = part.Data;
+				Filename = part.Filename;
+				FilePath = part.FilePath;
+				loaded = true;
+			}
+			else AppendFallback(part);
+		}
+		if (loaded) { OnLoad(); return true; }
+	}
+	return false;
+}
+
 bool C4LangStringTable::HasTranslation(const std::string &text) const
 {
 	if (strings.empty())

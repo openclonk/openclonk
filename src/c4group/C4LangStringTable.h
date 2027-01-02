@@ -29,6 +29,8 @@ class C4LangStringTable : public C4ComponentHost
 	int32_t ref_count{1}; // ref counter initialized to 1 on ctor; delete when zero is reached
 public:
 	C4LangStringTable() = default;
+	using C4ComponentHost::Load;
+	bool Load(C4GroupSet &groups, const char *filename, const char *languages = nullptr) override;
 	const std::string &Translate(const std::string &text) const;
 	bool HasTranslation(const std::string &text) const;
 	// Replaces $Name$ by the translation of Name
@@ -49,6 +51,7 @@ protected:
 	void OnLoad() override { strings.clear(); } // Make sure we re-populate when the string table is reloaded
 
 private:
+	void AppendFallback(const C4LangStringTable &fallback);
 	static C4LangStringTable system_string_table;
 };
 

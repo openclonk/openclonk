@@ -10,6 +10,8 @@
 #include <C4Include.h>
 #include "c4group/C4Group.h"
 #include "c4group/C4ZipArchive.h"
+#include "c4group/C4GroupSet.h"
+#include "c4group/C4LangStringTable.h"
 #include "platform/StdFile.h"
 
 #include <gtest/gtest.h>
@@ -63,6 +65,60 @@ namespace
 		EXPECT_TRUE(ifs.good());
 		return std::vector<uint8_t>(std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>());
 	}
+}
+
+TEST(C4ZipArchiveTest, StringTableFallsBackPerEntry)
+{
+	TempDirGuard tmp("string_fallback");
+	WriteTextFile(tmp.path() / "StringTblFR.txt", "Hello=Bonjour\n");
+	WriteTextFile(tmp.path() / "StringTblDE.txt", "Middle=Deutsch\n");
+	WriteTextFile(tmp.path() / "StringTblUS.txt", "Hello=Hello\nMissing=English\n");
+	C4Group group;
+	ASSERT_TRUE(group.Open(tmp.str().c_str()));
+	C4GroupSet groups;
+	ASSERT_TRUE(groups.RegisterGroup(group, false, 100, C4GSCnt_Component, false));
+	C4LangStringTable table;
+	C4ComponentHost *host = &table;
+	ASSERT_TRUE(host->Load(groups, "StringTbl.txt|StringTbl%s.txt", "FR, DE, US"));
+	EXPECT_EQ("Bonjour", table.Translate("Hello"));
+	EXPECT_EQ("Deutsch", table.Translate("Middle"));
+	EXPECT_EQ("English", table.Translate("Missing"));
+	ASSERT_TRUE(host->Load(groups, "StringTbl.txt|StringTbl%s.txt", "FR"));
+	EXPECT_EQ("English", table.Translate("Missing"));
+	ASSERT_TRUE(host->Load(groups, "StringTbl.txt|StringTbl%s.txt", "US"));
+	EXPECT_EQ("Hello", table.Translate("Hello"));
+	// "Middle" exists only in the DE file, which is not a fallback here
+	EXPECT_FALSE(table.HasTranslation("Middle"));
+	EXPECT_THROW(table.Translate("Middle"), C4LangStringTable::NoSuchTranslation);
+	WriteTextFile(tmp.path() / "common" / "StringTbl.txt", "Hello=Common\n");
+	C4Group common;
+	ASSERT_TRUE(common.Open(tmp.sub("common").c_str()));
+	ASSERT_TRUE(groups.RegisterGroup(common, false, 200, C4GSCnt_Component, false));
+	ASSERT_TRUE(host->Load(groups, "StringTbl.txt|StringTbl%s.txt", "FR,US"));
+	EXPECT_EQ("Common", table.Translate("Hello"));
+	EXPECT_FALSE(table.HasTranslation("Missing"));
+}
+
+TEST(C4ZipArchiveTest, SystemStringTablesRespectLanguageAndPackPriority)
+{
+	TempDirGuard tmp("system_string_fallback");
+	WriteTextFile(tmp.path() / "system" / "LanguageFR.txt", "Hello=Bonjour\n");
+	WriteTextFile(tmp.path() / "system" / "LanguageUS.txt", "Hello=Hello\nMissing=English\n");
+	WriteTextFile(tmp.path() / "pack" / "LanguageFR.txt", "Hello=Autre\n");
+	WriteTextFile(tmp.path() / "pack" / "LanguageDE.txt", "Missing=Deutsch\n");
+	C4Group system, pack;
+	ASSERT_TRUE(system.Open(tmp.sub("system").c_str()));
+	ASSERT_TRUE(pack.Open(tmp.sub("pack").c_str()));
+	C4GroupSet groups;
+	ASSERT_TRUE(groups.RegisterGroup(system, false, 2, C4GSCnt_Language, false));
+	ASSERT_TRUE(groups.RegisterGroup(pack, false, 1, C4GSCnt_Language, false));
+	C4LangStringTable table;
+	ASSERT_TRUE(table.Load(groups, "Language%s.txt", "FR, DE, US"));
+	EXPECT_EQ("Bonjour", table.Translate("Hello"));
+	EXPECT_EQ("Deutsch", table.Translate("Missing"));
+	ASSERT_TRUE(table.Load(groups, "Language%s.txt", "US"));
+	EXPECT_EQ("Hello", table.Translate("Hello"));
+	EXPECT_EQ("English", table.Translate("Missing"));
 }
 
 TEST(C4ZipArchiveTest, PathNormalizationAndJunkFiltering)

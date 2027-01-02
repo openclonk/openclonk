@@ -75,9 +75,6 @@ private:
 	// Handling of language info loaded from string tables
 	void InitInfos(const C4Reloc &reloc);
 	void LoadInfos(C4Group &hGroup);
-	// Loading of actual resource string table
-	bool InitStringTable(const char *strCode);
-	bool LoadStringTable(C4Group &hGroup, const char *strCode);
 };
 
 inline const char *LoadResStr(const char *id)
