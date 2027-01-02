@@ -1,6 +1,6 @@
 import { ASSET_ROOT, loadManifest, stageAssets } from "./assets.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
-import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
+import { SCENARIOS, createProfile, launchArguments, linkedScenarioArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 let canvas = byId("canvas");
@@ -23,7 +23,7 @@ let activeStorage;
 let state = "loading";
 let editing = false;
 let skippedMusic = false;
-let startRequested = false;
+let pendingParameters = null;
 let readyMessage = "";
 let graphicsContextLost = false;
 const launchParams = new URL(location.href).searchParams;
@@ -63,7 +63,7 @@ function replaceOptions(select, entries, emptyLabel) {
 }
 
 function canEdit() {
-  const inMenu = !startRequested && byId("game").hidden && byId("reload").hidden;
+  const inMenu = !pendingParameters && byId("game").hidden && byId("reload").hidden;
   return Boolean(module) && !editing && (inMenu || state === "exited");
 }
 
@@ -108,7 +108,7 @@ function checkBrowser() {
 }
 
 function showMenu() {
-  startRequested = false;
+  pendingParameters = null;
   byId("launcher").hidden = false;
   byId("files").hidden = !module;
   byId("cancel").textContent = "Cancel loading";
@@ -181,7 +181,7 @@ async function boot() {
     }
   }
   showMenu();
-  if (linkedPath) startGame();
+  if (linkedPath) startGame(linkedScenarioArguments(launchParams));
   await downloaded;
 }
 
@@ -213,8 +213,8 @@ async function loadGameFiles() {
     skippedMusic = skipped.length > 0;
     setStatus("ready", skippedMusic ? `${readyMessage} The optional music pack could not be loaded.` : readyMessage);
   });
-  if (!startRequested) updateControls();
-  else if (state === "ready") launch();
+  if (!pendingParameters) updateControls();
+  else if (state === "ready") launch(pendingParameters);
   else showMenu();
 }
 
@@ -337,23 +337,24 @@ function downloadSelected() {
   }
 }
 
-function startGame() {
+function startGame(parameters = []) {
   if (!canStart()) return;
   if (state === "ready") {
-    launch();
+    launch(parameters);
     return;
   }
-  startRequested = true;
+  pendingParameters = parameters;
   byId("launcher").hidden = true;
   byId("files").hidden = true;
   byId("cancel").textContent = "Back to menu";
   setStatus(state, "Loading game files. The game starts when they are ready…");
 }
 
-function launch() {
+function launch(parameters) {
   try {
-    startRequested = false;
+    pendingParameters = null;
     const argv = launchArguments(scenario.value, player.value);
+    argv.unshift(...parameters);
     setStatus("starting", "Starting the game…");
     byId("launcher").hidden = true;
     byId("files").hidden = false;
@@ -413,7 +414,7 @@ byId("fullscreen").addEventListener("click", () => {
   void canvas.requestFullscreen().catch((error) => setStatus(state, `Fullscreen failed. ${error.message}`));
 });
 byId("cancel").addEventListener("click", () => {
-  if (startRequested) {
+  if (pendingParameters) {
     setStatus(state, "Loading game files…");
     showMenu();
   } else {

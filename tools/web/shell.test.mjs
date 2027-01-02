@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
 import { ASSET_ROOT, REQUIRED_GROUPS, loadManifest, readBytes, stageAssets, validateManifest } from "./assets.mjs";
-import { createProfile, launchArguments, linkedScenarioPath, readImport, storeArchive, uniqueArchiveName } from "./profiles.mjs";
+import { createProfile, launchArguments, linkedScenarioArguments, linkedScenarioPath, readImport, storeArchive, uniqueArchiveName } from "./profiles.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
 
 const url = new URL("https://example.test/games/openclonk/");
@@ -16,6 +16,18 @@ test("direct scenario links accept only bundled scenario names", () => {
   for (const name of ["", "Browser.ocs", "../Tutorial01", "Tutorials.ocf/Tutorial01.ocs", null]) {
     assert.equal(linkedScenarioPath(name), null);
   }
+});
+
+test("scenario links forward only numeric scenario parameters", () => {
+  const params = new URLSearchParams("scenario=Sandbox&player=test&scenpar=Difficulty=4&scenpar=Wind%3D-15");
+  assert.deepEqual(linkedScenarioArguments(params), ["--scenpar=Difficulty=4", "--scenpar=Wind=-15"]);
+  const invalid = new URLSearchParams();
+  for (const value of ["", "--editor", "--config=1", "A=2.3", "B=1=2", "C=2147483648", "D=-2147483649", "E=2 --debug"]) {
+    invalid.append("scenpar", value);
+  }
+  assert.deepEqual(linkedScenarioArguments(invalid), []);
+  for (let i = 0; i < 40; ++i) invalid.append("scenpar", "A=1");
+  assert.equal(linkedScenarioArguments(invalid).length, 32);
 });
 
 function sampleRelease() {
