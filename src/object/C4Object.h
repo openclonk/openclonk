@@ -438,7 +438,7 @@ public:
 	// This function is used for:
 	// -Objects to be removed when a player is removed
 	// -Objects that are not to be saved in "SaveScenario"-mode
-	bool IsPlayerObject(int32_t iPlayerNumber=NO_OWNER) const;// true for any object that belongs to any player (NO_OWNER) or a specified player
+	bool IsPlayerObject(int32_t player_id=NO_OWNER) const;// true for any object that belongs to any player (NO_OWNER) or a specified player
 
 	// This function is used for:
 	// -Objects that are not to be saved in "SaveScenario"-mode

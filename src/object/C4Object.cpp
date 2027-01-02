@@ -1282,13 +1282,13 @@ void C4Object::UpdateScriptPointers()
 		pEffects->ReAssignAllCallbackFunctions();
 }
 
-bool C4Object::IsPlayerObject(int32_t iPlayerNumber) const
+bool C4Object::IsPlayerObject(int32_t player_id) const
 {
-	bool fAnyPlr = (iPlayerNumber == NO_OWNER);
+	bool fAnyPlr = (player_id == NO_OWNER);
 	// if an owner is specified: only owned objects
 	if (fAnyPlr && !ValidPlr(Owner)) return false;
 	// and crew objects
-	if (fAnyPlr || Owner == iPlayerNumber)
+	if (fAnyPlr || Owner == player_id)
 	{
 		C4Player *pOwner = C4Game::Active().Players.Get(Owner);
 		if (pOwner)

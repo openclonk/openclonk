@@ -12,9 +12,9 @@
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Player whose zoom or zoom limits are to be adjusted. NO_OWNER for all players.</desc>
+          <desc>Player proplist or ID of the player whose zoom or zoom limits are to be adjusted. NO_OWNER for all players.</desc>
         </param>
         <param>
           <type>int</type>
@@ -66,13 +66,14 @@
       </params>
     </syntax>
     <desc>Changes zoom or zoom limits vor all viewports of a player to direct values.</desc>
-    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
+    <remark>Can also be called on a player: <code><funclink>GetPlayer</funclink>(player)-&gt;SetZoom(zoom, precision, flags)</code>.</remark>
     <remark>Setting zoom to a direct value causes the game to look different depending on which screen resolution the player has configured. Use this function only if you want to achieve direct pixel correspondance between the game world and the screen, e.g. because your scenario provides low resolution graphics only or because your scenario should be played in certain screen resolutions only. Regular scenarios should use <funclink>SetPlayerZoomByViewRange</funclink> to achieve visuals whcih are independent of the player's monitor size.</remark>
     <examples>
       <example>
         <code>func InitializePlayer(proplist player)
 {
-  SetPlayerZoom(player.ID, 1,1, PLRZOOM_LimitMin | PLRZOOM_LimitMax);
+  player-&gt;SetZoom(1, 1, PLRZOOM_LimitMin | PLRZOOM_LimitMax);
   player-&gt;SetViewLocked(true);
   return true;
 }</code>

@@ -49,6 +49,16 @@ Initialization, removal, control, mouse, recruitment, ownership, relaunch, hosti
 
 The same applies to `Activate(player)` and `IsFulfilled(player)` of goals and rules, `InputCallback(text, player)` and `InflameLandscape(x, y, player)`. The player can be nil in `IsFulfilled` and `InflameLandscape`. `GetDescription` and `GetShortDescription` of goals still receive an ID.
 
+To intercept team changes, use `RejectTeamSwitch` and `OnTeamSwitch`. A scenario that replaced the global `SetPlayerTeam` can replace the method for all players instead:
+
+```c
+func Initialize()
+{
+    Player.OriginalSetTeam = Player.SetTeam;
+    Player.SetTeam = Scenario.MySetTeam; // called with the player as this
+}
+```
+
 ## Removed globals and callback arguments
 
 The fourth argument of `InitializePlayer` is now the team. The optional fifth argument is the script player definition. Scripts that used the old base object must select their building explicitly. The converter stops for an ambiguous fourth argument or a use beyond simple forwarding.
@@ -77,7 +87,7 @@ Teams expose read-only `ID`, `Name` and `Color`. Store per-team scenario state i
 
 Automatic elimination for empty crews stays enabled by default. Set `player.RequireCrew = false` before removing the last crew member to allow a spectator or a delayed respawn. Restore it after recruitment. The setting is saved with the player.
 
-Player arguments to hostility, sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
+Player arguments to hostility, zoom, view offset, film view, rumble, achievement, sound, landscape, league, message board, player data, evaluation, scoreboard, visibility and crew functions accept a reference or an ID. Keep IDs for historical results, numeric GUI fields and arrays. `DoScoreboardShow` accepts an unshifted ID. Omit the target for all players.
 
 ## Script callbacks and relaunches
 

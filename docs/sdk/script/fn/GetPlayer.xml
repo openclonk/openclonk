@@ -113,6 +113,10 @@
           <col><funclink>EliminatePlayer</funclink></col>
         </row>
         <row>
+          <col><code>GainScenarioAchievement</code></col>
+          <col><funclink>GainScenarioAchievement</funclink></col>
+        </row>
+        <row>
           <col><funclink>GetColor</funclink></col>
           <col><funclink>GetPlayerColor</funclink></col>
         </row>
@@ -169,6 +173,14 @@
           <col><funclink>GetPlrView</funclink></col>
         </row>
         <row>
+          <col><code>Hostile</code></col>
+          <col><funclink>Hostile</funclink></col>
+        </row>
+        <row>
+          <col><code>PlayRumble</code></col>
+          <col><funclink>PlayRumble</funclink></col>
+        </row>
+        <row>
           <col><funclink>ResetCursorView</funclink></col>
           <col>-</col>
         </row>
@@ -185,8 +197,16 @@
           <col><funclink>SetPlrExtraData</funclink></col>
         </row>
         <row>
+          <col><code>SetFilmView</code></col>
+          <col><funclink>SetFilmView</funclink></col>
+        </row>
+        <row>
           <col><funclink>SetFoW</funclink></col>
           <col><funclink>SetFoW</funclink></col>
+        </row>
+        <row>
+          <col><code>SetHostility</code></col>
+          <col><funclink>SetHostility</funclink></col>
         </row>
         <row>
           <col><code>SetTeam</code></col>
@@ -201,8 +221,24 @@
           <col><funclink>SetPlayerViewLock</funclink></col>
         </row>
         <row>
+          <col><code>SetViewOffset</code></col>
+          <col><funclink>SetViewOffset</funclink></col>
+        </row>
+        <row>
           <col><code>SetViewTarget</code></col>
           <col><funclink>SetPlrView</funclink></col>
+        </row>
+        <row>
+          <col><code>SetZoom</code></col>
+          <col><funclink>SetPlayerZoom</funclink></col>
+        </row>
+        <row>
+          <col><code>SetZoomByViewRange</code></col>
+          <col><funclink>SetPlayerZoomByViewRange</funclink></col>
+        </row>
+        <row>
+          <col><code>StopRumble</code></col>
+          <col><funclink>StopRumble</funclink></col>
         </row>
         <row>
           <col><funclink>Surrender</funclink></col>

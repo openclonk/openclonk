@@ -12,19 +12,19 @@
       <rtype>int</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>for_player</name>
-          <desc>ID of the player whose view is to be displayed.</desc>
+          <desc>Player proplist or ID of the player whose view is to be displayed.</desc>
         </param>
       </params>
     </syntax>
     <desc>Sets film playback view to the specified player.</desc>
-    <remark>Prior to 9.0 OC <code>for_player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
+    <remark>Prior to 9.0 OC <code>for_player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>protected func InitializePlayer(proplist player)
 {
-	<funclink>if</funclink> (player.Name == &quot;Camera&quot;) SetFilmView(player.ID);
+	<funclink>if</funclink> (player.Name == &quot;Camera&quot;) player-&gt;SetFilmView();
 }</code>
         <text>This scenario script sets the playback view of the recorded round to the player with the name "Camera".</text>
       </example>

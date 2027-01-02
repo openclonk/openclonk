@@ -130,9 +130,11 @@ C4Value ScriptTeam(int32_t teamID)
 	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
-static C4PropList *FnGetPlayer(C4PropList * _this, const C4Value &player_id)
+static C4PropList *FnGetPlayer(C4PropList * _this, const C4Value &participant)
 {
-	return C4Game::Active().Players.Get(ScriptPlayerID(player_id));
+	if (auto *props = participant.getPropList())
+		if (auto *player = props->GetPlayer()) return player;
+	return C4Game::Active().Players.Get(ScriptPlayerID(participant));
 }
 
 static Nillable<long> FnGetX(C4PropList * _this, long precision)
@@ -993,8 +995,10 @@ static const int PLRZOOM_Direct     = 0x01,
                  PLRZOOM_LimitMax   = 0x20,
                  PLRZOOM_Set        = 0x40;
 
-static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_id, long range_wdt, long range_hgt, long flags)
+static bool FnSetPlayerZoomByViewRange(C4PropList * _this, const C4Value &participant, long range_wdt, long range_hgt, long flags)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// zoom size safety - both ranges 0 is fine, it causes a zoom reset to default
 	if (range_wdt < 0 || range_hgt < 0)
 	{
@@ -1007,7 +1011,7 @@ static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_id, long 
 		{
 			if (player->ID != NO_OWNER) // can't happen, but would be a crash if it did...
 			{
-				FnSetPlayerZoomByViewRange(_this, player->ID, range_wdt, range_hgt, flags);
+				FnSetPlayerZoomByViewRange(_this, C4VPropList(player), range_wdt, range_hgt, flags);
 			}
 		}
 		return true;
@@ -1033,8 +1037,10 @@ static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_id, long 
 	return true;
 }
 
-static bool FnSetPlayerZoom(C4PropList * _this, long player_id, long zoom, long precision, long flags)
+static bool FnSetPlayerZoom(C4PropList * _this, const C4Value &participant, long zoom, long precision, long flags)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// parameter safety. 0/0 means "reset to default".
 	if (zoom < 0 || precision < 0)
 	{
@@ -1047,7 +1053,7 @@ static bool FnSetPlayerZoom(C4PropList * _this, long player_id, long zoom, long 
 		{
 			if (player->ID != NO_OWNER) // can't happen, but would be a crash if it did...
 			{
-				FnSetPlayerZoom(_this, player->ID, zoom, precision, flags);
+				FnSetPlayerZoom(_this, C4VPropList(player), zoom, precision, flags);
 			}
 		}
 		return true;
@@ -2207,14 +2213,16 @@ static bool FnDrawMaterialQuad(C4PropList * _this, C4String *szMaterial, long iX
 	return !! C4Game::Active().Landscape.DrawQuad(iX1, iY1, iX2, iY2, iX3, iY3, iX4, iY4, szMat, szBackMat, fBridge);
 }
 
-static bool FnSetFilmView(C4PropList * _this, long iToPlr)
+static bool FnSetFilmView(C4PropList * _this, const C4Value &participant)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// check player
-	if (!ValidPlr(iToPlr) && iToPlr != NO_OWNER) return false;
+	if (!ValidPlr(player_id) && player_id != NO_OWNER) return false;
 	// real switch in replays only
 	if (!C4Application::Instance().Control.isReplay()) return true;
 	// set new target plr
-	if (C4Viewport *vp = C4Application::Instance().Viewports.GetFirstViewport()) vp->Init(iToPlr, true);
+	if (C4Viewport *vp = C4Application::Instance().Viewports.GetFirstViewport()) vp->Init(player_id, true);
 	// done, always success (sync)
 	return true;
 }
@@ -2282,8 +2290,9 @@ static long FnLoadScenarioSection(C4PropList * _this, C4String *pstrSection, lon
 	return C4Game::Active().LoadScenarioSection(szSection, dwFlags);
 }
 
-static bool FnSetViewOffset(C4PropList * _this, long player_id, long iX, long iY)
+static bool FnSetViewOffset(C4PropList * _this, const C4Value &participant, long iX, long iY)
 {
+	auto player_id = ScriptPlayerID(participant);
 	if (!ValidPlr(player_id)) return false;
 	// get player viewport
 	C4Viewport *pView = C4Application::Instance().Viewports.GetViewport(player_id);
@@ -2566,20 +2575,22 @@ static bool FnSetNextScenario(C4PropList * _this, C4String *szNextMission, C4Str
 }
 
 // strength: 0-1000, length: milliseconds
-static bool FnPlayRumble(C4PropList * _this, long player, long strength, long length)
+static bool FnPlayRumble(C4PropList * _this, const C4Value &participant, long strength, long length)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// Check parameters.
 	if (strength <= 0 || strength > 1000) return false;
 	if (length <= 0) return false;
 	// NO_OWNER: play rumble for all players (e.g. earthquakes)
-	if (player == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *plr = C4Game::Active().Players.First; plr; plr=plr->Next)
 			if (plr->ID != NO_OWNER) // can't happen, but would be a crash if it did...
-				FnPlayRumble(_this, plr->ID, strength, length);
+				FnPlayRumble(_this, C4VPropList(plr), strength, length);
 		return true;
 	}
-	C4Player *plr = C4Game::Active().Players.Get(player);
+	C4Player *plr = C4Game::Active().Players.Get(player_id);
 	if (!plr) return false;
 	if (plr->pGamepad)
 		plr->pGamepad->PlayRumble(strength / 1000.f, length);
@@ -2587,18 +2598,20 @@ static bool FnPlayRumble(C4PropList * _this, long player, long strength, long le
 	return true;
 }
 
-static bool FnStopRumble(C4PropList * _this, long player)
+static bool FnStopRumble(C4PropList * _this, const C4Value &participant)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// NO_OWNER: stop rumble for all players
 	// Not sure whether this makes sense to do - mainly provided for symmetry with PlayRumble().
-	if (player == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *plr = C4Game::Active().Players.First; plr; plr=plr->Next)
 			if (plr->ID != NO_OWNER) // can't happen, but would be a crash if it did...
-				FnStopRumble(_this, plr->ID);
+				FnStopRumble(_this, C4VPropList(plr));
 		return true;
 	}
-	C4Player *plr = C4Game::Active().Players.Get(player);
+	C4Player *plr = C4Game::Active().Players.Get(player_id);
 	if (!plr) return false;
 	if (plr->pGamepad)
 		plr->pGamepad->StopRumble();
@@ -2617,7 +2630,7 @@ static int32_t FnGetStartupTeamCount(C4PropList * _this)
 	return C4Game::Active().StartupTeamCount;
 }
 
-static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, Nillable<long> player, C4String *for_scenario)
+static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, const C4Value &participant, C4String *for_scenario)
 {
 	// safety
 	if (!achievement_name || achievement_name->GetData().empty()) return false;
@@ -2625,9 +2638,10 @@ static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_
 	long value = avalue.IsNil() ? 1 : (long)avalue;
 	// gain achievement
 	bool result = true;
-	if (!player.IsNil() && player != NO_OWNER)
+	auto player_id = ScriptPlayerID(participant);
+	if (player_id != NO_OWNER)
 	{
-		C4Player *plr = C4Game::Active().Players.Get(player);
+		C4Player *plr = C4Game::Active().Players.Get(player_id);
 		if (!plr) return false;
 		result = plr->GainScenarioAchievement(achievement_name->GetCStr(), value, for_scenario ? for_scenario->GetCStr() : nullptr);
 	}

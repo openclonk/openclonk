@@ -6,7 +6,7 @@
   <func>
     <title>GainScenarioAchievement</title>
     <category>Player</category>
-    <version>4.0 OC</version>
+    <version>4.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -16,15 +16,15 @@
           <desc>ID of achievement to gain. Must be defined as a custom scenario parameter for the scenario.</desc>
         </param>
         <param>
-          <type>value</type>
-          <name>int</name>
+          <type>int</type>
+          <name>value</name>
           <desc>Value to set for this achievement. Defaults to 1.</desc>
           <optional />
         </param>
         <param>
-          <type>player</type>
-          <name>int</name>
-          <desc>Value to set for this achievement. If nil or NO_OWNER, the achievement is gained for all player currently in the game.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID of the player who gains the achievement. If nil or NO_OWNER, the achievement is gained for all players currently in the game.</desc>
           <optional />
         </param>
         <param>
@@ -36,6 +36,7 @@
       </params>
     </syntax>
     <desc>Gain a scenario achievement. Gained achievements are represented as small symbols beside the scenario name in the selection screen.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>Make sure the gain the achievement before players are saved, i.e. before the game is evaluated. Otherwise, gained achievements are not stored.</remark>
     <related><funclink>GainScenarioAccess</funclink></related>
     <related><emlink href="scenario/ParameterDefs.xml">Scenario parameter definitions</emlink></related>

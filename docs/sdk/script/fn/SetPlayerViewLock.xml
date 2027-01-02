@@ -29,8 +29,8 @@
       <example>
         <code>func InitializePlayer(proplist player)
 {
-  <funclink>SetPlayerZoomByViewRange</funclink>(player.ID, 1000, 0, PLRZOOM_LimitMin);
-  <funclink>SetPlayerZoomByViewRange</funclink>(player.ID, 1000, 0, PLRZOOM_LimitMax);
+  player-&gt;SetZoomByViewRange(1000, 0, PLRZOOM_LimitMin);
+  player-&gt;SetZoomByViewRange(1000, 0, PLRZOOM_LimitMax);
   player-&gt;SetViewLocked(true);
   return true;
 }</code>

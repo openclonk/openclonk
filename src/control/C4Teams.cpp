@@ -58,6 +58,7 @@ namespace
 			SetProperty(P_Name, C4VString(team.GetName()));
 			SetProperty(P_Color, C4VInt(team.GetColor()));
 			SetPropertyByS(C4StringTable::Active().RegString("Data"), C4VNull);
+			// Scripts cannot assign any team property. Only the contents of Data can change.
 			Freeze();
 		}
 		bool IsTeam() const override { return true; }

@@ -35,5 +35,14 @@ func InitializePlayer(proplist player)
 	flame = FindObject(Find_ID(Flame));
 	if (!flame || flame->GetOwner() != nil) FatalError("InflameLandscape without player");
 	flame->RemoveObject();
+	// Direct lookup and view functions.
+	if (GetPlayer(player) != player || GetPlayer(player.ID) != player || GetPlayer(nil) || GetPlayer(NO_OWNER)) FatalError("GetPlayer");
+	if (GetPlayerByIndex(99) != nil || GetPlayerIDByIndex(99) != NO_OWNER) FatalError("Missing player index");
+	for (var target in [player, player.ID, NO_OWNER])
+		if (!SetPlayerZoomByViewRange(target, 500, 0) || !SetPlayerZoom(target, 1, 1) || !PlayRumble(target, 10, 10) || !StopRumble(target) || !SetFilmView(target))
+			FatalError(Format("View functions: %v", target));
+	if (SetPlayerZoomByViewRange(nil, 500, 0) || SetPlayerZoom(nil, 1, 1) || PlayRumble(nil, 10, 10) || SetFilmView(nil)) FatalError("View functions: nil");
+	if (!player->SetZoom(1, 1) || !player->SetZoomByViewRange(500) || !player->SetViewOffset(0, 0) || !SetViewOffset(player, 0, 0)) FatalError("View methods");
+
 	Log("PlayerLookup: verified");
 }
