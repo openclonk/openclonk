@@ -221,6 +221,7 @@ private func ShowGuideMenu(int index)
 private func UpdateGuideMenu(string guide_message, bool has_next, bool has_prev, bool has_close)
 {
 	// Update the text message entry.
+	var is_new_message = prop_menu.text.Text != guide_message;
 	prop_menu.text.Text = guide_message;
 
 	// Don't usually leave a margin for the text - just when actually showing buttons.
@@ -231,7 +232,11 @@ private func UpdateGuideMenu(string guide_message, bool has_next, bool has_prev,
 	{
 		text_right_side = "100%-4.4em";
 	}
-	GuiUpdate({Right = text_right_side, Text = guide_message}, id_menu, prop_menu.text.ID, this);
+	prop_menu.text.Right = text_right_side;
+	// The text window keeps its scroll position on updates, so recreate it to show a different message from the top.
+	if (is_new_message)
+		GuiClose(id_menu, prop_menu.text.ID, this);
+	GuiUpdate({text = prop_menu.text}, id_menu, prop_menu.ID, this);
 	
 	// Update the next/close button.
 	if (has_next || has_close)
