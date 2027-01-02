@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,15 +6,10 @@
   <func>
     <title>DoBaseProduction</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
-        <param>
-          <type>int</type>
-          <name>player</name>
-          <desc>Number of the player whose home base resupply list you want to change.</desc>
-        </param>
         <param>
           <type>id</type>
           <name>type</name>
@@ -27,10 +22,12 @@
         </param>
       </params>
     </syntax>
-    <desc>Changes resupply speed of buyable objects at the home base.</desc>
+    <desc>Call this method on a player. Changes resupply speed of buyable objects at the home base.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
     <examples>
       <example>
-        <code><funclink>DoBaseProduction</funclink>(0, Firestone, -<funclink>GetBaseProduction</funclink>(0, Firestone));</code>
+        <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
+player-&gt;DoBaseProduction(Firestone, -player-&gt;<funclink>GetBaseProduction</funclink>(Firestone));</code>
         <text>No more flintstones are resupplied for the first player.</text>
       </example>
     </examples>

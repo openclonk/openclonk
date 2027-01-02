@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,7 +6,7 @@
   <func>
     <title>BlastFree</title>
     <category>Landscape</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
@@ -26,7 +26,7 @@
           <desc>Radius</desc>
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>caused_by</name>
           <desc>The controller of objects that are created by the blast. See Blast2Objects in <emlink href="material/ocm.html">material definitions</emlink>. If not set, the controller is the owner of the calling object.</desc>
 		  <optional />
@@ -40,6 +40,7 @@
       </params>
     </syntax>
     <desc>Blasts a hole in solid materials. </desc>
+    <remark>Prior to 9.0 OC <code>caused_by</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>BlastFree(300, 300, 40, nil, 70);</code>
@@ -50,5 +51,5 @@
       <funclink>Explode</funclink>
     </related>
   </func>
-  <date>2014-01</date>
+  <author/><date>2014-01</date>
 </funcs>

@@ -22,7 +22,7 @@ func Construction()
 global func CreateClassicMenu(id symbol, object command_object, int extra, string caption, int extra_data, int style, bool permanent, id menu_id)
 {
 	if (!this) return;
-	var menu = CreateObject(HUD_MenuStyle_Classic, 0, 0, GetOwner());
+	var menu = CreateObject(HUD_MenuStyle_Classic, 0, 0, GetOwnerID());
 	menu.Visibility = VIS_Owner;
 	menu.menu_def = menu_id;
 	menu.permanent = permanent;

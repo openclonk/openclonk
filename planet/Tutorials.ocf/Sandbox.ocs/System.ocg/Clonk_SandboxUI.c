@@ -8,19 +8,19 @@ local idGuiHudOS_catselect = 100;
 local idGuiHudOS_objectselect = 101;
 local idGuiHudOS_switchspawndest = 102;
 
-public func Death(int killed_by)
+public func Death(proplist killed_by_ref)
 {
 	HideSandboxUI();
-	return _inherited(killed_by, ...);
+	return _inherited(killed_by_ref, ...);
 }
 
 public func ShowSandboxUI()
 {
-	var object_spawn_key = (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlAssignment(CON_TutorialGuide, true, true));
+	var object_spawn_key = (GetOwner() && GetOwner()->GetControlAssignment(CON_TutorialGuide, true, true));
 
 	var SandboxUI = 
 	{
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Style = GUI_Multiple,
 		
 		ButtonBar = 
@@ -302,7 +302,7 @@ public func ShowObjectSpawnUI()
 	var SpawnUI = 
 	{
 		Decoration = GUI_MenuDeco,
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		
 		CatSelect =
 		{
@@ -648,7 +648,7 @@ public func ShowMaterialBrushUI()
 	var BrushUI = 
 	{
 		Decoration = GUI_MenuDeco,
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		
 		OptionList =
 		{
@@ -1212,7 +1212,7 @@ public func ShowTweaksUI()
 {
 	var TweaksUI =
 	{
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Decoration = GUI_MenuDeco,
 		
 		OptionList =
@@ -1516,7 +1516,7 @@ public func ShowMapGenUI()
 {
 	var MapGenUI =
 	{
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Decoration = GUI_MenuDeco,
 		
 		OptionList = 
@@ -1996,7 +1996,7 @@ public func MakeNewMap()
 		{
 			// Players not waiting for a relaunch get a new Clonk to prevent
 			// status effects from carrying over to the next round.
-			var new_clonk = CreateObject(clonk->GetID(), 0, 0, clonk->GetOwner());
+			var new_clonk = CreateObject(clonk->GetID(), 0, 0, clonk->GetOwnerID());
 			new_clonk->GrabObjectInfo(clonk);
 			clonk = new_clonk;
 		}
@@ -2011,14 +2011,14 @@ public func MakeNewMap()
 	for (var clonk in clonks)
 	{
 		clonk->SetObjectStatus(C4OS_NORMAL);
-		var control_player = GetPlayer(clonk->GetOwner());
+		var control_player = clonk->GetOwner();
 		if (control_player) control_player->SetCursor(clonk);
 		clonk->SetPosition(LandscapeWidth() / 2, LandscapeHeight() / 2);
 		clonk->Unstick(20);
 	}
 	
-	for (var plr in GetPlayers())
-		GameCall("InitializePlayer", plr);
+	for (var player in GetPlayers())
+		GameCall("InitializePlayer", player);
 	return;
 }
 
@@ -2030,7 +2030,7 @@ public func ShowMarkerUI()
 {
 	var MarkerUI =
 	{
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		Decoration = GUI_MenuDeco,
 		
 		OptionList =
@@ -2094,7 +2094,7 @@ public func UpdateMarkerList()
 	
 	for (var i = 0; i <= 9; i++)
 	{
-		var marker = GetMarkerForIndex(i, GetOwner());
+		var marker = GetMarkerForIndex(i, GetOwnerID());
 		var submarker;
 		
 		if (marker)
@@ -2204,7 +2204,7 @@ public func UpdateMarkerList()
 
 public func PlaceNewMarker()
 {
-	var newindex = GetNextFreeMarkerIndex(GetOwner());
+	var newindex = GetNextFreeMarkerIndex(GetOwnerID());
 	
 	if (newindex != nil)
 	{

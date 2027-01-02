@@ -7,18 +7,19 @@
     <title>SetController</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Player number of the new controller. <code>NO_OWNER</code> for no controller.</desc>
+          <desc>Player proplist or ID of the new controller. <code>NO_OWNER</code> for no controller.</desc>
         </param>
       </params>
     </syntax>
     <desc>Changes the controller of the calling object.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>protected func Entrance(object container) { SetController(container-&gt;<funclink>GetController</funclink>()); }</code>

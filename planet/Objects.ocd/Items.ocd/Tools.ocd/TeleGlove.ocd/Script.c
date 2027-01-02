@@ -142,7 +142,7 @@ public func ControlUseHolding(object clonk, ix, iy)
 	var old_controller; if (e) old_controller = e.controller;
 	if (target_object 
 		&& !target_object->Stuck()
-		&& (!e || old_controller == Contained()->GetOwner()))
+		&& (!e || old_controller == Contained()->GetOwnerID()))
 	{
 		var angle = WorldAngle(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
 		var dist = WorldDistance(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
@@ -239,7 +239,7 @@ public func GainedTargetObject(object target)
 	if (!GetEffect("TeleGloveWeight", target))
 	{
 		//Who holds the object? For killtracing
-		target->SetController(Contained()->GetController());
+		target->SetController(Contained()->GetControllerID());
 		target->~OnTeleGloveControl(this);
 		AddEffect("TeleGloveWeight", target, 1, 0, target);
 		return 1;
@@ -252,7 +252,7 @@ public func LostTargetObject(object target)
 {
 	RemoveEffect("TeleGloveWeight", target);
 	var effect = AddEffect("TeleGloveReleased", target, 1, 35*5);
-	effect.controller = Contained()->GetController();
+	effect.controller = Contained()->GetControllerID();
 }
 
 

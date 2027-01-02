@@ -53,9 +53,10 @@ func Initialize()
 	return true;
 }
 
-func InitializePlayer(int player)
+func InitializePlayer(proplist player_ref)
 {
-	if (GetPlayer(player).Type != C4PT_Script)
+	var player = player_ref.ID;
+	if (player_ref.Type != C4PT_Script)
 	{
 		// A player of a client that joined the running game: stop waiting.
 		if (FrameCounter() > 0 && !ps_runtime_join)
@@ -65,8 +66,8 @@ func InitializePlayer(int player)
 			SetGameSpeed(SCENPAR_Speed);
 		}
 		// Human players (e.g. auto-joined local profiles) only watch.
-		for (var i = GetPlayer(player)->GetCrewCount() - 1; i >= 0; i--)
-			GetPlayer(player)->GetCrew(i)->RemoveObject();
+		for (var i = player_ref->GetCrewCount() - 1; i >= 0; i--)
+			player_ref->GetCrew(i)->RemoveObject();
 		return;
 	}
 	if (ps_player != nil) return;

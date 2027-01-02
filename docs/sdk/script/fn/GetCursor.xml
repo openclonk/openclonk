@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -16,12 +16,12 @@
     <examples>
       <example>
         <code>
-        var player = <funclink>GetPlayer</funclink>(0);
+        var player = <funclink>GetPlayerByIndex</funclink>(0);
         <funclink>if</funclink> (!player-&gt;GetCursor()) player-&gt;<funclink>SetCursor</funclink>(player-&gt;<funclink>GetHiRank</funclink>());</code>
         <text>Selects the player's highest ranking clonk if currently no other clonk is selected.</text>
       </example>
       <example>
-        <code><funclink>GetPlayer</funclink>()-&gt;GetCursor()-&gt;<funclink>Message</funclink>(&quot;Hooray!&quot;);</code>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;GetCursor()-&gt;<funclink>Message</funclink>(&quot;Hooray!&quot;);</code>
         <text>Displays a message above the currently selected clonk of the first player.</text>
       </example>
     </examples>

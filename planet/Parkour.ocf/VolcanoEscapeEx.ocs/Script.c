@@ -68,7 +68,7 @@ func VolcanoTimer()
 	var y_plr, n_crew;
 	for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		var crew = GetPlayer(GetPlayerByIndex(i, C4PT_User))->GetCursor();
+		var crew = GetPlayerByIndex(i, C4PT_User)->GetCursor();
 		if (crew)
 		{
 			y_plr += crew->GetY();
@@ -88,21 +88,21 @@ func VolcanoTimer()
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
 	// Players only
-	if (GetPlayer(plr).Type!=C4PT_User) return;
+	if (player.Type!=C4PT_User) return;
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	GetPlayer(plr)->SetViewLocked(false); // no view lock so you can see the volcano!
+		player->SetZoomByViewRange(400, 250, flag);
+	player->SetViewLocked(false); // no view lock so you can see the volcano!
 	return true;
 }
 
 // Gamecall from parkour goal, on respawning.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	RecoverItem(clonk, Shovel);
 	RecoverItem(clonk, Pickaxe);
 	RecoverItem(clonk, Loam);
@@ -113,7 +113,7 @@ private func RecoverItem(object clonk, id item_id)
 {
 	// Try to recover the player's item. if it can't be found, recreate one
 	// Don't fetch item from allied Clonks though
-	var item = FindObject(Find_ID(item_id), Find_Owner(clonk->GetOwner()));
+	var item = FindObject(Find_ID(item_id), Find_Owner(clonk->GetOwnerID()));
 	if (!item || item->Contained() && item->Contained()->GetAlive())
 		item = clonk->CreateContents(item_id);
 	else

@@ -165,7 +165,7 @@ func FxSeedingTimer()
 {
 	if (!Random(20)) return -1;
 	if (!Random(2)) return;
-	var seed = CreateObjectAbove(CoralSeed, 0, 0, GetOwner());
+	var seed = CreateObjectAbove(CoralSeed, 0, 0, GetOwnerID());
 	seed->SetClrModulation(GetClrModulation());
 }
 

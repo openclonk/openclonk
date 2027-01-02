@@ -14,8 +14,9 @@ static g_player_cursor_pos; // array of [x, y] pos arrays; indexed by player. la
 // Forwards control to special handler or cursor
 // Return whether handled
 // documented in /docs/sdk/script/fn
-global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int strength, bool repeat, int status, int centerX, int centerY)
+global func PlayerControl(proplist plr_ref, int ctrl, id spec_id, int x, int y, int strength, bool repeat, int status, int centerX, int centerY)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var release = status == CONS_Up;
 	//Log("%d, %s, %i, %d, %d, %d, %v, %v", plr, GetPlayerControlName(ctrl), spec_id, x, y, strength, repeat, status);
 	// Control handled by definition? Forward
@@ -25,7 +26,7 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 	if (Control2Player(plr, ctrl, x, y, strength, repeat, status)) return true;
 
 	// Forward control to cursor
-	var player = GetPlayer(plr);
+	var player = plr_ref;
 	var cursor = player && player->GetCursor();
 	if (cursor && cursor->GetCrewEnabled())
 	{
@@ -102,8 +103,9 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 	return false;
 }
 
-global func InitializePlayerControl(int plr, string controlset_name, bool keyboard, bool mouse, bool gamepad)
+global func InitializePlayerControl(proplist player, string controlset_name, bool keyboard, bool mouse, bool gamepad)
 {
+	var plr = player.ID;
 	// VC = VirtualCursor
 	if (!CON_VC_Players)
 		CON_VC_Players = CreateArray();
@@ -505,8 +507,9 @@ global func ObjectComLetGo(int vx, int vy)
 // Engine callback when the mouse hovers over an object (entering) or stops hovering over an object (leaving).
 // Either leaving, entering or both are set. They can be nil, but never both at the same time.
 // dragged is an object being drag(&not dropped yet)
-global func MouseHover(int player, object leaving, object entering, object dragged)
+global func MouseHover(proplist player_ref, object leaving, object entering, object dragged)
 {
+	var player = (player_ref && player_ref.ID) ?? NO_OWNER;
 	// Leaving the hovering zone should be processed first.
 	if (leaving)
 		leaving->~OnMouseOut(player, dragged);
@@ -519,8 +522,9 @@ global func MouseHover(int player, object leaving, object entering, object dragg
 /* Drag & Drop */
 
 // Engine callback on drag & drop: gives the player, the dragged obect and the object which is being dropped(can be nil).
-global func MouseDragDrop(int plr, object source, object target)
+global func MouseDragDrop(proplist plr_ref, object source, object target)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	//Log("MouseDragDrop(%d, %s, %s)", plr, source->GetName(), target->GetName());
 	if (!source) return false; // can happen if source got deleted after control was queued
 	var src_drag = source->~OnMouseDrag(plr);

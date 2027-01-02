@@ -52,17 +52,17 @@ public func Intro_Start()
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
 	// Move player's crew into the plane.
 	var j = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(j++))
+	while (crew = plr->GetCrew(j++))
 	{
 		crew->Enter(this.airplane);
 		crew->SetAction("Walk");	
 	}
 	// Increase zoom.
-	SetPlayerZoomByViewRange(plr, 700, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
+	plr->SetZoomByViewRange(700, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
 	SetViewTarget(this.pilot);
 	return;
 }
@@ -150,7 +150,7 @@ public func Intro_PlaneHit()
 	CreateParticle("Smoke", PV_Random(-30, 30), PV_Random(-30, 30), PV_Random(-20, 20), PV_Random(-20, 0), PV_Random(100, 200), particles, 20);
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var icrew = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(icrew++))
 		{
@@ -174,7 +174,7 @@ public func Intro_7()
 	// Message from first clonk to other crew members.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgConstructPlane$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(0), plr, true);
 	}
 	return ScheduleNext(12);

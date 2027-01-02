@@ -59,14 +59,14 @@ public func ControlUseStart(object clonk, int ix, int iy)
 {
 	var projectile = clonk->GetHandItem(0);
 	if (!projectile)
-		PlayerMessage(clonk->GetOwner(), "$TxtNeedsAmmo$");
+		PlayerMessage(clonk->GetOwnerID(), "$TxtNeedsAmmo$");
 	if (!projectile || (!projectile->~IsSelfPropellent() && !CheckForKeg(clonk)))
 	{
 		clonk->CancelUse();
 		return true;
 	}
 
-	if (clonk->GetOwner() != GetOwner()) SetOwner(clonk->GetOwner());
+	if (clonk->GetOwnerID() != GetOwnerID()) SetOwner(clonk->GetOwnerID());
 
 	SetCannonAngle(ConvertAngle(AimAngle(ix, iy, angPrec)));
 	return true;
@@ -87,7 +87,7 @@ private func CheckForKeg(object clonk)
 		}
 		else // No keg, stop using cannon.
 		{
-			PlayerMessage(clonk->GetOwner(),"$TxtNeedsGunp$");
+			PlayerMessage(clonk->GetOwnerID(),"$TxtNeedsGunp$");
 			return false;
 		}
 	}
@@ -161,7 +161,7 @@ public func ControlUseStop(object clonk, int ix, int iy)
 	var projectile = clonk->GetHandItem(0);
 	if (!projectile) // Needs a projectile
 	{
-		PlayerMessage(clonk->GetOwner(),"$TxtNeedsAmmo$");
+		PlayerMessage(clonk->GetOwnerID(),"$TxtNeedsAmmo$");
 		return true;
 	}
 
@@ -254,7 +254,7 @@ protected func DoFire(object iammo, object clonk, int angle)
 	iammo->SetPosition(GetX(), GetY());
 	iammo->LaunchProjectile(r, 0, Fire_Velocity, MuzzleX(r), MuzzleY(r), angPrec);
 	if (clonk)
-		iammo->SetController(clonk->GetController());
+		iammo->SetController(clonk->GetControllerID());
 	iammo->~OnCannonShot(this);
 
 	//Particles

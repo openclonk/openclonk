@@ -95,7 +95,7 @@ private func Execute()
 	var i = GetPlayerCount(C4PT_User);
 	while (i--) if (!(++exec_counter % 3))
 	{
-		ExecutePlayer(GetPlayerByIndex(i, C4PT_User));
+		ExecutePlayer(GetPlayerIDByIndex(i, C4PT_User));
 	}
 	return true;
 }
@@ -148,23 +148,25 @@ private func ExecutePlayer(int plr)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Newly joining players should have set playlist immediately (so they don't start playing a random song just to switch it immediately)
 	ExecutePlayer(plr);
 	return true;
 }
 
-func RemovePlayer(int plr)
+func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Ensure newly joining players don't check on another player's environment
 	last_environment[plr] = nil;
 	return true;
 }
 
-protected func Activate(int byplr)
+protected func Activate(proplist player)
 {
-	MessageWindow(this.Description, byplr);
+	MessageWindow(this.Description, player);
 	return true;
 }
 

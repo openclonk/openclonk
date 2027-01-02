@@ -10,18 +10,6 @@ Definition2=Decoration.ocd\Misc.ocd\AltMaterials.ocd
 
 [Game]
 
-[Player1]
-Crew=Clonk=2
-
-[Player2]
-Crew=Clonk=2
-
-[Player3]
-Crew=Clonk=2
-
-[Player4]
-Crew=Clonk=2
-
 [Landscape]
 Sky=Clouds2
 MapWidth=40

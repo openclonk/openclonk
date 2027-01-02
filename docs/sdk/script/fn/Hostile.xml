@@ -6,19 +6,19 @@
   <func>
     <title>Hostile</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player1</name>
-          <desc>First player</desc>
+          <desc>First player (proplist or ID).</desc>
         </param>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player2</name>
-          <desc>Second player</desc>
+          <desc>Second player (proplist or ID).</desc>
         </param>
         <param>
           <type>bool</type>
@@ -29,11 +29,12 @@
       </params>
     </syntax>
     <desc>Determines whether two players are enemies. Two players will be opposed if at least one of them has declared hostility towards the other.</desc>
+    <remark>Prior to 9.0 OC <code>player1</code> and <code>player2</code> were player numbers. They are now player proplists or player IDs. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>protected func RejectEntrance(object other)
 {
-	<funclink>return</funclink> !<funclink>Hostile</funclink>(<funclink>GetOwner</funclink>(), <funclink>GetOwner</funclink>(other));
+	<funclink>return</funclink> !<funclink>Hostile</funclink>(<funclink>GetOwner</funclink>(), other-&gt;<funclink>GetOwner</funclink>());
 }</code>
         <text>The object can only be collected by friendly players.</text>
       </example>

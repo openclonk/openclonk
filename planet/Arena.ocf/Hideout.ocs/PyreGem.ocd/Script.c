@@ -41,9 +41,9 @@ func Hit()
 	var thrower_owner = NO_OWNER;
 	if (thrower)
 	{
-		thrower_owner = thrower->GetOwner();
+		thrower_owner = thrower->GetOwnerID();
 	}
-	AddEffect("GemPyre", nil, 100, 1, nil, nil, [GetX(), GetY()], has_graphics_e, this->GetOwner(), thrower_owner);
+	AddEffect("GemPyre", nil, 100, 1, nil, nil, [GetX(), GetY()], has_graphics_e, this->GetOwnerID(), thrower_owner);
 	RemoveObject();
 }
 

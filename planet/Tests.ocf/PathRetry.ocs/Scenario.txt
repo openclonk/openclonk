@@ -5,9 +5,6 @@ NoInitialize=true
 [Definitions]
 Definition1=Objects.ocd
 
-[Player1]
-Crew=Clonk=1
-
 [Landscape]
 MapWidth=64
 MapHeight=210

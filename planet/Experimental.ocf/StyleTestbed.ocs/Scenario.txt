@@ -9,14 +9,6 @@ NoInitialize=true
 [Definitions]
 Definition1=Objects.ocd
 
-[Player1]
-Crew=Clonk=1
-Wealth=100,0,0,250
-
-[Player2]
-Crew=Clonk=1
-Wealth=100,0,0,250
-
 [Landscape]
 Sky=Clouds1
 SkyScrollMode=2

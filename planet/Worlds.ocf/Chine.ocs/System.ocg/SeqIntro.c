@@ -8,9 +8,9 @@ public func Intro_Start()
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
+	plr->SetZoomByViewRange(300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
 	return;
 }
 
@@ -18,7 +18,7 @@ public func Intro_1()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox(Format("$MsgDroppedCannon$", GetPlayer(plr)->GetCrew(1)->GetName()), GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(0), plr, true);
 	}
 	return ScheduleNext(4 * 36);
@@ -28,7 +28,7 @@ public func Intro_2()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgSorryEarthquake$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(1), plr, true);
 	}
 	return ScheduleNext(4 * 36);
@@ -38,7 +38,7 @@ public func Intro_3()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgBackToWork$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(0), plr, true);
 	}
 	return Stop();

@@ -36,16 +36,17 @@ func EnsureObject(id def, int x, int y, int owner)
 	return obj;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	
-	SetWealth(plr, 50);
+	player->SetWealth(50);
 	
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		var x = 150 + Random(50);
 		crew->SetPosition(x , 390);
@@ -57,19 +58,6 @@ func InitializePlayer(int plr)
 			crew->CreateContents(Axe);
 		index++;
 	}
-	// Base material
-	var materials = [
-		[Loam,     99, 10],
-		[Wood,      5, 5],
-		[Metal,     3, 3],
-		[Shovel,    2, 2],
-		[Axe,       2, 2],
-		[Hammer,    2, 2],
-		[Clonk,     5, 5],
-		[Bread,     5, 5],
-		[Firestone, 5, 5]
-	];
-	GivePlayerBaseMaterial(plr, materials);
 	return;
 }
 
@@ -85,3 +73,10 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return false;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]],
+	Knowledge = [Airplane_Engine, Scaffold, Foundry, ToolsWorkshop, ChemicalLab, WindGenerator, Flagpole, Sawmill, Elevator, Basement, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Pump, Chest, WoodenBridge],
+	BaseMaterial = [[Loam, 99], [Wood, 5], [Metal, 3], [Shovel, 2], [Axe, 2], [Hammer, 2], [Clonk, 5], [Bread, 5], [Firestone, 5]],
+	BaseProduction = [[Loam, 10], [Wood, 5], [Metal, 3], [Shovel, 2], [Axe, 2], [Hammer, 2], [Clonk, 5], [Bread, 5], [Firestone, 5]]
+};

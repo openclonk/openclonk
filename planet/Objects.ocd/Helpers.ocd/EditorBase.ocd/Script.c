@@ -139,7 +139,7 @@ public func EvaluatePlayerMask(proplist mask, int player)
 	if (option == "team")
 	{
 		var plr = GetPlayer(player);
-		return ((plr && plr->GetTeam()) ?? 0) == mask.Data;
+		return ((plr && plr->GetTeamID()) ?? 0) == mask.Data;
 	}
 	// Unknown player mask option
 	return false;
@@ -152,7 +152,7 @@ public func EvaluatePlayers(proplist mask)
 	var result = [], n = 0;
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		if (EvaluatePlayerMask(mask, plr)) result[n++] = plr;
 	}
 	return result;

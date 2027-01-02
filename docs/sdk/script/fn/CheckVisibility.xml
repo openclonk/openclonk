@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -7,12 +7,12 @@
     <title>CheckVisibility</title>
     <category>Objects</category>
     <subcat>Visibility</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
           <desc>Player whose visibility to determine.</desc>
           <optional />
@@ -20,6 +20,7 @@
       </params>
     </syntax>
     <desc>Checks whether this object is visible for the given player.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist.</remark>
     <related>
       <emlink href="definition/visibility.html">Visibility Property</emlink>
     </related>

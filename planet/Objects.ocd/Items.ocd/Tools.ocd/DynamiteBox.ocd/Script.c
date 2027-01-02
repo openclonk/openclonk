@@ -178,20 +178,21 @@ public func Incineration(int caused_by)
 	SetController(caused_by);
 }
 
-public func Damage(int change, int type, int by_player)
+public func Damage(int change, int type, proplist by_player_ref)
 {
+	var by_player = (by_player_ref && by_player_ref.ID) ?? NO_OWNER;
 	Incinerate(nil, by_player);
 }
 
 private func OnFuseFinished(object fuse)
 {
-	SetController(fuse->GetController());
+	SetController(fuse->GetControllerID());
 	DoExplode();
 }
 
 public func OnCannonShot(object cannon)
 {
-	Incinerate(nil, cannon->GetController());
+	Incinerate(nil, cannon->GetControllerID());
 }
 
 public func IsExplosive() { return true; }

@@ -86,7 +86,7 @@ private func ExecuteRanged(effect fx)
 		// Ignore this if requested or if no friendly fire rules is active.
 		var ally;
 		if (!fx.ignore_allies || FindObject(Find_ID(Rule_NoFriendlyFire)))
-			ally = FindObject(Find_OnLine(0, 0, tx - x, ty - y), Find_Exclude(fx.Target), Find_OCF(OCF_Alive), Find_Owner(fx.Target->GetOwner()));
+			ally = FindObject(Find_OnLine(0, 0, tx - x, ty - y), Find_Exclude(fx.Target), Find_OCF(OCF_Alive), Find_Owner(fx.Target->GetOwnerID()));
 		if (ally)
 		{
 			// Try to jump, if not possible just wait.

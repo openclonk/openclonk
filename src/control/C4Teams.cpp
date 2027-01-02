@@ -20,6 +20,7 @@
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "control/C4Teams.h"
+#include "script/C4Aul.h"
 
 #include "c4group/C4Components.h"
 #include "control/C4GameControl.h"
@@ -42,8 +43,66 @@ C4Team::C4Team(const C4Team &rCopy)
 		piPlayers[i] = rCopy.GetIndexedPlayer(i);
 }
 
+// The team owns its identity. Only Data is script-mutable and persists in
+// the static value graph, even when no script retains a team reference.
+namespace
+{
+	class C4TeamProperties final : public C4PropList
+	{
+		const C4Team &team;
+	public:
+		C4TeamProperties(const C4Team &team, C4PropList *prototype)
+			: C4PropList(prototype), team(team)
+		{
+			SetProperty(P_ID, C4VInt(team.GetID()));
+			SetProperty(P_Name, C4VString(team.GetName()));
+			SetProperty(P_Color, C4VInt(team.GetColor()));
+			SetPropertyByS(C4StringTable::Active().RegString("Data"), C4VNull);
+			// Scripts cannot assign any team property. Only the contents of Data can change.
+			Freeze();
+		}
+		bool IsTeam() const override { return true; }
+		const char *GetName() const override { return team.GetName(); }
+		bool GetPropertyByS(const C4String *key, C4Value *result) const override
+		{
+			// Definitions can access a team before saved statics have been
+			// restored. Never cache a reference to the pre-load data table.
+			if (std::strcmp(key->GetCStr(), "Data") == 0)
+			{
+				C4AulParSet args(team.GetID());
+				*result = C4AulScriptEngine::Active().Call("~GetTeamData", &args);
+				return true;
+			}
+			if (key == &C4StringTable::Active().P[P_Color])
+			{
+				*result = C4VInt(team.GetColor());
+				return true;
+			}
+			if (key == &C4StringTable::Active().P[P_Name])
+			{
+				*result = C4VString(team.GetName());
+				return true;
+			}
+			return C4PropList::GetPropertyByS(key, result);
+		}
+	};
+}
+
+C4PropList *C4Team::GetScriptProperties()
+{
+	if (!script_properties)
+	{
+		auto &engine = C4AulScriptEngine::Active();
+		C4Value prototype;
+		engine.GetGlobalConstant("TeamPrototype", &prototype);
+		script_properties = std::make_unique<C4TeamProperties>(*this, prototype.getPropList());
+	}
+	return script_properties.get();
+}
+
 void C4Team::Clear()
 {
+	script_properties.reset();
 	piPlayers.reset();
 	iPlayerCount = iPlayerCapacity = iMaxPlayer = 0;
 	iID = 0; Name.clear();

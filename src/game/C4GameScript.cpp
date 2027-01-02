@@ -96,8 +96,9 @@ C4Effect ** FnGetEffectsFor(C4PropList * target)
 }
 
 // undocumented!
-static bool FnIncinerateLandscape(C4PropList * _this, long x, long y, long caused_by_plr)
+static bool FnIncinerateLandscape(C4PropList * _this, long x, long y, const C4Value &participant)
 {
+	auto caused_by_plr = ScriptPlayerID(participant);
 	MakeAbsCoordinates(_this, x, y);
 	return !!C4Game::Active().Landscape.Incinerate(x, y, caused_by_plr);
 }
@@ -113,9 +114,27 @@ static long FnGetGravity(C4PropList * _this)
 	return fixtoi(C4Game::Active().Landscape.GetGravity() * 100);
 }
 
-static C4PropList *FnGetPlayer(C4PropList * _this, long player_nr)
+int32_t ScriptPlayerID(const C4Value &value)
 {
-	return C4Game::Active().Players.Get(player_nr);
+	if (value.GetType() == C4V_Nil) return NO_OWNER;
+	if (value.GetType() == C4V_Int) return value.getInt();
+	if (auto *props = value.getPropList())
+		if (auto *player = props->GetPlayer()) return player->ID;
+	throw C4AulExecError("Expected a player or player ID");
+}
+
+C4Value ScriptTeam(int32_t teamID)
+{
+	if (teamID <= 0) return C4VNull;
+	auto *team = C4Game::Active().Teams.GetTeamByID(teamID);
+	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
+}
+
+static C4PropList *FnGetPlayer(C4PropList * _this, const C4Value &participant)
+{
+	if (auto *props = participant.getPropList())
+		if (auto *player = props->GetPlayer()) return player;
+	return C4Game::Active().Players.Get(ScriptPlayerID(participant));
 }
 
 static Nillable<long> FnGetX(C4PropList * _this, long precision)
@@ -144,9 +163,9 @@ static Nillable<long> FnGetY(C4PropList * _this, long precision)
 	return fixtoi(Object(_this)->GetFixedY(), precision);
 }
 
-long GetValidOwner(C4PropList * _this, Nillable<long> owner)
+long GetValidOwner(C4PropList * _this, const C4Value &owner)
 {
-	if (owner.IsNil())
+	if (owner.GetType() == C4V_Nil)
 	{
 		if (Object(_this))
 		{
@@ -157,7 +176,7 @@ long GetValidOwner(C4PropList * _this, Nillable<long> owner)
 			return NO_OWNER;
 		}
 	}
-	return owner;
+	return ScriptPlayerID(owner);
 }
 
 void AssignController(C4PropList * _this, C4Object * obj)
@@ -169,7 +188,7 @@ void AssignController(C4PropList * _this, C4Object * obj)
 	}
 }
 
-static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, const C4Value &owner)
 {
 	MakeAbsCoordinates(_this, x, y);
 	long set_owner = GetValidOwner(_this, owner);
@@ -182,7 +201,7 @@ static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, 
 	return obj;
 }
 
-static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, const C4Value &owner)
 {
 	MakeAbsCoordinates(_this, x, y);
 	long set_owner = GetValidOwner(_this, owner);
@@ -197,7 +216,7 @@ static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long 
 
 
 static C4Object *FnCreateConstruction(C4PropList * _this,
-                                      C4PropList * PropList, long x, long y, Nillable<long> owner,
+                                      C4PropList * PropList, long x, long y, const C4Value &owner,
                                       long completion, bool adjust_terrain, bool check_site)
 {
 	// Make sure parameters are valid
@@ -552,27 +571,29 @@ static long FnExtractMaterialAmount(C4PropList * _this, long x, long y, long mat
 	return extracted;
 }
 
-static void FnBlastFree(C4PropList * _this, long iX, long iY, long iLevel, Nillable<long> caused_by_player_nr, Nillable<long> max_density)
+static void FnBlastFree(C4PropList * _this, long iX, long iY, long iLevel, const C4Value &participant, Nillable<long> max_density)
 {
-	if (caused_by_player_nr.IsNil() && Object(_this))
+	auto caused_by_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
+	if (caused_by_player_id.IsNil() && Object(_this))
 	{
-		caused_by_player_nr = Object(_this)->Controller;
+		caused_by_player_id = Object(_this)->Controller;
 	}
 	if (max_density.IsNil())
 	{
 		max_density = C4M_Vehicle;
 	}
 
-	C4Game::Active().Landscape.BlastFree(iX, iY, iLevel, caused_by_player_nr, Object(_this), max_density);
+	C4Game::Active().Landscape.BlastFree(iX, iY, iLevel, caused_by_player_id, Object(_this), max_density);
 }
 
-static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nillable<long> level, Nillable<long> at_player_nr, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
+static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nillable<long> level, const C4Value &participant, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// play here?
-	if (!at_player_nr.IsNil())
+	if (!at_player_id.IsNil())
 	{
 		// get player to play at
-		C4Player *player = C4Game::Active().Players.Get(at_player_nr);
+		C4Player *player = C4Game::Active().Players.Get(at_player_id);
 		// not existant? fail
 		if (!player)
 		{
@@ -612,13 +633,14 @@ static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nil
 	return true;
 }
 
-static bool FnSound(C4PropList * _this, C4String *sound, bool global, Nillable<long> level, Nillable<long> at_player_nr, long loop_count, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
+static bool FnSound(C4PropList * _this, C4String *sound, bool global, Nillable<long> level, const C4Value &participant, long loop_count, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// play here?
-	if (!at_player_nr.IsNil())
+	if (!at_player_id.IsNil())
 	{
 		// get player to play at
-		C4Player *player = C4Game::Active().Players.Get(at_player_nr);
+		C4Player *player = C4Game::Active().Players.Get(at_player_id);
 		// not existant? fail
 		if (!player)
 		{
@@ -700,8 +722,9 @@ static bool FnChangeSoundModifier(C4PropList * _this, C4PropList *modifier_props
 	return true;
 }
 
-static bool FnSetGlobalSoundModifier(C4PropList * _this, C4PropList *modifier_props, Nillable<long> at_player)
+static bool FnSetGlobalSoundModifier(C4PropList * _this, C4PropList *modifier_props, const C4Value &participant)
 {
+	auto at_player = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// set modifier to be applied to all future sounds
 	if (at_player.IsNil())
 	{
@@ -749,17 +772,18 @@ static long FnMusicLevel(C4PropList * _this, long iLevel)
 	return C4Application::Instance().MusicSystem.SetGameMusicLevel(iLevel);
 }
 
-static long FnSetPlayList(C4PropList * _this, const C4Value & playlist_data, Nillable<long> at_player_nr, bool force_switch, long fade_time_ms, long max_resume_time_ms)
+static long FnSetPlayList(C4PropList * _this, const C4Value & playlist_data, const C4Value &participant, bool force_switch, long fade_time_ms, long max_resume_time_ms)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// Safety
 	if (max_resume_time_ms < 0)
 	{
 		return 0;
 	}
 	// If a player number is provided, set play list for clients where given player is local only
-	if (!at_player_nr.IsNil() && at_player_nr != NO_OWNER)
+	if (!at_player_id.IsNil() && at_player_id != NO_OWNER)
 	{
-		C4Player *at_plr = C4Game::Active().Players.Get(at_player_nr);
+		C4Player *at_plr = C4Game::Active().Players.Get(at_player_id);
 		if (!at_plr)
 		{
 			return 0;
@@ -817,7 +841,7 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	{
 		throw NeedObjectContext("PlayerMessage");
 	}
-	int player_nr = parameters[0].getInt();
+	int player_id = parameters[0].getInt();
 	C4String * message = parameters[1].getStr();
 	if (!message)
 	{
@@ -843,7 +867,7 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 		{
 			buf.resize(dollar - buf.c_str());
 		}
-		GameMsgObjectPlayer(buf.c_str(), Object(_this), player_nr);
+		GameMsgObjectPlayer(buf.c_str(), Object(_this), player_id);
 	}
 	return C4VBool(true);
 }
@@ -913,26 +937,34 @@ C4Object* FnPlaceVegetation(C4PropList * _this, C4PropList * Def, long x, long y
 	}
 }
 
+static bool FnPlaceInEarth(C4PropList *, C4ID id)
+{
+	return C4Id2Def(id) && C4Game::Active().PlaceInEarth(id);
+}
+
 C4Object* FnPlaceAnimal(C4PropList * _this, C4PropList * Def)
 {
 	return C4Game::Active().PlaceAnimal(Def? Def : _this);
 }
 
-static bool FnHostile(C4PropList * _this, long player_nr1, long player_nr2, bool check_one_way_only)
+static bool FnHostile(C4PropList * _this, const C4Value &player1, const C4Value &player2, bool check_one_way_only)
 {
+	auto player_id1 = ScriptPlayerID(player1);
+	auto player_id2 = ScriptPlayerID(player2);
 	if (check_one_way_only)
 	{
-		return C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
+		return C4Game::Active().Players.HostilityDeclared(player_id1, player_id2);
 	}
 	else
 	{
-		return !!Hostile(player_nr1, player_nr2);
+		return !!Hostile(player_id1, player_id2);
 	}
 }
 
-static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2, bool hostile, bool silent, bool no_calls)
+static bool FnSetHostility(C4PropList * _this, const C4Value &player1, const C4Value &player2, bool hostile, bool silent, bool no_calls)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr1);
+	auto player_id2 = ScriptPlayerID(player2);
+	C4Player *player = C4Game::Active().Players.Get(ScriptPlayerID(player1));
 	if (!player)
 	{
 		return false;
@@ -940,19 +972,19 @@ static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2,
 	// do rejection test first
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(player_nr1, player_nr2, hostile), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_id2)), hostile), true, true))
 		{
 			return false;
 		}
 	}
 	// OK; set hostility
-	bool old_hostility = C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
-	if (!player->SetHostility(player_nr2, hostile, silent))
+	bool old_hostility = C4Game::Active().Players.HostilityDeclared(player->ID, player_id2);
+	if (!player->SetHostility(player_id2, hostile, silent))
 	{
 		return false;
 	}
 	// calls afterwards
-	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VInt(player_nr1), C4VInt(player_nr2), C4VBool(hostile), C4VBool(old_hostility)), true);
+	C4Game::Active().GRBroadcast(PSF_OnHostilityChange, &C4AulParSet(C4VPropList(player), C4VPropList(C4Game::Active().Players.Get(player_id2)), C4VBool(hostile), C4VBool(old_hostility)), true);
 	return true;
 }
 // flags for SetPlayerZoom* calls
@@ -963,21 +995,23 @@ static const int PLRZOOM_Direct     = 0x01,
                  PLRZOOM_LimitMax   = 0x20,
                  PLRZOOM_Set        = 0x40;
 
-static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_nr, long range_wdt, long range_hgt, long flags)
+static bool FnSetPlayerZoomByViewRange(C4PropList * _this, const C4Value &participant, long range_wdt, long range_hgt, long flags)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// zoom size safety - both ranges 0 is fine, it causes a zoom reset to default
 	if (range_wdt < 0 || range_hgt < 0)
 	{
 		return false;
 	}
 	// special player NO_OWNER: apply to all viewports
-	if (player_nr == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *player = C4Game::Active().Players.First; player; player = player->Next)
 		{
-			if (player->Number != NO_OWNER) // can't happen, but would be a crash if it did...
+			if (player->ID != NO_OWNER) // can't happen, but would be a crash if it did...
 			{
-				FnSetPlayerZoomByViewRange(_this, player->Number, range_wdt, range_hgt, flags);
+				FnSetPlayerZoomByViewRange(_this, C4VPropList(player), range_wdt, range_hgt, flags);
 			}
 		}
 		return true;
@@ -985,7 +1019,7 @@ static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_nr, long 
 	else
 	{
 		// safety check on player only, so function return result is always in sync
-		C4Player *player = C4Game::Active().Players.Get(player_nr);
+		C4Player *player = C4Game::Active().Players.Get(player_id);
 		if (!player)
 		{
 			return false;
@@ -1003,21 +1037,23 @@ static bool FnSetPlayerZoomByViewRange(C4PropList * _this, long player_nr, long 
 	return true;
 }
 
-static bool FnSetPlayerZoom(C4PropList * _this, long player_nr, long zoom, long precision, long flags)
+static bool FnSetPlayerZoom(C4PropList * _this, const C4Value &participant, long zoom, long precision, long flags)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// parameter safety. 0/0 means "reset to default".
 	if (zoom < 0 || precision < 0)
 	{
 		return false;
 	}
 	// special player NO_OWNER: apply to all viewports
-	if (player_nr == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *player = C4Game::Active().Players.First; player; player = player->Next)
 		{
-			if (player->Number != NO_OWNER) // can't happen, but would be a crash if it did...
+			if (player->ID != NO_OWNER) // can't happen, but would be a crash if it did...
 			{
-				FnSetPlayerZoom(_this, player->Number, zoom, precision, flags);
+				FnSetPlayerZoom(_this, C4VPropList(player), zoom, precision, flags);
 			}
 		}
 		return true;
@@ -1031,7 +1067,7 @@ static bool FnSetPlayerZoom(C4PropList * _this, long player_nr, long zoom, long 
 		}
 		C4Real fZoom = itofix(zoom, precision);
 		// safety check on player only, so function return result is always in sync
-		C4Player *player = C4Game::Active().Players.Get(player_nr);
+		C4Player *player = C4Game::Active().Players.Get(player_id);
 		if (!player)
 		{
 			return false;
@@ -1046,47 +1082,6 @@ static bool FnSetPlayerZoom(C4PropList * _this, long player_nr, long zoom, long 
 
 	}
 	return true;
-}
-
-static bool FnSetPlrKnowledge(C4PropList * _this, Nillable<long> player_nr, C4ID id, bool remove)
-{
-	bool success = false;
-	// player_nr == nil: Call for all players
-	if (player_nr.IsNil())
-	{
-		for (C4Player *player = C4Game::Active().Players.First; player; player = player->Next)
-		{
-			if (player->SetKnowledge(id, remove))
-			{
-				success = true;
-			}
-		}
-	}
-	else
-	{
-		// Otherwise call for requested player
-		C4Player *player = C4Game::Active().Players.Get(player_nr);
-		if (player)
-		{
-			success = player->SetKnowledge(id, remove);
-		}
-	}
-	return success;
-}
-
-static C4Value FnGetPlrKnowledge(C4PropList * _this, int player_nr, C4ID id, int index, int category)
-{
-	if (!ValidPlr(player_nr))
-	{
-		return C4VBool(false);
-	}
-	// Search by id, check if available, return bool
-	if (id)
-	{
-		return C4VBool(C4Game::Active().Players.Get(player_nr)->Knowledge.GetIDCount(id, 1) != 0);
-	}
-	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(C4Game::Active().Players.Get(player_nr)->Knowledge.GetID( C4Game::Active().Definitions, category, index )));
 }
 
 static C4Def * FnGetDefinition(C4PropList * _this, long iIndex)
@@ -1122,7 +1117,7 @@ static long FnGetPlayerCount(C4PropList * _this, long type)
 	}
 }
 
-static long FnGetPlayerByIndex(C4PropList * _this, long index, long type)
+static C4PropList *FnGetPlayerByIndex(C4PropList * _this, long index, long type)
 {
 	C4Player *player;
 	if (type)
@@ -1133,13 +1128,19 @@ static long FnGetPlayerByIndex(C4PropList * _this, long index, long type)
 	{
 		player = C4Game::Active().Players.GetByIndex(index);
 	}
-	if (!player) return NO_OWNER;
-	return player->Number;
+	return player;
+}
+
+static long FnGetPlayerIDByIndex(C4PropList *context, long index, long type)
+{
+	auto *props = FnGetPlayerByIndex(context, index, type);
+	return props ? props->GetPlayer()->ID : NO_OWNER;
 }
 
 // undocumented!
-static bool FnSetLeaguePerformance(C4PropList * _this, long iScore, long player_id)
+static bool FnSetLeaguePerformance(C4PropList * _this, long iScore, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!C4Game::Active().Parameters.isLeague())
 	{
 		return false;
@@ -1410,8 +1411,9 @@ static C4String *FnGetLeague(C4PropList * _this, long idx)
 	return String(std::string(*league).c_str());
 }
 
-static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
+static int32_t FnGetLeagueScore(C4PropList * _this, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// security
 	if (player_id < 1)
 	{
@@ -1427,8 +1429,9 @@ static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
 	return info->getLeagueScore();
 }
 
-static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long player_id)
+static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (C4Game::Active().Parameters.League.empty() || !player_id)
 	{
 		return false;
@@ -1442,8 +1445,9 @@ static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long
 	return true;
 }
 
-static C4String *FnGetLeagueProgressData(C4PropList * _this, long player_id)
+static C4String *FnGetLeagueProgressData(C4PropList * _this, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (C4Game::Active().Parameters.League.empty())
 	{
 		return nullptr;
@@ -1457,11 +1461,12 @@ static C4String *FnGetLeagueProgressData(C4PropList * _this, long player_id)
 }
 
 // undocumented!
-static bool FnTestMessageBoard(C4PropList * _this, long player_nr, bool test_if_in_use)
+static bool FnTestMessageBoard(C4PropList * _this, const C4Value &participant, bool test_if_in_use)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// multi-query-MessageBoard is always available if the player is valid =)
 	// (but it won't do anything in developer mode...)
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = C4Game::Active().Players.Get(player_id);
 	if (!player) return false;
 	if (!test_if_in_use) return true;
 	// single query only if no query is scheduled
@@ -1469,8 +1474,9 @@ static bool FnTestMessageBoard(C4PropList * _this, long player_nr, bool test_if_
 }
 
 // undocumented!
-static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_case, C4String *query_string, long player_nr)
+static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_case, C4String *query_string, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!obj)
 	{
 		obj = Object(_this);
@@ -1480,7 +1486,7 @@ static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_cas
 		return false;
 	}
 	// check player
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = C4Game::Active().Players.Get(player_id);
 	if (!player)
 	{
 		return false;
@@ -1491,20 +1497,21 @@ static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_cas
 }
 
 // undocumented!
-static bool FnAbortMessageBoard(C4PropList * _this, C4Object *obj, long player_nr)
+static bool FnAbortMessageBoard(C4PropList * _this, C4Object *obj, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!obj)
 	{
 		obj = Object(_this);
 	}
 	// check player
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = C4Game::Active().Players.Get(player_id);
 	if (!player)
 	{
 		return false;
 	}
 	// close TypeIn if active
-	C4Game::Active().MessageInput.AbortMsgBoardQuery(obj, player_nr);
+	C4Game::Active().MessageInput.AbortMsgBoardQuery(obj, player_id);
 	// abort for it
 	return player->RemoveMessageBoardQuery(obj);
 }
@@ -1729,10 +1736,11 @@ static C4Value FnGetScenarioVal(C4PropList * _this, C4String * strEntry, C4Strin
 			iEntryNr, mkParAdapt(C4Game::Active().C4S, false));
 }
 
-static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int player_nr, int iEntryNr)
+static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String * strSection, const C4Value &participant, int iEntryNr)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// get player
-	C4Player* pPlayer = C4Game::Active().Players.Get(player_nr);
+	C4Player* pPlayer = C4Game::Active().Players.Get(player_id);
 	if (!pPlayer) return C4Value();
 
 	// get value
@@ -1744,10 +1752,11 @@ static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String 
 	return retval;
 }
 
-static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int player_nr, int iEntryNr)
+static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, const C4Value &participant, int iEntryNr)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// get player
-	C4Player* pPlayer = C4Game::Active().Players.Get(player_nr);
+	C4Player* pPlayer = C4Game::Active().Players.Get(player_id);
 	if (!pPlayer) return C4Value();
 
 	// get plr info core
@@ -2204,14 +2213,16 @@ static bool FnDrawMaterialQuad(C4PropList * _this, C4String *szMaterial, long iX
 	return !! C4Game::Active().Landscape.DrawQuad(iX1, iY1, iX2, iY2, iX3, iY3, iX4, iY4, szMat, szBackMat, fBridge);
 }
 
-static bool FnSetFilmView(C4PropList * _this, long iToPlr)
+static bool FnSetFilmView(C4PropList * _this, const C4Value &participant)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// check player
-	if (!ValidPlr(iToPlr) && iToPlr != NO_OWNER) return false;
+	if (!ValidPlr(player_id) && player_id != NO_OWNER) return false;
 	// real switch in replays only
 	if (!C4Application::Instance().Control.isReplay()) return true;
 	// set new target plr
-	if (C4Viewport *vp = C4Application::Instance().Viewports.GetFirstViewport()) vp->Init(iToPlr, true);
+	if (C4Viewport *vp = C4Application::Instance().Viewports.GetFirstViewport()) vp->Init(player_id, true);
 	// done, always success (sync)
 	return true;
 }
@@ -2279,11 +2290,12 @@ static long FnLoadScenarioSection(C4PropList * _this, C4String *pstrSection, lon
 	return C4Game::Active().LoadScenarioSection(szSection, dwFlags);
 }
 
-static bool FnSetViewOffset(C4PropList * _this, long player_nr, long iX, long iY)
+static bool FnSetViewOffset(C4PropList * _this, const C4Value &participant, long iX, long iY)
 {
-	if (!ValidPlr(player_nr)) return false;
+	auto player_id = ScriptPlayerID(participant);
+	if (!ValidPlr(player_id)) return false;
 	// get player viewport
-	C4Viewport *pView = C4Application::Instance().Viewports.GetViewport(player_nr);
+	C4Viewport *pView = C4Application::Instance().Viewports.GetViewport(player_id);
 	if (!pView) return true; // sync safety
 	// set
 	pView->SetViewOffset(iX, iY);
@@ -2305,12 +2317,6 @@ static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 	return true;
 }
 
-static long FnGetPlayerID(C4PropList * _this, long player_nr)
-{
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
-	return player ? player->ID : 0;
-}
-
 // undocumented!
 static long FnGetTeamConfig(C4PropList * _this, long iConfigValue)
 {
@@ -2330,20 +2336,18 @@ static long FnGetTeamConfig(C4PropList * _this, long iConfigValue)
 	return 0;
 }
 
-static C4String *FnGetTeamName(C4PropList * _this, long iTeam)
+static C4Value FnGetTeamByID(C4PropList *, long id)
 {
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(iTeam);
-	if (!pTeam) return nullptr;
-	return String(pTeam->GetName());
+	return ScriptTeam(id);
 }
 
-static long FnGetTeamColor(C4PropList * _this, long iTeam)
+static C4Value FnGetTeamByIndex(C4PropList *, long index)
 {
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(iTeam);
-	return pTeam ? pTeam->GetColor() : 0u;
+	auto *team = C4Game::Active().Teams.GetTeamByIndex(index);
+	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
-static long FnGetTeamByIndex(C4PropList * _this, long iIndex)
+static long FnGetTeamIDByIndex(C4PropList * _this, long iIndex)
 {
 	C4Team *pTeam = C4Game::Active().Teams.GetTeamByIndex(iIndex);
 	return pTeam ? pTeam->GetID() : 0;
@@ -2355,9 +2359,10 @@ static long FnGetTeamCount(C4PropList * _this)
 }
 
 // undocumented!
-static bool FnInitScenarioPlayer(C4PropList * _this, long player_nr, long team_id)
+static bool FnInitScenarioPlayer(C4PropList * _this, const C4Value &participant, long team_id)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
+	C4Player *player = C4Game::Active().Players.Get(player_id);
 	if (!player) return false;
 	return player->ScenarioAndTeamInit(team_id);
 }
@@ -2380,14 +2385,15 @@ static int32_t FnGetScoreboardData(C4PropList * _this, long iRowID, long iColID)
 	return C4Game::Active().Scoreboard.GetCellData(iColID, iRowID);
 }
 
-static bool FnDoScoreboardShow(C4PropList * _this, long change, long iForPlr)
+static bool FnDoScoreboardShow(C4PropList * _this, long change, const C4Value &participant)
 {
+	auto iForPlr = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	C4Player *player;
 	if (iForPlr)
 	{
 		// abort if the specified player is not local - but always return if the player exists,
 		// to ensure sync safety
-		if (!(player = C4Game::Active().Players.Get(iForPlr-1))) return false;
+		if (!(player = C4Game::Active().Players.Get(iForPlr))) return false;
 		if (!player->LocalControl) return true;
 	}
 	C4Game::Active().Scoreboard.DoDlgShow(change, false);
@@ -2400,8 +2406,9 @@ static bool FnSortScoreboard(C4PropList * _this, long iByColID, bool fReverse)
 }
 
 // undocumented!
-static bool FnAddEvaluationData(C4PropList * _this, C4String *pText, long player_id)
+static bool FnAddEvaluationData(C4PropList * _this, C4String *pText, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// safety
 	if (!pText) return false;
 	if (!pText->GetCStr()) return false;
@@ -2417,8 +2424,9 @@ static void FnHideSettlementScoreInEvaluation(C4PropList * _this, bool fHide)
 	C4Game::Active().RoundResults.HideSettlementScore(fHide);
 }
 
-static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, Nillable<long> iOwner, long iOffX, long iOffY, long dwClr, C4ID idDeco, C4PropList *pSrc, long dwFlags, long iHSize)
+static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, const C4Value &participant, long iOffX, long iOffY, long dwClr, C4ID idDeco, C4PropList *pSrc, long dwFlags, long iHSize)
 {
+	auto iOwner = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// safeties: for global messages pSrc needs to be object/definition. For object-local messages, any proplist is OK
 	if (pSrc)
 		if (!pSrc->GetDef() && !pSrc->GetObject() && !pSrc->GetPropertyPropList(P_Source) && !pObj) return false;
@@ -2567,20 +2575,22 @@ static bool FnSetNextScenario(C4PropList * _this, C4String *szNextMission, C4Str
 }
 
 // strength: 0-1000, length: milliseconds
-static bool FnPlayRumble(C4PropList * _this, long player, long strength, long length)
+static bool FnPlayRumble(C4PropList * _this, const C4Value &participant, long strength, long length)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// Check parameters.
 	if (strength <= 0 || strength > 1000) return false;
 	if (length <= 0) return false;
 	// NO_OWNER: play rumble for all players (e.g. earthquakes)
-	if (player == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *plr = C4Game::Active().Players.First; plr; plr=plr->Next)
-			if (plr->Number != NO_OWNER) // can't happen, but would be a crash if it did...
-				FnPlayRumble(_this, plr->Number, strength, length);
+			if (plr->ID != NO_OWNER) // can't happen, but would be a crash if it did...
+				FnPlayRumble(_this, C4VPropList(plr), strength, length);
 		return true;
 	}
-	C4Player *plr = C4Game::Active().Players.Get(player);
+	C4Player *plr = C4Game::Active().Players.Get(player_id);
 	if (!plr) return false;
 	if (plr->pGamepad)
 		plr->pGamepad->PlayRumble(strength / 1000.f, length);
@@ -2588,18 +2598,20 @@ static bool FnPlayRumble(C4PropList * _this, long player, long strength, long le
 	return true;
 }
 
-static bool FnStopRumble(C4PropList * _this, long player)
+static bool FnStopRumble(C4PropList * _this, const C4Value &participant)
 {
+	if (participant.GetType() == C4V_Nil) return false;
+	auto player_id = ScriptPlayerID(participant);
 	// NO_OWNER: stop rumble for all players
 	// Not sure whether this makes sense to do - mainly provided for symmetry with PlayRumble().
-	if (player == NO_OWNER)
+	if (player_id == NO_OWNER)
 	{
 		for (C4Player *plr = C4Game::Active().Players.First; plr; plr=plr->Next)
-			if (plr->Number != NO_OWNER) // can't happen, but would be a crash if it did...
-				FnStopRumble(_this, plr->Number);
+			if (plr->ID != NO_OWNER) // can't happen, but would be a crash if it did...
+				FnStopRumble(_this, C4VPropList(plr));
 		return true;
 	}
-	C4Player *plr = C4Game::Active().Players.Get(player);
+	C4Player *plr = C4Game::Active().Players.Get(player_id);
 	if (!plr) return false;
 	if (plr->pGamepad)
 		plr->pGamepad->StopRumble();
@@ -2618,7 +2630,7 @@ static int32_t FnGetStartupTeamCount(C4PropList * _this)
 	return C4Game::Active().StartupTeamCount;
 }
 
-static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, Nillable<long> player, C4String *for_scenario)
+static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, const C4Value &participant, C4String *for_scenario)
 {
 	// safety
 	if (!achievement_name || achievement_name->GetData().empty()) return false;
@@ -2626,9 +2638,10 @@ static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_
 	long value = avalue.IsNil() ? 1 : (long)avalue;
 	// gain achievement
 	bool result = true;
-	if (!player.IsNil() && player != NO_OWNER)
+	auto player_id = ScriptPlayerID(participant);
+	if (player_id != NO_OWNER)
 	{
-		C4Player *plr = C4Game::Active().Players.Get(player);
+		C4Player *plr = C4Game::Active().Players.Get(player_id);
 		if (!plr) return false;
 		result = plr->GainScenarioAchievement(achievement_name->GetCStr(), value, for_scenario ? for_scenario->GetCStr() : nullptr);
 	}
@@ -2699,7 +2712,6 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(Music);
 	F(MusicLevel);
 	F(SetPlayList);
-	F(SetPlrKnowledge);
 	F(GetWind);
 	F(SetWind);
 	F(GetTemperature);
@@ -2712,9 +2724,11 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(SetHostility);
 	F(PlaceVegetation);
 	F(PlaceAnimal);
+	F(PlaceInEarth);
 	F(GameOver);
 	F(GetPlayerCount);
 	F(GetPlayerByIndex);
+	F(GetPlayerIDByIndex);
 	F(GetLeagueScore);
 	F(SetLeaguePerformance);
 	F(SetLeagueProgressData);
@@ -2798,11 +2812,10 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(LoadScenarioSection);
 	F(SetViewOffset);
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
-	F(GetPlayerID);
 	F(GetTeamConfig);
-	F(GetTeamName);
-	F(GetTeamColor);
+	F(GetTeamByID);
 	F(GetTeamByIndex);
+	F(GetTeamIDByIndex);
 	F(GetTeamCount);
 	::AddFunc(p, "InitScenarioPlayer", FnInitScenarioPlayer, false);
 	F(SetScoreboardData);
@@ -2829,7 +2842,6 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(EditCursor);
 	F(GainScenarioAchievement);
 	F(GetPXSCount);
-	F(GetPlrKnowledge);
 	F(GetDefCoreVal);
 	F(GetObjectVal);
 	F(GetObjectInfoCoreVal);

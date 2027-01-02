@@ -105,8 +105,13 @@
         </row>
         <row id="Damage">
           <literal_col>Damage</literal_col>
-          <col>int change, int cause, int by_player</col>
-          <col>When the object is damaged. See <emlink href="script/Effects.html#damagecause">Fx*Damage</emlink>for <code>cause</code> values.</col>
+          <col>int change, int cause, proplist by_player</col>
+          <col>When the object is damaged. See <emlink href="script/Effects.html#damagecause">Fx*Damage</emlink> for <code>cause</code> values.</col>
+        </row>
+        <row id="OnEnergyChange">
+          <literal_col>OnEnergyChange</literal_col>
+          <col>int change, int cause, proplist by_player</col>
+          <col>Called after energy changes. The player is nil if there is no active participant responsible for the change.</col>
         </row>
         <row id="DeepBreath">
           <literal_col>DeepBreath</literal_col>
@@ -125,7 +130,7 @@
         </row>
         <row id="Death">
           <literal_col>Death</literal_col>
-          <col></col>
+          <col>proplist killed_by</col>
           <col>When a living being dies.</col>
         </row>
         <row id="Activate">
@@ -175,8 +180,8 @@
         </row>
         <row id="IsFulfilled">
           <literal_col>IsFulfilled</literal_col>
-          <col></col>
-          <col>Only in game goal objects. A return value <code>true</code> indicates that this goal is fulfilled.</col>
+          <col>proplist player</col>
+          <col>Only in game goal objects. A return value <code>true</code> indicates that this goal is fulfilled for the given player. The player is <code>nil</code> if the round is evaluated without a local player.</col>
         </row>
         <row id="ControlContents">
           <literal_col>ControlContents</literal_col>
@@ -230,12 +235,12 @@
         </row>
         <row id="CalcValue">
           <literal_col>CalcValue</literal_col>
-          <col>object in_base, int for_player</col>
+          <col>object in_base, proplist for_player</col>
           <col>Calculates the value of an object. Also see <emlink href="script/fn/GetValue.html">GetValue</emlink>().</col>
         </row>
         <row id="CalcDefValue">
           <literal_col>CalcDefValue</literal_col>
-          <col>object in_base, int for_player</col>
+          <col>object in_base, proplist for_player</col>
           <col>Calculates the value of an object type available to buy. Also see <emlink href="script/fn/GetValue.html">GetValue</emlink>().</col>
         </row>
         <row id="CalcBuyValue">
@@ -310,7 +315,7 @@
         </row>
         <row id="InitializePlayer">
           <literal_col>InitializePlayer</literal_col>
-          <col>int player</col>
+          <col>proplist player, int x, int y, proplist team, id extra_data</col>
           <col>Called in game goals, rules, or environment objects after the joining of a new player and before the corresponding call in the scenario script.</col>
         </row>
         <row id="SellTo">
@@ -330,17 +335,17 @@
         </row>
         <row id="Recruitment">
           <literal_col>Recruitment</literal_col>
-          <col>int player</col>
+          <col>proplist player</col>
           <col>When the objet is added to the crew of a player.</col>
         </row>
         <row id="RejectTeamSwitch">
           <literal_col>RejectTeamSwitch</literal_col>
-          <col>int player, int new_team</col>
+          <col>proplist player, proplist new_team</col>
           <col>Callback in game goal, rule, and environment objects and in the scenario script. If RejectTeamSwitch returns <code>true</code>, the team switch of a player can be prevented (see <funclink>SetPlayerTeam</funclink>).</col>
         </row>
         <row id="OnTeamSwitch">
           <literal_col>OnTeamSwitch</literal_col>
-          <col>int player, int new_team, int old_team</col>
+          <col>proplist player, proplist new_team, proplist old_team</col>
           <col>Callback in game goal, rule, and environment objects and in the scenario script. Called when a player has successfully switch from old_team to new_team (see <funclink>SetPlayerTeam</funclink>).</col>
         </row>
         <row id="OnCompletionChange">

@@ -217,7 +217,7 @@ protected func Hit(int xdir, int ydir)
 	var dam = size * speed2 / 500;
 	dam = BoundBy(size/2, 5, 30);
 	// Blow up a dummy object so that the explosion can happen before we spawn items.
-	var dummy = CreateObject(Dummy, 0, 0, GetController());
+	var dummy = CreateObject(Dummy, 0, 0, GetControllerID());
 	dummy->Explode(dam);
 	
 	// Fling around some objects?
@@ -227,7 +227,7 @@ protected func Hit(int xdir, int ydir)
 		{
 			var angle = Angle(0, 0, -xdir, -ydir) + RandomX(-45, 45);
 			var force = BoundBy(GetCon() / 2, 10, 50) + RandomX(-10, 10);
-			var item = CreateObject(spawn_id, 0, 0, GetOwner());
+			var item = CreateObject(spawn_id, 0, 0, GetOwnerID());
 			item->SetSpeed(Sin(angle, force), -Cos(angle, force));
 		}
 	}
@@ -241,7 +241,7 @@ protected func Hit(int xdir, int ydir)
 
 public func OnLightningStrike(object lightning, int damage)
 {
-	SetController(lightning->GetController());
+	SetController(lightning->GetControllerID());
 	if (GetDamage() + damage >= 6)
 		Hit();
 	return;
@@ -254,7 +254,7 @@ public func IsProjectileTarget(object projectile)
 
 public func OnProjectileHit(object projectile)
 {
-	SetController(projectile->GetController());
+	SetController(projectile->GetControllerID());
 	Hit();
 	return;
 }

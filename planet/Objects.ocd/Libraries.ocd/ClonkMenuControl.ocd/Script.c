@@ -115,7 +115,7 @@ func SetMenu(new_menu, bool unclosable)
 			}
 			else
 			{
-				var owner = GetPlayer(GetOwner());
+				var owner = GetOwner();
 				if (owner)
 				{
 					if (GetType(new_menu) == C4V_C4Object && new_menu->~CursorUpdatesEnabled())
@@ -157,7 +157,7 @@ func SetMenu(new_menu, bool unclosable)
 		{
 			this->~RemoveVirtualCursor(); // for gamepads
 		}
-		var player = GetPlayer(GetOwner());
+		var player = GetOwner();
 		if (player)
 		{
 			player->SetControlEnabled(CON_GUICursor, false);

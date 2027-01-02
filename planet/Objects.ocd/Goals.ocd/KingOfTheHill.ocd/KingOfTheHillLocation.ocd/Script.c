@@ -99,8 +99,8 @@ func FxKOTHKingStop(target, effect, reason, temp)
 	if (!target) return;
 	if (!this) return;
 	
-	var killer = target->GetKiller();
-	if (killer == NO_OWNER || killer == target->GetOwner())
+	var killer = target->GetKillerID();
+	if (killer == NO_OWNER || killer == target->GetOwnerID())
 		this->SetKing(nil);
 	else
 	{

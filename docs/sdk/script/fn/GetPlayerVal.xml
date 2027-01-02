@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,7 +6,7 @@
   <func>
     <title>GetPlayerVal</title>
     <category>Get*Val</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>any</rtype>
       <params>
@@ -22,9 +22,9 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
-          <desc>Number of the player of which you want to retrieve an entry.</desc>
+          <desc>Player or round ID whose data to read.</desc>
           <optional />
         </param>
         <param>
@@ -36,11 +36,12 @@
       </params>
     </syntax>
     <desc>Retrieves properties of a player by way of the name under which they are stored in the Game.txt component of a savegame.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>Warning: the retrieved values may not be synchronization safe, meaning they may differ from computer to computer in a network game. Using these values may cause sync loss in a network game.</remark>
     <remark>Most useful applications for entry are already implemented in System.ocg/GetXVal.c.</remark>
     <examples>
       <example>
-        <code><funclink>Log</funclink>(&quot;Player %d has %d objects!&quot;, player, GetPlrObjectsOwned(player));</code>
+        <code><funclink>Log</funclink>(&quot;Player %d has %d objects!&quot;, player.ID, GetPlrObjectsOwned(player));</code>
         <text>Writes the number of objects owned by this player into the log file.</text>
       </example>
     </examples>

@@ -1,0 +1,12 @@
+[Head]
+Title=Legacy player migration
+Version=9,0
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Player1]
+Knowledge=Hammer=1;
+BaseMaterial=Bread=3;
+BaseProduction=Bread=2;
+Crew=Clonk=2;

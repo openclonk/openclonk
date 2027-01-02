@@ -6,9 +6,9 @@
   <func>
     <title>GetPlayerByIndex</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
-      <rtype>int</rtype>
+      <rtype>proplist</rtype>
       <params>
         <param>
           <type>int</type>
@@ -23,16 +23,17 @@
         </param>
       </params>
     </syntax>
-    <desc>Returns the indicated player number. This function guarantees that for values from 0 to GetPlayerCount()-1 a valid player number will be returned (notice that there may be "gaps" between player numbers in case some players have left the game). This makes it easier to process all players in a loop.</desc>
+    <desc>Returns the player proplist at the zero-based index, or <code>nil</code> if the index is out of range. Use <code>.ID</code> for stable identity within the round.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number instead of the proplist.</remark>
     <examples>
       <example>
         <code><funclink>for</funclink>(var i = 0; i &lt; <funclink>GetPlayerCount</funclink>(); i++)
-  <funclink>Log</funclink>(&quot;Moin, %s&quot;, <funclink>GetPlayerName</funclink>(GetPlayerByIndex(i)));</code>
+  <funclink>Log</funclink>(&quot;Moin, %s&quot;, GetPlayerByIndex(i)-&gt;<funclink>GetName</funclink>());</code>
         <text>Welcomes all players in the log file.</text>
       </example>
       <example>
         <code><funclink>for</funclink>(var i = 0; i &lt; <funclink>GetPlayerCount</funclink>(C4PT_User); i++)
-  <funclink>EliminatePlayer</funclink>(GetPlayerByIndex(i, C4PT_User));</code>
+  GetPlayerByIndex(i, C4PT_User)-&gt;Eliminate();</code>
         <text>Eliminates all human players but excludes script players.</text>
       </example>
     </examples>

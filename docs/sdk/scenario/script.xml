@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE doc
   SYSTEM '../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../clonk.xsl"?>
@@ -24,8 +24,8 @@
 		
         <row id="InitializePlayer">
           <literal_col>InitializePlayer</literal_col>
-          <col>int player, int x, int y, object base, int team, id extra_data</col>
-          <col>Called after when a new player joins the game. At this point, the clonks, materials, structures etc. are already placed at the position given in the <emlink href="scenario/scenario.html#SektionenPlayer1Player2Player3Player4">Scenario.txt</emlink>. <code>x</code> and <code>y</code> specify the starting position of the player, <code>base</code> is the player's base (if any), <code>team</code> denotes the team of the player. For <code>extra_data</code>, see <funclink>CreateScriptPlayer</funclink></col>
+          <col>proplist player, int x, int y, proplist team, id extra_data</col>
+          <col>Called after placing the starting crew and equipment from <emlink href="scenario/scenario.html#PlayerStarts">PlayerStarts</emlink>. The team argument may be nil. <code>x</code> and <code>y</code> specify the starting position of the player, <code>team</code> denotes the team of the player. For <code>extra_data</code>, see <funclink>CreateScriptPlayer</funclink></col>
         </row>
         <row id="InitializePlayers">
           <literal_col>InitializePlayers</literal_col>
@@ -34,34 +34,34 @@
         </row>
         <row id="RelaunchPlayer">
           <literal_col>RelaunchPlayer</literal_col>
-          <col>int player, int killed_by_player</col>
+          <col>proplist player, proplist killed_by_player</col>
           <col>Called when a player is about to be eliminated because his last crew member died.</col>
         </row>
         <row id="RemovePlayer">
           <literal_col>RemovePlayer</literal_col>
-          <col>int player, int team</col>
+          <col>proplist player, proplist team</col>
           <col>Called when a player is removed from the game.</col>
         </row>
 		
         <row id="RejectHostilityChange">
           <literal_col>RejectHostilityChange</literal_col>
-          <col>int player1, int player2, bool hostile</col>
+          <col>proplist player1, proplist player2, bool hostile</col>
           <col>When the hostility of two players is about to be changed, this function is called first. If it returns true, the hostility is not changed. See <funclink>SetHostility</funclink>.</col>
         </row>
         <row id="OnHostilityChange">
           <literal_col>OnHostilityChange</literal_col>
-          <col>int player1, int player2, bool hostile, bool old_hostility</col>
+          <col>proplist player1, proplist player2, bool hostile, bool old_hostility</col>
           <col>Called after the hostility of two players has been changed. See <funclink>SetHostility</funclink>.</col>
         </row>
 		
         <row id="RejectTeamSwitch">
           <literal_col>RejectTeamSwitch</literal_col>
-          <col>int player, int new_team</col>
+          <col>proplist player, proplist new_team</col>
           <col>When the team of a player is about to be changed, this function is called first. If it returns true, the team of the player is not switched. See <funclink>SetPlayerTeam</funclink></col>
         </row>
         <row id="OnTeamSwitch">
           <literal_col>OnTeamSwitch</literal_col>
-          <col>int player, int new_team, int old_team</col>
+          <col>proplist player, proplist new_team, proplist old_team</col>
           <col>Called after the team of a player has been changed. See <funclink>SetPlayerTeam</funclink>.</col>
         </row>
 		
@@ -73,7 +73,7 @@
 
         <row id="OnWealthChanged">
           <literal_col>OnWealthChanged</literal_col>
-          <col>int player</col>
+          <col>proplist player</col>
           <col>Called when the wealth of a player has changed.</col>
         </row>
 
@@ -92,13 +92,13 @@
   <funclink>Log</funclink>(&quot;Hello&quot;); 
   <funclink>CreateObject</funclink>(WindGenerator,250,200);
 }</code>
-    <text>After joining a new player the engine calls the function InitializePlayer in the scenario script for that player. This function is called after the basic player objects as defined in Scenario.txt have been placed, so a preliminary starting position has been selected and the player's crew and starting material and buildings are present. In this function, you can now perform more special initial placement.</text>
-    <code>func InitializePlayer(int player)
+    <text>After joining a new player the engine calls the function InitializePlayer in the scenario script for that player. Before this call, the engine has chosen a starting position and placed the crew, buildings and items that the constant <emlink href="scenario/scenario.html#PlayerStarts">PlayerStarts</emlink> defines. Without such a constant, each player starts with one Clonk. Use InitializePlayer for everything that goes beyond these fixed values, such as random positions or equipment that depends on the team.</text>
+    <code>func InitializePlayer(proplist player)
 {
-  <funclink>Log</funclink>( &quot;Player nr. %d has joined the game&quot;, player );
+  <funclink>Log</funclink>( &quot;Player ID %d has joined the game&quot;, player.ID );
   <funclink>Sound</funclink>(&quot;Ding&quot;);
   // The first clonk of the player starts at a random position in the landscape
-  <funclink>GetCrew</funclink>(player,0)-&gt;<funclink>SetPosition</funclink>( <funclink>Random</funclink>(<funclink>LandscapeWidth</funclink>()), <funclink>Random</funclink>(<funclink>LandscapeHeight</funclink>()));
+  player-&gt;GetCrew(0)-&gt;<funclink>SetPosition</funclink>( <funclink>Random</funclink>(<funclink>LandscapeWidth</funclink>()), <funclink>Random</funclink>(<funclink>LandscapeHeight</funclink>()));
 }</code>
   </part>
   <author>Sven2</author><date>2002-04</date>

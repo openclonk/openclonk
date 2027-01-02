@@ -34,7 +34,7 @@ func AssembleActionBar()
 	                  GUI_Controller_CrewBar_IconMargin;
 	var icon_size = icon_margin + GUI_Controller_CrewBar_IconSize;
 
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	return
 	{
 		Target = this,
@@ -133,14 +133,14 @@ public func SetCurrentInteraction(proplist interaction)
 	
 	// Display that information
 	current_interaction = interaction;
-	actionbar_gui_menu.Player = GetOwner();
+	actionbar_gui_menu.Player = GetOwnerID();
 	// We can assert that we have a cursor here.
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var cursor = player && player->GetCursor();
 	var help = GetInteractionHelp(current_interaction, cursor);
 	
 	var update = {
-		Player = GetOwner(),
+		Player = GetOwnerID(),
 		symbol =
 		{
 			Symbol = current_interaction.interaction_object
@@ -182,7 +182,7 @@ public func EnableInteractionUpdating(bool enable)
 */
 public func UpdateInteractionObject()
 {
-	var player = GetPlayer(GetOwner());
+	var player = GetOwner();
 	var cursor = player && player->GetCursor();
 	if (!cursor || !cursor->GetCrewEnabled())
 	{
@@ -205,15 +205,15 @@ public func UpdateInteractionObject()
 	// If there are multiple interactions, show plus sign
 	if (GetLength(interactables) > 1)
 	{
-		if (actionbar_gui_menu.plus.Player != GetOwner())
+		if (actionbar_gui_menu.plus.Player != GetOwnerID())
 		{
-			actionbar_gui_menu.plus.Player = GetOwner();
-			GuiUpdate({ Player = GetOwner() }, actionbar_gui_id, 1, this);
+			actionbar_gui_menu.plus.Player = GetOwnerID();
+			GuiUpdate({ Player = GetOwnerID() }, actionbar_gui_id, 1, this);
 		}
 	}
 	else
 	{
-		if (actionbar_gui_menu.plus.Player == GetOwner())
+		if (actionbar_gui_menu.plus.Player == GetOwnerID())
 		{
 			actionbar_gui_menu.plus.Player = NO_OWNER;
 			GuiUpdate({ Player = NO_OWNER }, actionbar_gui_id, 1, this);

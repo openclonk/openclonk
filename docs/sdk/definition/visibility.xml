@@ -8,7 +8,7 @@
   <part>
     <text>Every object has a <emlink href="definition/properties.html">property</emlink>, which controls its visibility for players. It may be either <funclink>VIS_All</funclink> or <funclink>VIS_None</funclink> or a bit mask of <funclink>VIS_Owner</funclink>, <funclink>VIS_Allies</funclink>, <funclink>VIS_Enemies</funclink> and <funclink>VIS_God</funclink>, or an array starting with <funclink>VIS_Select</funclink> followed by bools setting the visibility for each player. If the object has a layer, it will only be visible if the layer is visible, unless <funclink>VIS_LayerToggle</funclink> is set for the layer.</text>
     <code>this.Visibility = <funclink>VIS_God</funclink> | <funclink>VIS_Owner</funclink> // The object will only be visible for it's owner and the spectators.
-this.Visibility = [<funclink>VIS_Select</funclink>, 1, 0, 0, 1]; // Visible for player 0 and 3
+this.Visibility = [<funclink>VIS_Select</funclink>, nil, 1, 0, 1]; // Visible for the players with ID 1 and 3
 this.Visibility = [<funclink>VIS_Enemies</funclink>]; // This is also possible (as long as it is not done for a layer)
 </code>
     <text>
@@ -40,7 +40,7 @@ this.Visibility = [<funclink>VIS_Enemies</funclink>]; // This is also possible (
       </row>
       <row id="VIS_Select">
         <col><code>VIS_Select</code></col>
-        <col>Is ignored when the property is not an array. If set, the object is visible if the element at position (playernumber+1) is true. Try and avoid using it, you will have to update it on hostility changes and player joins.</col>
+        <col>Is ignored when the property is not an array. If set, the object is visible if the element at position (player ID + 1) is true. Try and avoid using it, you will have to update it on hostility changes and player joins.</col>
       </row>
       <row id="VIS_God">
         <col><code>VIS_God</code></col>

@@ -66,7 +66,7 @@ func InitializeObjects()
 
 	CreateObjectAbove(Chest, 757, 687);
 
-	var Clonk001 = CreateObjectAbove(Clonk, 351, 549, 0);
+	var Clonk001 = CreateObjectAbove(Clonk, 351, 549);
 	Clonk001->SetDir(DIR_Left);
 
 	var Wipf001 = CreateObjectAbove(Wipf, 270, 606);

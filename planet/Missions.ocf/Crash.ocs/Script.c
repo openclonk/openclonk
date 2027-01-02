@@ -17,7 +17,7 @@ public func Initialize()
 func DoInit(int first_player)
 {
 
-	CreateObjectAbove(Windmill, 152, 825 + 48, 0);
+	CreateObjectAbove(Windmill, 152, 825 + 48, first_player);
 
 	// Set time of day to evening and create some clouds and celestials.
 	Cloud->Place(20);
@@ -78,14 +78,15 @@ global func FxIntWaterfallTimer(object obj, proplist eff)
 	ExtractLiquid(1314, 901);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	var crew;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Late joining players just start in the village
 	var index;
-	for (index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (index = 0; crew = player->GetCrew(index); ++index)
 	{
 		if (!crew->Contained()) // if not put into plane by intro
 		{
@@ -96,10 +97,10 @@ func InitializePlayer(int plr)
 	}
 	
 	// Extra plans from merchant to newly joined players
-	if (g_has_bought_plans) GiveExtraPlans(plr);
+	if (g_has_bought_plans) GiveExtraPlans(player);
 
 	// Give clonks initial tools
-	for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (var index = 0; crew = player->GetCrew(index); ++index)
 	{
 		crew->CreateContents(Shovel);
 		// First Clonk can construct and mine.
@@ -120,11 +121,15 @@ func OnGoalsFulfilled()
 	return false;
 }
 
-func GiveExtraPlans(int plr)
+func GiveExtraPlans(proplist player)
 {
-	SetPlrKnowledge(plr, Pump);
-	SetPlrKnowledge(plr, Pipe);
-	SetPlrKnowledge(plr, Catapult);
-	SetPlrKnowledge(plr, Cannon);
+	player->GiveKnowledge(Pump);
+	player->GiveKnowledge(Pipe);
+	player->GiveKnowledge(Catapult);
+	player->GiveKnowledge(Cannon);
 	return true;
 }
+
+static const PlayerStarts = {
+	Knowledge = [Chest, Idol, Foundry, SteamEngine, ToolsWorkshop, WindGenerator, Flagpole, Sawmill, Elevator, Armory, ChemicalLab, Basement, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket]
+};

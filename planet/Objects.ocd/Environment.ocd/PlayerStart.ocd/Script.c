@@ -177,15 +177,16 @@ public func SetZoomMax(int zoom)
 public func SetZoomSet(int zoom)
 {
 	zoom_set = zoom;
-	for (var plr in GetPlayers(C4PT_User))
-		InitializeView(plr);
+	for (var player in GetPlayers(C4PT_User))
+		InitializeView(player);
 }
 
 
 /* Player initialization checks */
 
-public func InitializePlayer(int plr, x, y, base, team, script_id)
+public func InitializePlayer(proplist player, x, y, proplist team_ref, script_id)
 {
+	var plr = player.ID;
 	// Find which one to evaluate
 	var possible_startpoints = FindObjects(Find_ID(PlayerStart), Find_Func("IsStartFor", plr));
 	var n = GetLength(possible_startpoints);
@@ -200,14 +201,14 @@ public func InitializePlayer(int plr, x, y, base, team, script_id)
 	{
 		var other_clonks = startpoint->FindObjects(Find_Distance(50), Find_OCF(OCF_CrewMember));
 		var hostile = 0;
-		for (var c in other_clonks) if (Hostile(c->GetOwner(), plr)) ++hostile;
+		for (var c in other_clonks) if (Hostile(c->GetOwnerID(), plr)) ++hostile;
 		startpoint.penalty = GetLength(other_clonks) + hostile*1000;
 	}
 	SortArrayByProperty(possible_startpoints, "penalty");
 	var n_best = 1, best_penalty = possible_startpoints[0].penalty;
 	if (n>1) while (possible_startpoints[n_best].penalty == best_penalty) if (++n_best == n) break;
 	// Launch there
-	possible_startpoints[Random(n_best)]->DoPlayerStart(plr);
+	possible_startpoints[Random(n_best)]->DoPlayerStart(player);
 	return true;
 }
 
@@ -221,30 +222,31 @@ public func IsStartFor(int plr)
 
 local is_handling_player_spawn; // temp var set to nonzero during initial player spawn (to differentiate from respawn)
 
-public func DoPlayerStart(int plr)
+public func DoPlayerStart(proplist player)
 {
 	// Player launch controlled by this object!
 	if (!players_started) players_started = [];
-	players_started[GetLength(players_started)] = plr;
+	players_started[GetLength(players_started)] = player.ID;
 	++is_handling_player_spawn;
 	// Give wealth
-	SetWealth(plr, starting_wealth);
+	player->SetWealth(starting_wealth);
 	// Set base material
-	InitializeBaseMaterial(plr);
+	InitializeBaseMaterial(player);
 	// Create requested crew
-	InitializeCrew(plr);
+	InitializeCrew(player);
 	// Put contents into crew
-	InitializeMaterial(plr);
+	InitializeMaterial(player);
 	// Give knowledge
-	InitializeKnowledge(plr);
+	InitializeKnowledge(player);
 	// Handle viewport settings
-	InitializeView(plr);
+	InitializeView(player);
 	--is_handling_player_spawn;
 	return true;
 }
 
-public func RemovePlayer(int plr)
+public func RemovePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Remove number from players_started list
 	if (players_started)
 	{
@@ -258,10 +260,11 @@ public func RemovePlayer(int plr)
 	}
 }
 
-public func OnClonkRecruitment(clonk, plr)
+public func OnClonkRecruitment(clonk, proplist player)
 {
+	if (!player) return;
 	// New clonk recruitment: Apply default clonk settings
-	if (players_started && GetIndexOf(players_started, plr) >= 0)
+	if (players_started && GetIndexOf(players_started, player.ID) >= 0)
 	{
 		ApplyCrewSettings(clonk);
 		if (!is_handling_player_spawn && respawn_material)
@@ -269,7 +272,7 @@ public func OnClonkRecruitment(clonk, plr)
 			if (respawn_material == "starting_material")
 			{
 				// Same as startign material
-				InitializeMaterial(plr);
+				InitializeMaterial(player);
 			}
 			else
 			{
@@ -292,7 +295,7 @@ private func ApplyCrewSettings(object crew)
 	return true;
 }
 
-private func InitializeCrew(int plr)
+private func InitializeCrew(proplist player)
 {
 	// Collect IDs of crew to create
 	var requested_crew = [], n = 0;
@@ -300,9 +303,9 @@ private func InitializeCrew(int plr)
 		for (var i = 0; i < idlist_entry.count; ++i)
 			requested_crew[n++] = idlist_entry.id;
 	// Match them to existing crew
-	for (var i = GetPlayer(plr)->GetCrewCount()-1; i>=0; --i)
+	for (var i = player->GetCrewCount()-1; i>=0; --i)
 	{
-		var obj = GetPlayer(plr)->GetCrew(i);
+		var obj = player->GetCrew(i);
 		if (obj) {
 			var idx = GetIndexOf(requested_crew, obj->GetID());
 			if (idx >= 0)
@@ -318,14 +321,14 @@ private func InitializeCrew(int plr)
 	for (var def in requested_crew)
 		if (def)
 		{
-			var obj = CreateObjectAbove(def, 0, GetDefHeight()/2, plr);
+			var obj = CreateObjectAbove(def, 0, GetDefHeight()/2, player);
 			if (obj)
-				obj->MakeCrewMember(plr);
+				obj->MakeCrewMember(player);
 		}
 	// Apply crew settings
-	for (var i = GetPlayer(plr)->GetCrewCount()-1; i>=0; --i)
+	for (var i = player->GetCrewCount()-1; i>=0; --i)
 	{
-		var obj = GetPlayer(plr)->GetCrew(i);
+		var obj = player->GetCrew(i);
 		if (obj)
 			ApplyCrewSettings(obj);
 	}
@@ -333,36 +336,36 @@ private func InitializeCrew(int plr)
 	return true;
 }
 
-private func InitializeBaseMaterial(int plr)
+private func InitializeBaseMaterial(proplist player)
 {
 	// Set base material to minimum of current material and material given by this object
 	if (starting_base_material)
 	{
 		for (var entry in starting_base_material)
 		{
-			var current_num = GetBaseMaterial(plr, entry.id);
+			var current_num = player->GetBaseMaterial(entry.id);
 			if (current_num < entry.count)
 			{
-				SetBaseMaterial(plr, entry.id, entry.count);
+				player->SetBaseMaterial(entry.id, entry.count);
 			}
 		}
 	}
 	return true;
 }
 
-private func InitializeMaterial(int plr)
+private func InitializeMaterial(proplist player)
 {
 	// Spread material across clonks. Try to fill them evenly and avoid giving the same item twice to the same clonk
 	// So e.g. each clonk can get one shovel
 	for (var idlist_entry in starting_material)
 	{
 		var best_target = nil, target_score;
-		var obj = EditorBase->CreateItemPlusParameter(idlist_entry, GetX(), GetY() + GetDefHeight() / 2, plr);
+		var obj = EditorBase->CreateItemPlusParameter(idlist_entry, GetX(), GetY() + GetDefHeight() / 2, player.ID);
 		if (!obj || !obj.Collectible) continue;
 		var id = idlist_entry.id;
-		for (var j = 0; j < GetPlayer(plr)->GetCrewCount(); ++j)
+		for (var j = 0; j < player->GetCrewCount(); ++j)
 		{
-			var clonk = GetPlayer(plr)->GetCrew(j);
+			var clonk = player->GetCrew(j);
 			if (clonk)
 			{
 				var clonk_score = 0;
@@ -382,7 +385,7 @@ private func InitializeMaterial(int plr)
 	return true;
 }
 
-private func InitializeKnowledge(int plr)
+private func InitializeKnowledge(proplist player)
 {
 	var def;
 	if (!starting_knowledge) return true; // No knowledge
@@ -393,12 +396,12 @@ private func InitializeKnowledge(int plr)
 		while (def = GetDefinition(i++))
 			if (!(def->GetCategory() & (C4D_Rule | C4D_Goal | C4D_Environment)))
 				if (GetIndexOf(exceptlist, def) == -1)
-					SetPlrKnowledge(plr, def);
+					player->GiveKnowledge(def);
 	}
 	else if (starting_knowledge.Option == "idlist")
 	{
 		for (def in starting_knowledge.Data)
-			SetPlrKnowledge(plr, def);
+			player->GiveKnowledge(def);
 	}
 	else
 	{
@@ -408,16 +411,16 @@ private func InitializeKnowledge(int plr)
 	return true;
 }
 
-private func InitializeView(int plr)
+private func InitializeView(proplist player)
 {
-	GetPlayer(plr)->SetViewLocked(view_lock);
+	player->SetViewLocked(view_lock);
 	// Zoom limit "nil" means default limits.
-	SetPlayerZoomByViewRange(plr, zoom_min, zoom_min, PLRZOOM_Direct | PLRZOOM_LimitMin);
-	SetPlayerZoomByViewRange(plr, zoom_max, zoom_max, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetZoomByViewRange(zoom_min, zoom_min, PLRZOOM_Direct | PLRZOOM_LimitMin);
+	player->SetZoomByViewRange(zoom_max, zoom_max, PLRZOOM_Direct | PLRZOOM_LimitMax);
 	// If no zoom value is specified: Assume what the player has set currently is the default.
 	if (zoom_set != nil)
 	{
-		SetPlayerZoomByViewRange(plr, zoom_set, zoom_set, PLRZOOM_Direct | PLRZOOM_Set);
+		player->SetZoomByViewRange(zoom_set, zoom_set, PLRZOOM_Direct | PLRZOOM_Set);
 	}
 	return true;
 }

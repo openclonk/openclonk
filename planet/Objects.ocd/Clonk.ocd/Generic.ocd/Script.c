@@ -22,7 +22,7 @@ func Construction()
 
 /* --- When adding to the crew of a player --- */
 
-protected func Recruitment(int iPlr)
+protected func Recruitment(proplist iPlr)
 {
 	// Broadcast for crew
 	GameCallEx("OnClonkRecruitment", this, iPlr);
@@ -30,7 +30,7 @@ protected func Recruitment(int iPlr)
 	return _inherited(iPlr,...);
 }
 
-protected func DeRecruitment(int iPlr) {
+protected func DeRecruitment(proplist iPlr) {
 	// Broadcast for crew
 	GameCallEx("OnClonkDeRecruitment", this, iPlr);
 	
@@ -39,7 +39,7 @@ protected func DeRecruitment(int iPlr) {
 
 /* --- Events --- */
 
-protected func Death(int killed_by)
+protected func Death(proplist killed_by)
 {
 	// this must be done first, before any goals do funny stuff with the clonk
 	_inherited(killed_by,...);
@@ -201,16 +201,16 @@ func SetMaxEnergy(int new_max_energy)
 	return true;
 }
 
-protected func OnEnergyChange(int change, int cause, int caused_by)
+protected func OnEnergyChange(int change, int cause, proplist caused_by_ref)
 {
 	if (change < 0)
 	{
-		var owner = GetOwner();
+		var owner = GetOwnerID();
 		var player = GetPlayer(owner);
 		if (player && player->GetCursor() == this)
 			PlayRumble(owner, Min(300 + 1000 * -change / this.MaxEnergy, 1000), 150);
 	}
-	return _inherited(change, cause, caused_by, ...);
+	return _inherited(change, cause, caused_by_ref, ...);
 }
 
 

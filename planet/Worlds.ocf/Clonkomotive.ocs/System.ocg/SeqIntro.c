@@ -11,12 +11,12 @@ public func Intro_Start()
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
+	plr->SetZoomByViewRange(300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
 	var train = FindObject(Find_ID(Locomotive));
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = plr->GetCrew(index))
 	{
 		crew->Enter(train);
 		index++;
@@ -28,7 +28,7 @@ public func Intro_1()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgDriveTrain$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(0), plr, true);
 	}
 	return ScheduleNext(6 * 36);
@@ -44,7 +44,7 @@ public func Intro_2()
 	// Exit crew from the train.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var index = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(index++))
 			crew->SetCommand("Exit");
@@ -52,7 +52,7 @@ public func Intro_2()
 
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgOutOfFuel$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(1), plr, true);
 	}
 	return ScheduleNext(3 * 36);
@@ -62,7 +62,7 @@ public func Intro_3()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		MessageBox("$MsgBridgesGone$", GetPlayer(plr)->GetCrew(0), GetPlayer(plr)->GetCrew(0), plr, true);
 	}
 	return Stop();

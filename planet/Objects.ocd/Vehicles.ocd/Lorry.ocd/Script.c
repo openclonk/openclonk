@@ -118,7 +118,7 @@ public func FxDumpContentsTimer(object target, proplist effect, int time)
 				random_content->Exit(x, RandomX(2, 3), Random(360), 0, 0, RandomX(-5, 5));
 				random_content->SetXDir(xdir, 100);
 				// Assume the controller of the lorry is also the one dumping the contents.
-				random_content->SetController(GetController());
+				random_content->SetController(GetControllerID());
 				AddEffect("BlockCollectionByLorry", random_content, 100, 8, this);
 				if (random_content->~IsLiquid())
 				{
@@ -258,7 +258,7 @@ public func OnDestruction(int change, int cause, int by_player)
 		// Toss around some fragments with particles attached.
 		for (var i = 0; i < 6; i++)
 		{
-			var fragment = CreateObject(LorryFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwner());
+			var fragment = CreateObject(LorryFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwnerID());
 			var speed = RandomX(40, 60);
 			var angle = Random(360);
 			var dx = Cos(angle, speed);

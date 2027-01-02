@@ -35,14 +35,14 @@ public func AdjustPreview(bool below_surface, bool look_up, bool no_call)
 	if (no_call) 
 		return true;
 	// Update arrows pointing to neighboured flags.
-	var neighboured_flags = Library_Flag->FindFlagsInRadius(this, structure->GetFlagRadius(), clonk->GetOwner());
+	var neighboured_flags = Library_Flag->FindFlagsInRadius(this, structure->GetFlagRadius(), clonk->GetOwnerID());
 	var index = 0;
 	for (var flag in neighboured_flags)
 	{
 		var arrow = lib_flag.neighbour_arrows[index];
 		if (!arrow)
 		{
-			arrow = CreateObject(Library_Flag_ConstructionPreviewer_Arrow, 0, 0, GetOwner());
+			arrow = CreateObject(Library_Flag_ConstructionPreviewer_Arrow, 0, 0, GetOwnerID());
 			lib_flag.neighbour_arrows[index] = arrow;
 			if (!arrow) 
 			{

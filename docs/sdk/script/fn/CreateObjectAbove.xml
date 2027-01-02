@@ -7,7 +7,7 @@
     <title>CreateObjectAbove</title>
     <category>Objects</category>
     <subcat>Creation</subcat>
-    <version>6.0 OC</version>
+    <version>6.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>object</rtype>
       <params>
@@ -27,14 +27,15 @@
           <desc>Y coordinate</desc>
         </param>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>owner</name>
-          <desc>Owner of the new object. Either a valid player number or <code><funclink>NO_OWNER</funclink></code> for no owner. If not specified the owner is the controller (see <funclink>GetController</funclink>) of the calling object or <code>NO_OWNER</code> if the call is made without object context.</desc>
+          <desc>Owner of the new object. Either a player proplist, a valid player ID or <code><funclink>NO_OWNER</funclink></code> for no owner. If not specified the owner is the controller (see <funclink>GetController</funclink>) of the calling object or <code>NO_OWNER</code> if the call is made without object context.</desc>
 		  <optional />
         </param>
       </params>
     </syntax>
     <desc>Creates an object of the specified type at the specified position. The position will be the bottom center of the new object. xoffset and yoffset are relative to the calling object in local calls, otherwise global.</desc>
+    <remark>Prior to 9.0 OC <code>owner</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>CreateObject(Wipf, 100,100, <funclink>NO_OWNER</funclink>);</code>

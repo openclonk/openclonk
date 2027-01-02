@@ -170,7 +170,7 @@ public func TakeObject()
 	else
 	{
 		DoStackCount(-1);
-		var take = CreateObject(GetID(), 0, 0, GetOwner());
+		var take = CreateObject(GetID(), 0, 0, GetOwnerID());
 		take->SetStackCount(1);
 		return take;
 	}
@@ -284,7 +284,7 @@ protected func RejectEntrance(object into)
  * It is assumed that the definition value defines the value for InitialStackCount()
  * objects in one stack.
  */
-public func CalcValue(object in_base, int for_plr)
+public func CalcValue(object in_base, proplist for_plr_ref)
 {
 	return GetID()->GetValue() * Max(GetStackCount(), 1) / InitialStackCount();
 }

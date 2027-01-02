@@ -1288,7 +1288,7 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 				// Action execution. Replace %player% by first local player.
 				std::string script_command_cpy = script_command->GetData();
 				C4Player *local_player = C4Game::Active().Players.GetLocalByIndex(0);
-				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
+				int32_t local_player_number = local_player ? local_player->ID : NO_OWNER;
 				ReplaceAll(script_command_cpy, "%player%", FormatString("%d", (int)local_player_number));
 				C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script_command_cpy.c_str(), object_number, false, select_returned_object));
 			});

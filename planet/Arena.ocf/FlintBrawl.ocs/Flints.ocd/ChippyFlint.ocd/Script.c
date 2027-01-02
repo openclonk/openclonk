@@ -24,7 +24,7 @@ func Hit2()
 {
 	for (var i = 0; i < 10; ++i)
 	{
-		var egg = CreateObject(Chippie_Egg, 0, 0, GetController());
+		var egg = CreateObject(Chippie_Egg, 0, 0, GetControllerID());
 		egg.age = -5000;
 		egg->SetVelocity(Random(360), RandomX(20, 40));
 	}

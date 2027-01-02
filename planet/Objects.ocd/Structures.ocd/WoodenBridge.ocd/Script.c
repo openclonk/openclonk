@@ -114,13 +114,13 @@ public func Destruction()
 	return _inherited(...);
 }
 
-public func Damage(int change, int cause, int cause_plr)
+public func Damage(int change, int cause, proplist cause_plr_ref)
 {
 	// Damaged and burnt bridges appear darker.
 	var darkness = 255 - 180 * GetDamage() / this.HitPoints;
 	SetClrModulation(RGB(darkness, darkness, darkness));
 	// Let the structure library handle the rest.
-	return _inherited(change, cause, cause_plr, ...);
+	return _inherited(change, cause, cause_plr_ref, ...);
 }
 
 

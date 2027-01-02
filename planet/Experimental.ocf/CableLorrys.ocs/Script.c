@@ -145,24 +145,26 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// No FOW here.
 	//SetFoW(false, plr);
-	SetWealth(plr, 50);
+	player->SetWealth(50);
 	JoinPlayer(plr);
 	// Give all knowledge.
 	var index = 0, def;
 	while (def = GetDefinition(index++))
-		SetPlrKnowledge(plr, def);
+		player->GiveKnowledge(def);
 	return;
 }
 
-protected func RelaunchPlayer(int plr)
+protected func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	clonk->MakeCrewMember(plr);
-	GetPlayer(plr)->SetCursor(clonk);
+	plr_ref->SetCursor(clonk);
 	JoinPlayer(plr);
 	return;
 }
@@ -174,4 +176,17 @@ private func JoinPlayer(int plr)
 	clonk->SetPosition(510, 370);
 	clonk->CreateContents(Hammer);
 	return;
+}
+
+static const PlayerStarts = {
+	Knowledge = [WoodenCabin, Foundry, SteamEngine, ToolsWorkshop, WindGenerator, CableCrossing, Pickaxe, Axe, Hammer, Shovel, DynamiteBox]
+};
+protected func InitializeScenarioEnvironment()
+{
+	var vegetation = [Mushroom];
+	for (var i = LandscapeWidth() / 50 * 100 / 100; i > 0; --i)
+		PlaceVegetation(vegetation[Random(GetLength(vegetation))], 0, 0, LandscapeWidth(), LandscapeHeight(), -1);
+	var inearth = [Rock, Firestone, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 65 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
 }

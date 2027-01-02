@@ -60,8 +60,9 @@ func GetTeamSpawnPosition(int team_id)
 	{
 		var location = FindLocation(Loc_Wall(CNAT_Bottom), Loc_Space(25, CNAT_Top));
 		team_spawn_positions[team_id] = location;
+		var team = GetTeamByID(team_id);
 		if (location)
-			Fireworks(GetTeamColor(team_id), location.x, location.y - 20);
+			Fireworks((team && team->GetColor()) ?? 0, location.x, location.y - 20);
 	}
 
 	return team_spawn_positions[team_id];
@@ -134,7 +135,7 @@ func InitPlayerRound(int plr, object crew)
 	var start_pos = nil;
 	if (SCENPAR_TeamsTogether == 1)
 	{
-		start_pos = GetTeamSpawnPosition(GetPlayer(plr)->GetTeam());
+		start_pos = GetTeamSpawnPosition(GetPlayer(plr)->GetTeamID());
 	}
 	if (start_pos == nil)
 	{

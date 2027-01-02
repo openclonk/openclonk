@@ -216,10 +216,11 @@ private func InitAI()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(480, 366);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -235,17 +236,17 @@ protected func InitializePlayer(int plr)
 	goal_effect.plr = plr;
 
 	// Standard player zoom for tutorials.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 	
 	// Knowledge for the pickaxe construction.
-	SetPlrKnowledge(plr, Pickaxe);
+	player_ref->GiveKnowledge(Pickaxe);
 
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObject(TutorialGuide, 0, 0, plr);
-	var interact = GetPlayer(plr)->GetControlAssignment(CON_Interact, true, true);
-	var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
-	var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
+	var interact = player_ref->GetControlAssignment(CON_Interact, true, true);
+	var up = player_ref->GetControlAssignment(CON_Up, true, true);
+	var down = player_ref->GetControlAssignment(CON_Down, true, true);
 	guide->AddGuideMessage(Format("$MsgTutorialVillageHead$", interact, up, down));
 	guide->ShowGuideMessage();
 	var effect = AddEffect("TutorialTalkedToVillageHead", nil, 100, 5);
@@ -462,13 +463,13 @@ global func FxTutorialTalkedToVillageHeadFinishedStop(object target, proplist ef
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the elevator case and the village head.	
 	if (index == 0)
 	{
 		TutArrowShowTarget(FindObject(Find_ID(ElevatorCase)));
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(924, 672)));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(924, 672)));
 	}
 	// Show the gap and the foundry.
 	if (index == 1)
@@ -504,7 +505,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;
@@ -532,7 +533,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

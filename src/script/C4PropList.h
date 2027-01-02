@@ -186,6 +186,7 @@ public:
 	virtual C4Object const * GetObject() const;
 	virtual C4Effect * GetEffect();
 	virtual C4Player * GetPlayer();
+	virtual bool IsTeam() const { return false; }
 	virtual C4PropListNumbered * GetPropListNumbered();
 	virtual class C4MapScriptLayer * GetMapScriptLayer();
 	virtual class C4MapScriptMap * GetMapScriptMap();
@@ -276,6 +277,7 @@ private:
 	bool constant{false}; // if true, this proplist is not changeable
 	size_t GetRefCount() const { return Refs.GetSize(); }
 	friend class C4Value;
+	friend class C4ValueNumbers;
 	friend class C4ScriptHost;
 	friend class C4PropListScript;
 public:

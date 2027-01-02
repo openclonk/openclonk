@@ -55,8 +55,8 @@ protected func FxFlagAutoPickupTimer(object target, effect)
 	// Find a near clonk which can grab the flag.
 	for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(20), Sort_Distance()))
 	{
-		var player = GetPlayer(clonk->GetOwner());
-		var carrier_team = (player && player->GetTeam()) ?? 0;
+		var player = clonk->GetOwner();
+		var carrier_team = (player && player->GetTeamID()) ?? 0;
 		if (carrier_team != team)
 		{
 			// Fiendly team, grab flag.
@@ -93,7 +93,8 @@ protected func FxFlagCarriedStart(object target, effect, int temp)
 	effect.mesh_id = target->AttachMesh(this, "pos_back1", "main", trans);
 	this.Visibility = VIS_None;
 	
-	var color = GetTeamColor(this->GetTeam());
+	var flag_team = GetTeamByID(this->GetTeam());
+	var color = (flag_team && flag_team->GetColor()) ?? 0;
 	effect.tracer_particles = 
 	{
 		Size = PV_KeyFrames(0, 0, 0, 200, 5, 900, 10, 1000, 0),
@@ -110,8 +111,8 @@ protected func FxFlagCarriedStart(object target, effect, int temp)
 // Checks whether the carrier has reached its base.
 protected func FxFlagCarriedTimer(object target, effect)
 {
-	var controller = target->GetController();
-	var ctrl_team = ((GetPlayer(controller) && GetPlayer(controller)->GetTeam()) ?? 0);
+	var controller = target->GetControllerID();
+	var ctrl_team = ((GetPlayer(controller) && GetPlayer(controller)->GetTeamID()) ?? 0);
 	var x = effect.x;
 	var y = effect.y;
 	var newx = target->GetX();
@@ -147,7 +148,7 @@ protected func FxFlagCarriedStop(object target, effect, int reason, bool temp)
 	if (reason == 4)
 	{
 		SetAction("Idle");
-		Log("$MsgFlagDropped$", GetTaggedTeamName(((GetPlayer(target->GetOwner()) && GetPlayer(target->GetOwner())->GetTeam()) ?? 0)), GetTaggedTeamName(team));
+		Log("$MsgFlagDropped$", GetTaggedTeamName(((target->GetOwner() && target->GetOwner()->GetTeamID()) ?? 0)), GetTaggedTeamName(team));
 	}
 	if (target)
 	{	
@@ -186,7 +187,7 @@ protected func Destruction()
 	var base = FindObject(Find_ID(Goal_FlagBase), Find_Func("FindTeam", GetTeam()));
 	if (base)
 	{
-		var flag = CreateObject(Goal_Flag, 0, 0, GetOwner());
+		var flag = CreateObject(Goal_Flag, 0, 0, GetOwnerID());
 		flag->SetTeam(GetTeam());
 		SetAction("AttachBase", base);
 		Log("$MsgFlagRestored$", GetTaggedTeamName(team));

@@ -92,15 +92,15 @@ protected func FxAutoControlTimer(object target, effect, int time)
 	var d = 0;
 	if (IsOpen())
 		d = 30;
-	var owner = GetOwner();
+	var owner = GetOwnerID();
 	var team = effect.Team;
 	var open_door = false;
 	// Team control
 	if (team != nil)
 		for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_InRect(-50, d - 30, 100, 60)))
 		{
-			var player = GetPlayer(clonk->GetOwner());
-			var plr_team = (player && player->GetTeam()) ?? 0;
+			var player = clonk->GetOwner();
+			var plr_team = (player && player->GetTeamID()) ?? 0;
 			if (team == 0 || plr_team == team)
 				open_door = true;			
 		}

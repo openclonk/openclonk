@@ -210,7 +210,7 @@ private func CheckPlantConditions()
 private func Sprout()
 {
 	var ground = GetGroundPos();
-	var plant = CreateObjectAbove(lib_seed_plant, 0, ground, GetOwner());
+	var plant = CreateObjectAbove(lib_seed_plant, 0, ground, GetOwnerID());
 	if (plant)
 	{
 		plant->SetCon(1);
@@ -247,13 +247,13 @@ private func PlantManually(object clonk)
 	var ground = GetGroundPos();
 	if (ground == -1)
 	{
-		return CustomMessage(Format("$TxtBadGround$", GetName()), clonk, clonk->GetController(), 0, 0, 0xff0000);
+		return CustomMessage(Format("$TxtBadGround$", GetName()), clonk, clonk->GetControllerID(), 0, 0, 0xff0000);
 	}
 
 	// Soil is needed
 	if (GetMaterialVal("Soil", "Material", GetMaterial(0, ground)) != 1)
 	{
-		return CustomMessage(Format("$TxtBadGround$", GetName()), clonk, clonk->GetController(), 0, 0, 0xff0000);
+		return CustomMessage(Format("$TxtBadGround$", GetName()), clonk, clonk->GetControllerID(), 0, 0, 0xff0000);
 	}
 
 	// Plant!

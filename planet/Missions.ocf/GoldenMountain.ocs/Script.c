@@ -16,12 +16,13 @@ func Initialize()
 
 static g_was_player_init;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 500, 350, flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player_ref->SetZoomByViewRange(500, 350, flag);
+	player_ref->SetViewLocked(true);
 	// First player init base
 	if (!g_was_player_init)
 	{
@@ -30,21 +31,11 @@ func InitializePlayer(int plr)
 	}
 	// Position and materials
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player_ref->GetCrew(i); ++i)
 	{
 		crew->SetPosition(500 + Random(100), 200-10);
 		crew->CreateContents(Shovel);
 	}
-	// Base material
-	var materials = [
-		[Clonk,       50, 50],
-		[Bread,       50, 50],
-		[Wood,        50, 50],
-		[Metal,       50, 50],
-		[DynamiteBox, 50, 50],
-		[Dynamite,    50, 50]
-	];
-	GivePlayerBaseMaterial(plr, materials);
 	return true;
 }
 
@@ -85,3 +76,10 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return false;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]],
+	Knowledge = [Flagpole, Foundry, WindGenerator, SteamEngine, Compensator, Sawmill, ChemicalLab, InventorsLab, Elevator, ToolsWorkshop, Pump, Basement, GoldBar, Loam, Metal, Axe, Barrel, Dynamite, Hammer, WindBag, Shovel, Pipe, TeleGlove, GrappleBow, Ropeladder, Catapult, Pickaxe, DynamiteBox, Torch, Loom, Cloth, WoodenBridge],
+	BaseMaterial = [[Clonk, 50], [Bread, 50], [Wood, 50], [Metal, 50], [DynamiteBox, 50], [Dynamite, 50]],
+	BaseProduction = [[Clonk, 50], [Bread, 50], [Wood, 50], [Metal, 50], [DynamiteBox, 50], [Dynamite, 50]]
+};

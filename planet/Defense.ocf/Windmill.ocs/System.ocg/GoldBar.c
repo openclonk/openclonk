@@ -12,11 +12,11 @@ public func SetValue(int new_value)
 public func RejectEntrance(object container)
 {
 	if (!container->~IsClonk()) return false;
-	var plr = container->GetOwner();
+	var plr = container->GetOwnerID();
 	var player = GetPlayer(plr);
 	if (!player || player.Type != C4PT_User) return false;
 
-	DoWealth(plr, value);
+	GetPlayer(plr)->DoWealth(value);
 	Sound("UI::Cash", false, nil, plr);
 	if (g_chest && !g_chest->FindContents(GoldBar))
 		g_chest->SetMeshMaterial("DefaultChest", 0);

@@ -47,8 +47,9 @@ public func GetRemainingHitPoints()
 	return this.HitPoints - GetDamage();
 }
 
-public func Damage(int change, int cause, int cause_plr)
+public func Damage(int change, int cause, proplist cause_plr_ref)
 {
+	var cause_plr = (cause_plr_ref && cause_plr_ref.ID) ?? NO_OWNER;
 	// Only do stuff if the object has the HitPoints property.
 	if (this && this.HitPoints != nil)
 	{
@@ -66,7 +67,7 @@ public func Damage(int change, int cause, int cause_plr)
 		// Update all interaction menus with the new hitpoints.
 		UpdateInteractionMenus(this.GetDamageMenuEntries);
 	}
-	return _inherited(change, cause, cause_plr, ...);
+	return _inherited(change, cause, cause_plr_ref, ...);
 }
 
 private func EjectContentsOnDestruction(int cause, int by_player)
@@ -374,8 +375,8 @@ public func OnRepairSelected(id symbol, string action, object cursor)
 	
 	if (!hammer)
 	{
-		PlayerMessage(cursor->GetOwner(), "$YouNeedAHammer$");
-		Sound("UI::Click2", {player = cursor->GetOwner()});
+		PlayerMessage(cursor->GetOwnerID(), "$YouNeedAHammer$");
+		Sound("UI::Click2", {player = cursor->GetOwnerID()});
 		return;
 	}
 	
@@ -399,8 +400,8 @@ public func OnRepairSelected(id symbol, string action, object cursor)
 	
 	if (total_repair_value == 0)
 	{
-		PlayerMessage(cursor->GetOwner(), "$YouNeedMaterials$");
-		Sound("UI::Click2", {player = cursor->GetOwner()});
+		PlayerMessage(cursor->GetOwnerID(), "$YouNeedMaterials$");
+		Sound("UI::Click2", {player = cursor->GetOwnerID()});
 		return;
 	}
 	

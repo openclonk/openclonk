@@ -14,75 +14,57 @@ protected func Initialize()
 	return;
 }
 
-// Only SetWealth needs to be overloaded, DoWealth just uses that.
-global func SetWealth(int plr, int wealth)
+global func SetPlayerAccount(proplist player, int wealth)
 {
-	// Only if team account rule is activated.
-	if (!FindObject(Find_ID(Rule_TeamAccount)))
-		return _inherited(plr, wealth, ...);
-		
-	// Only for valid players.
-	var player = GetPlayer(plr);
-	if (!player || !player->GetName())
-		return _inherited(plr, wealth, ...);
-		
-	// Also set wealth of all allies.
-	for (var i = 0; i < GetPlayerCount(); i++)
-	{
-		var to_plr = GetPlayerByIndex(i);
-		if (to_plr != plr && !Hostile(to_plr, plr))
-			_inherited(to_plr, wealth, ...);
-	}
-
-	return _inherited(plr, wealth, ...);
+	if (FindObject(Find_ID(Rule_TeamAccount)))
+		for (var ally in GetPlayers())
+			if (ally != player && !ally->Hostile(player))
+				_inherited(ally, wealth, ...);
+	return _inherited(player, wealth, ...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	// Find an ally and add this wealth.
-	for (var i = 0; i < GetPlayerCount(); i++)
-	{
-		var to_plr = GetPlayerByIndex(i);
-		if (to_plr != plr && !Hostile(to_plr, plr))
+	for (var ally in GetPlayers())
+		if (ally != player && !ally->Hostile(player))
 		{
-			DoWealth(to_plr, GetWealth(plr));
+			ally->DoWealth(player->GetWealth());
 			break;
 		}
-	}	
-	return;
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
 	// Nothing should happen here.
 	return;
 }
 
-protected func OnTeamSwitch(int player, int new_team, int old_team)
+protected func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist old_team_ref)
 {
+	var player = player_ref.ID;
 	// Remove player from old team, i.e. substract his fair share.
 	var count = 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		if (!Hostile(player, GetPlayerByIndex(i)))
+		if (!Hostile(player, GetPlayerIDByIndex(i)))
 			count++;		
 	}
-	//var share = GetWealth(player) / count;
+	//var share = player_ref->GetWealth() / count;
 
 	// Add player to new team, i.e. add his wealth.
 	// TODO Implement
 	return;
 }
 
-protected func OnHostilityChange(int plr, int plr2, bool hostility, bool old_hostility)
+protected func OnHostilityChange(proplist plr, proplist plr2, bool hostility, bool old_hostility)
 {
 	// TODO: Implement
 	return;
 }
 
-public func Activate(int by_plr)
+public func Activate(proplist player)
 {
-	MessageWindow(this.Description, by_plr);
+	MessageWindow(this.Description, player);
 	return true;
 }
 

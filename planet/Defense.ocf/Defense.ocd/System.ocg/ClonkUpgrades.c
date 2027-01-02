@@ -6,7 +6,7 @@ func Construction(...)
 {
 	if (g_homebases)
 	{
-		var base = g_homebases[GetOwner()];
+		var base = g_homebases[GetOwnerID()];
 		if (base)
 		{
 			// Apply max energy

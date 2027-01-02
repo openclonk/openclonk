@@ -45,12 +45,23 @@ func DoInit(int plr)
 
 // Player positioning
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Move crew to starting location
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	var x = 80 + Random(10);
 	crew->SetPosition(x, FindHeight(x)-10);
 
 	DoInit(plr);
+}
+
+static const PlayerStarts = {
+	Knowledge = [Bread, CookedMushroom, Axe, Barrel, CableReel, Dynamite, DynamiteBox, Hammer, Pickaxe, Ropebridge, Ropeladder, Shovel, Bow, Arrow, Shield, Elevator, Flagpole, Foundry, Sawmill, SteamEngine, ToolsWorkshop, WindGenerator, Windmill]
+};
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Loam, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 30 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
 }

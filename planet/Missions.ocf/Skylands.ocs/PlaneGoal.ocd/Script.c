@@ -41,9 +41,9 @@ public func GetDescription(int plr)
 	return message;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
-	MessageWindow(GetDescription(byplr), byplr);
+	MessageWindow(GetDescription(player.ID), player);
 }
 
 public func GetShortDescription(int plr)

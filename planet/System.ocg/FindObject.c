@@ -145,56 +145,66 @@ global func Find_AnyContainer()
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Owner(int owner)
+global func Find_Owner(owner)
 {
+	if (GetType(owner) == C4V_Player) owner = owner.ID;
+	// GetOwner() of an unowned object is nil.
+	owner = owner ?? NO_OWNER;
 	return [C4FO_Owner, owner];
 }
 
-global func Find_Controller(int controller)
+global func Find_Controller(controller)
 {
+	if (GetType(controller) == C4V_Player) controller = controller.ID;
+	controller = controller ?? NO_OWNER;
 	return [C4FO_Controller, controller];
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Hostile(int plr)
+global func Find_Hostile(plr)
 {
+	if (GetType(plr) == C4V_Player) plr = plr.ID;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
-		if (Hostile(plr, GetPlayerByIndex(i)))
-			p[GetLength(p)] = Find_Owner(GetPlayerByIndex(i));
+		if (Hostile(plr, GetPlayerIDByIndex(i)))
+			p[GetLength(p)] = Find_Owner(GetPlayerIDByIndex(i));
 	return p;
 }
 
 /*
 Similar to Find_Hostile, but defaults to treating all players as hostile when plr = NO_OWNER.
 */
-global func Find_AnimalHostile(int plr)
+global func Find_AnimalHostile(plr)
 {
-	if (plr == NO_OWNER)
+	if (plr == nil || plr == NO_OWNER)
 		return Find_Not(Find_Owner(NO_OWNER));
 	return Find_Or(Find_Owner(NO_OWNER), Find_Hostile(plr));
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Allied(int plr)
+global func Find_Allied(plr)
 {
+	if (GetType(plr) == C4V_Player) plr = plr.ID;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
-		if (!Hostile(plr, GetPlayerByIndex(i)))
-			p[GetLength(p)] = Find_Owner(GetPlayerByIndex(i));
+		if (!Hostile(plr, GetPlayerIDByIndex(i)))
+			p[GetLength(p)] = Find_Owner(GetPlayerIDByIndex(i));
 	return p;
 }
 
 // documented in /docs/sdk/script/fn
-global func Find_Team(int team)
+global func Find_Team(team)
 {
+	if (GetType(team) == C4V_PropList) team = team.ID;
+	// GetTeam() of a player without a team is nil.
+	team = team ?? 0;
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		var player = GetPlayer(plr);
 		// Unowned objects belong to team zero.
-		if (((player && player->GetTeam()) ?? 0) == team)
+		if (((player && player->GetTeamID()) ?? 0) == team)
 			p[GetLength(p)] = Find_Owner(plr);
 	}
 	return p;

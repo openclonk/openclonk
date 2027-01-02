@@ -44,7 +44,7 @@ public func GetInteractionMetaInfo(object clonk)
 
 public func Interact(object clonk)
 {
-	return PlayerMessage(clonk->GetController(), GetTranslatedString(grave_inscription));
+	return PlayerMessage(clonk->GetControllerID(), GetTranslatedString(grave_inscription));
 }
 
 public func Definition(def)

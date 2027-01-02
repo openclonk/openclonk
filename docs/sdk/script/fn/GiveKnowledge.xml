@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GiveKnowledge</title>
+    <category>Player</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>bool</rtype>
+      <params>
+        <param><type>any</type><name>plan</name><desc>One definition or an array of definitions.</desc></param>
+      </params>
+    </syntax>
+    <desc>Call this method on a player. Grants construction plans to the player. Existing plans are kept once.</desc>
+    <remark>Replaces the global function <code>SetPlrKnowledge</code>.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;GiveKnowledge(Hammer);</code>
+      </example>
+    </examples>
+    <related>
+      <funclink>RemoveKnowledge</funclink>
+      <funclink>GetKnowledge</funclink>
+      <funclink>HasKnowledge</funclink>
+    </related>
+  </func>
+  <author>Sven2</author><date>2003-06</date>
+</funcs>

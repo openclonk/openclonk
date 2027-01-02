@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,7 +6,7 @@
   <func>
     <title>GetPlayerInfoCoreVal</title>
     <category>Get*Val</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>any</rtype>
       <params>
@@ -22,7 +22,7 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
           <desc>Player of which to retrieve an entry.</desc>
           <optional />
@@ -36,6 +36,7 @@
       </params>
     </syntax>
     <desc>Returns the property value of a player by its name in the Player.txt.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>For technical reasons there can not be a corresponding function SetPlayerVal.</remark>
     <related>
       <funclink>GetObjectVal</funclink>

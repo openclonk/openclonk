@@ -8,7 +8,7 @@
 
 public func Initialize()
 {
-	Incinerate(100, GetController());
+	Incinerate(100, GetControllerID());
 	AddTimer("Burning", RandomX(24, 26));
 	return;
 }

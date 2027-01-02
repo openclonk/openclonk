@@ -25,7 +25,7 @@ public func IsHUDAdapter()
 // But only if owner is a human otherwise returns nil.
 private func GetHUDController()
 {
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	// During runtime join, plr isn't a valid player in the joining client yet
 	// when this function is called from OnSynchronized(). This code previously
 	// checked player validity before returning a cached HUD object which would
@@ -50,7 +50,7 @@ public func SetHUDController(object new_controller)
 /*-- Engine callbacks --*/
 
 // Bootstrap the HUD on the recruitement of a crew member.
-private func Recruitment(int plr)
+private func Recruitment(proplist plr)
 {
 	if (GetHUDController())
 	{
@@ -68,14 +68,14 @@ public func OnSynchronized(...)
 	return _inherited(...);
 }
 
-private func DeRecruitment(int plr)
+private func DeRecruitment(proplist plr)
 {
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewDeRecruitment(this, plr, ...);
 	return _inherited(plr, ...);
 }
 
-private func Death(int killed_by)
+private func Death(proplist killed_by)
 {
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewDeath(this, killed_by, ...);
@@ -102,11 +102,12 @@ private func OnPromotion()
 	return _inherited(...); 
 }
 
-private func OnEnergyChange(int change, int cause, int caused_by)
+private func OnEnergyChange(int change, int cause, proplist caused_by_ref)
 {
+	var caused_by = (caused_by_ref && caused_by_ref.ID) ?? NO_OWNER;
 	if (HUDcontroller)
 		HUDcontroller->~OnCrewHealthChange(this, change, cause, caused_by);
-	return _inherited(change, cause, caused_by, ...);
+	return _inherited(change, cause, caused_by_ref, ...);
 
 }
 private func OnBreathChange(int change)

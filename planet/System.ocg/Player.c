@@ -5,7 +5,7 @@
 	@author timi, Maikel, Joern, Zapper, Randrian
 */
 
-static const Player = new _Player
+static const Player = new PlayerKnowledge
 {
 	// _Player contains all the scripting functions for players
 	// Player is the prototype for all players and can be expanded
@@ -14,9 +14,56 @@ static const Player = new _Player
 	// Functions
 	GetName = Global.GetName,  // No need to redefine this in the engine
 
+	// Returns the name of a player, including color markup using the player color.
+	// documented in /docs/sdk/script/fn
+	GetTaggedName = func ()
+	{
+		var player_name = this->GetName();
+		if (!player_name)
+		{
+			return;
+		}
+		var player_color = MakeColorReadable(this->GetColor());
+		var tagged_player_name = Format("<c %x>%s</c>", player_color, player_name);
+		return tagged_player_name;
+	},
+
+	SetWealth = func (int value) { return Global->SetPlayerAccount(this, value); },
+	SetPersonalWealth = func (int value)
+	{
+		value = BoundBy(value, 0, 1000000000);
+		if (value == this->GetWealth()) return true;
+		this.Data.Wealth = value;
+		GameCallEx("OnWealthChanged", this);
+		return true;
+	},
+
+	GetWealth = func ()
+	{
+		return this.Data.Wealth ?? 0;
+	},
+
+	// Adds value to the account of iPlayer.
+	// documented in /docs/sdk/script/fn
+	DoWealth = func (int value)
+	{
+		return this->SetWealth(value + this->GetWealth());
+	},
+	SetZoom = func (int zoom, int precision, int flags) { return Global->SetPlayerZoom(this.ID, zoom, precision, flags); },
+	SetZoomByViewRange = func (int width, int height, int flags) { return Global->SetPlayerZoomByViewRange(this.ID, width, height, flags); },
+	SetViewOffset = func (int x, int y) { return Global->SetViewOffset(this.ID, x, y); },
+	SetFilmView = func () { return Global->SetFilmView(this.ID); },
+	PlayRumble = func (int strength, int length) { return Global->PlayRumble(this.ID, strength, length); },
+	StopRumble = func () { return Global->StopRumble(this.ID); },
+	GainScenarioAchievement = func (string name, int value, string scenario) { return Global->GainScenarioAchievement(name, value, this.ID, scenario); },
+	Hostile = func (proplist other, bool one_way) { return other && Global->Hostile(this.ID, other.ID, one_way); },
+	SetHostility = func (proplist other, bool hostile, bool silent, bool no_calls)
+	{
+		return other && Global->SetHostility(this.ID, other.ID, hostile, silent, no_calls);
+	},
 };
 
-// Returns the player number of player_name, or none if there is no such player. (written by timi for CR/CE/CP)
+// Returns the player matching player_name, or nil if there is no such player. (written by timi for CR/CE/CP)
 // documented in /docs/sdk/script/fn
 global func GetPlayerByName(string player_name)
 {
@@ -26,17 +73,17 @@ global func GetPlayerByName(string player_name)
 	{
 		var player = GetPlayerByIndex(i);
 		// Does the player's name match the one searched for?
-		if (WildcardMatch(GetPlayer(player)->GetName(), player_name))
+		if (WildcardMatch(player->GetName(), player_name))
 		{
-			// It does -> return player number.
+			// Return the matching player.
 			return player;
 		}
 	}
 	// There is no player with that name.
-	return NO_OWNER;
+	return nil;
 }
 
-// Returns the team number of team_name, or none if there is no such team.
+// Returns the team matching team_name, or nil if there is no such team.
 global func GetTeamByName(string team_name)
 {
 	// Loop through all teams.
@@ -45,40 +92,27 @@ global func GetTeamByName(string team_name)
 	{
 		var team = GetTeamByIndex(i);
 		// Does the team's name match the one searched for?
-		if (WildcardMatch(GetTeamName(team), team_name))
+		if (WildcardMatch(team.Name, team_name))
 		{
-			// It does -> return team number.
+			// Return the matching team.
 			return team;
 		}
 	}
 	// There is no team with that name.
-	return NO_OWNER;
-}
-
-// Returns the name of a player, including color markup using the player color.
-// documented in /docs/sdk/script/fn
-global func GetTaggedPlayerName(int player)
-{
-	var plr = GetPlayer(player);
-	var player_name = plr && plr->GetName();
-	if (!player_name)
-	{
-		return;
-	}
-	var player_color = MakeColorReadable(plr->GetColor());
-	var tagged_player_name = Format("<c %x>%s</c>", player_color, player_name);
-	return tagged_player_name;
+	return nil;
 }
 
 // Returns the name of a team, including color markup using the team color.
 global func GetTaggedTeamName(int team)
 {
-	var team_name = GetTeamName(team);
+	var identity = GetTeamByID(team);
+	if (!identity) return;
+	var team_name = identity.Name;
 	if (!team_name)
 	{
 		return;
 	}
-	var team_color = MakeColorReadable(GetTeamColor(team));
+	var team_color = MakeColorReadable(identity->GetColor());
 	var tagged_team_name = Format("<c %x>%s</c>", team_color, team_name);
 	return tagged_team_name;
 }
@@ -107,93 +141,84 @@ global func MakeColorReadable(int color)
 }
 
 // Returns the number of players in the specified team.
-global func GetPlayerInTeamCount(int team)
+global func GetPlayerInTeamCount(team)
 {
 	var count = 0;
-	for (var index = 0; index < GetPlayerCount(); index++)
+	for (var player in GetPlayers())
 	{
-		if (GetPlayer(GetPlayerByIndex(index))->GetTeam() == team)
+		if (GetType(team) == C4V_Int)
 		{
-			count++;
+			if (player->GetTeamID() == team) ++count;
 		}
+		else if (player->GetTeam() == team) ++count;
 	}
 	return count;
 }
 
 // Returns an array of player numbers of players of the specified type and in the specified team.
 // Set either player_type or team to nil to ignore that constraint.
-global func GetPlayers(int player_type, int team)
+global func GetPlayerIDs(int player_type, int team)
 {
 	var player_list = [];
 	for (var index = 0; index < GetPlayerCount(player_type); index++)
 	{
 		var player = GetPlayerByIndex(index, player_type);
-		if (team == nil || GetPlayer(player)->GetTeam() == team)
+		if (team == nil || player->GetTeamID() == team)
 		{
-			PushBack(player_list, player);
+			PushBack(player_list, player.ID);
 		}
 	}
 	return player_list;
 }
 
-// Returns the player number corresponding to the specified player ID.
-global func GetPlayerByID(int player_id)
+
+// The team owns its read-only identity. Keep custom data across savegames.
+// Static variables participate in the normal savegame value graph.
+static const TeamPrototype = {
+	GetColor = func () { return this.Color; },
+	GetPlayers = func (int type) { return Global->GetPlayers(type, this); }
+};
+
+static team_data;
+
+global func GetTeamData(int team_id)
 {
-	for (var index = 0; index < GetPlayerCount(); index++)
-	{
-		var player_nr = GetPlayerByIndex(index);
-		if (player_id == GetPlayerID(player_nr))
-			return player_nr;
-	}
-	return NO_OWNER;
+	if (!team_data) team_data = [];
+	if (!team_data[team_id]) team_data[team_id] = {};
+	return team_data[team_id];
 }
 
-// Adds value to the account of iPlayer.
-// documented in /docs/sdk/script/fn
-global func DoWealth(int player, int value)
+global func GetPlayers(int type, proplist team)
 {
-	return SetWealth(player, value + GetWealth(player));
+	var result = [];
+	for (var i = 0; i < GetPlayerCount(type); ++i)
+	{
+		var player = GetPlayerByIndex(i, type);
+		if (!team || player->GetTeam() == team) PushBack(result, player);
+	}
+	return result;
 }
 
-global func GetWealth(int player_nr)
+// Account rules may share a transaction across multiple players.
+global func SetPlayerAccount(proplist player, int value)
 {
-	var player = GetPlayer(player_nr);
-	if (player)
-	{
-		return player.Data.Wealth ?? 0;
-	}
-	return 0;
-}
-
-global func SetWealth(int player_nr, int value)
-{
-	var player = GetPlayer(player_nr);
-	if (player)
-	{
-		var new_wealth = BoundBy(value, 0, 1000000000);
-		if (new_wealth == (player.Data.Wealth ?? 0))
-		{
-			return true;
-		}
-		player.Data.Wealth = new_wealth;
-		GameCallEx("OnWealthChanged", player_nr);
-		return true;
-	}
-	return false;
+	return player->SetPersonalWealth(value);
 }
 
 // checks whether two players are allied - that means they are not hostile and neither of them is NO_OWNER
-global func IsAllied(int player1, int player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
+global func IsAllied(player1, player2, bool check_one_way_only /* whether to check the hostility only in one direction */)
 {
-	if (player1 == NO_OWNER || player2 == NO_OWNER)
+	player1 = GetPlayer(player1);
+	player2 = GetPlayer(player2);
+	if (!player1 || !player2)
 	{
 		return false;
 	}
-	return !Hostile(player1, player2, check_one_way_only);
+	return !player1->Hostile(player2, check_one_way_only);
 }
 
 // Shows a message window to player for_player.
-global func MessageWindow(string msg, int for_player, id icon, string caption)
+global func MessageWindow(string msg, for_player, id icon, string caption)
 {
 	// Get icon.
 	icon = icon ?? GetID();
@@ -213,7 +238,9 @@ global func GetDefaultMenuDecoration()
 
 // Find a base of the given player. Use index to search through all bases.
 // documented in /docs/sdk/script/fn
-global func FindBase(int player, int index)
+global func FindBase(player, int index)
 {
-	return FindObjects(Find_Owner(player), Find_Func("IsBase"))[index];
+	player = GetPlayer(player);
+	if (!player) return nil;
+	return FindObjects(Find_Owner(player.ID), Find_Func("IsBase"))[index];
 }

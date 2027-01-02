@@ -81,9 +81,9 @@ protected func FindPosInMat(string mat, int rx, int ry, int wdt, int hgt, int si
 }
 
 // Gamecall from parkour goal, on respawning.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	clonk->CreateContents(Shovel);
 	clonk->CreateContents(GrappleBow);
 	clonk->CreateContents(Loam);
@@ -91,7 +91,7 @@ protected func OnPlayerRespawn(int plr, object cp)
 }
 
 // Gamecall from parkour goal, on reaching a bonus cp.
-protected func GivePlrBonus(int plr, object cp)
+protected func GivePlrBonus(proplist plr, object cp)
 {
 	// No bonus.
 	return;
@@ -114,4 +114,13 @@ global func FxIntSnowTimer(object target, effect)
 		return FX_OK;
 	CastPXS("Snow", RandomX(8, 16), 10, effect.snowpos_x, 1, RandomX(160, 200));
 	return FX_OK;
+}
+
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Firestone, Firestone, Firestone, Loam, Loam, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 80 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+	for (var i = 0; i < 50; ++i) PlaceInEarth(Loam);
+	for (var i = 0; i < 20; ++i) PlaceInEarth(Firestone);
 }

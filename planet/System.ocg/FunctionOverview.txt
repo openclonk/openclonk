@@ -153,10 +153,10 @@ Sell() - Sells an object.
 
 GetPlayerByName() - Returns the player number of the player given by name or none if there is no such player.
 GetTeamByName() - Returns the team number of the team given by name or none if there is no such team.
-GetTaggedPlayerName() - Returns the name of a player, including color markup using the player color.
+player->GetTaggedName() - Returns the name of a player, including color markup using the player color.
 GetTaggesTeamName() - Returns the name of a team, including color markup using the team color.
 MakeColorReadable() - Brightens dark colors, to be readable on dark backgrounds.
-DoWealth() - Adds value to the account of iPlayer.
+player->DoWealth() - Adds value to the player account.
 IsAllied() - Checks if two players are allied (opposite of Hostile()).
 MessageWindow() - Shows a message window to the player.
 FindBase() - Find a base of the given player.

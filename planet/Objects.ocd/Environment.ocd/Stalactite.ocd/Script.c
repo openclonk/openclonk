@@ -47,7 +47,7 @@ private func Hit()
 	{
 		var fragment = CreateObject(Rock, 0, height / 2, NO_OWNER);
 		fragment.Collectible = false;
-		fragment->SetController(GetController());
+		fragment->SetController(GetControllerID());
 		fragment->SetCon(50);
 		fragment->SetSpeed(RandomX(-15, 15), RandomX(-25, 10));
 		fragment->SetRDir(RandomX(-10, 10));

@@ -305,8 +305,8 @@ func Definition(def)
 	AddEvaluator("Definition", nil, "$TypeOfObject$", "$TypeOfObjectHelp$", "type_of_object", [def, def.EvalObjProp, Global.GetID], { }, new Evaluator.Object { }, "Object");
 	// Player evaluators
 	AddEvaluator("Player", nil, "$TriggeringPlayer$", "$TriggeringPlayerHelp$", "triggering_player", [def, def.EvalContextValue, "triggering_player"]);
-	AddEvaluator("Player", nil, "$OwnerOfObject$", "$OwnerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetOwner], { }, new Evaluator.Object { }, "Object");
-	AddEvaluator("Player", nil, "$ControllerOfObject$", "$ControllerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetController], { }, new Evaluator.Object { }, "Object");
+	AddEvaluator("Player", nil, "$OwnerOfObject$", "$OwnerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetOwnerID], { }, new Evaluator.Object { }, "Object");
+	AddEvaluator("Player", nil, "$ControllerOfObject$", "$ControllerOfObjectHelp$", "owner", [def, def.EvalObjProp, Global.GetControllerID], { }, new Evaluator.Object { }, "Object");
 	AddEvaluator("Player", nil, "$IteratedPlayer$", "$IteratedPlayerHelp$", "iterated_player", [def, def.EvalContextValue, "for_player"]);
 	// Player list evaluators
 	AddEvaluator("PlayerList", nil, "$TriggeringPlayer$", "$TriggeringPlayerHelp$", "triggering_player_list", [def, def.EvalPlrList_Single, def.EvalPlr_Trigger]);
@@ -616,7 +616,8 @@ public func EvaluateAction(proplist props, object action_object, object triggeri
 	else if (progress_mode == "player")
 	{
 		if (!props._contexts) props._contexts = [];
-		var plr_id = GetPlayerID(triggering_player);
+		// Slot zero is reserved for triggers without a player.
+		var plr_id = Max(0, triggering_player ?? 0);
 		if (!(context = props._contexts[plr_id]))
 			props._contexts[plr_id] = context = CreateObject(UserAction);
 	}
@@ -785,7 +786,7 @@ private func EvalPlrList_All(proplist props, proplist context, fn)
 {
 	var n = GetPlayerCount(C4PT_User);
 	var result = CreateArray(n);
-	for (var i = 0; i<n; ++i) result[i] = GetPlayerByIndex(i);
+	for (var i = 0; i<n; ++i) result[i] = GetPlayerIDByIndex(i);
 	return result;
 }
 
@@ -1183,9 +1184,10 @@ private func EvalAct_DoWealth(proplist props, proplist context)
 {
 	var player = EvaluatePlayer(props.Player, context);
 	var change = EvaluateValue("Integer", props.Change, context);
-	if (player != NO_OWNER && change)
+	var account = GetPlayer(player);
+	if (account && change)
 	{
-		SetWealth(player, GetWealth(player) + change);
+		account->DoWealth(change);
 		var do_sound = EvaluateValue("Boolean", props.DoSound, context);
 		if (do_sound)
 		{
@@ -1199,7 +1201,11 @@ private func EvalAct_PlrKnowledge(proplist props, proplist context)
 	var players = EvaluateValue("PlayerList", props.Players, context) ?? [];
 	var def = EvaluateValue("Definition", props.ID, context);
 	if (!def) return;
-	for (var plr in players) SetPlrKnowledge(plr, def);
+	for (var plr in players)
+	{
+		var player = GetPlayer(plr);
+		if (player) player->GiveKnowledge(def);
+	}
 }
 
 private func EvalAct_PlrView(proplist props, proplist context)
@@ -1503,7 +1509,12 @@ private func EvalInt_Distance(proplist props, proplist context)
 	return WorldDistance(pA[0], pA[1], pB[0], pB[1]);
 }
 
-private func EvalInt_Wealth(proplist props, proplist context) { return GetWealth(EvaluatePlayer(props.Player, context)); }
+private func EvalInt_Wealth(proplist props, proplist context)
+{
+	var player = GetPlayer(EvaluatePlayer(props.Player, context));
+	if (!player) return 0;
+	return player->GetWealth();
+}
 
 private func EvalInt_PosCoord(proplist props, proplist context, int idx) { return EvaluatePosition(props.Position, context)[idx]; }
 
@@ -1588,7 +1599,7 @@ public func InitContext(object action_object, int triggering_player, object trig
 	// Triggering player unknown? Try fallback to the controller of the triggering object
 	if (!GetType(triggering_player) && triggering_object)
 	{
-		triggering_player = triggering_object->GetController();
+		triggering_player = triggering_object->GetControllerID();
 	}
 	// Triggering clonk is the selected clonk of the triggering player
 	if (GetType(triggering_player))

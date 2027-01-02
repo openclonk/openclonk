@@ -7,13 +7,14 @@
 
 local goal_cave;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Harsher zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 240, 160, flag);
-		//SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeHeight(),flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player->SetZoomByViewRange(240, 160, flag);
+		//player->SetZoomByViewRange(LandscapeWidth(),LandscapeHeight(),flag);
+	player->SetViewLocked(true);
 	// Position and materials
 	LaunchPlayer(plr);
 	return true;
@@ -38,12 +39,13 @@ func LaunchPlayer(int plr)
 	return true;
 }
 
-func RelaunchPlayer(int plr)
+func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	if (!clonk) return false;
 	clonk->MakeCrewMember(plr);
-	GetPlayer(plr)->SetCursor(clonk);
+	plr_ref->SetCursor(clonk);
 	return LaunchPlayer(plr);
 }
 

@@ -65,7 +65,7 @@ public func Destruction()
 	return _inherited(...);
 }
 
-public func Death(int killed_by)
+public func Death(proplist killed_by_ref)
 {
 	var particles = 
 	{
@@ -117,7 +117,7 @@ private func FxClawingTimer(target, effect, time)
 	if (!Random(3))
 	{
 		var damage = GetCon() * 10;
-		e->DoEnergy(-damage, true, FX_Call_EngGetPunched, GetOwner());
+		e->DoEnergy(-damage, true, FX_Call_EngGetPunched, GetOwnerID());
 		energy_sucked += damage;
 		
 		if (energy_sucked > 10 * 1000)
@@ -144,7 +144,7 @@ private func StartJump()
 
 private func FxJumpCheckTimer(target, effect, time)
 {
-	var e = FindObject(Find_AtPoint(), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwner()));
+	var e = FindObject(Find_AtPoint(), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwnerID()));
 	if (e)
 	{
 		ClawTo(e);
@@ -158,7 +158,7 @@ private func ClawTo(object obj)
 	obj->Sound("Animals::Chippie::Bite*", false, 50);
 	
 	energy_sucked += 5 * 1000;
-	obj->DoEnergy(-5, false, FX_Call_EngGetPunched, GetOwner());
+	obj->DoEnergy(-5, false, FX_Call_EngGetPunched, GetOwnerID());
 	// Woops, I broke it.
 	if (!obj || !obj->GetAlive()) return;
 	
@@ -229,7 +229,7 @@ private func FxActivityTimer(target, effect, time)
 	
 	if (!GetEffect("DmgShock", this) && !GBackSemiSolid())
 	{
-		for (var enemy in FindObjects(Find_Distance(100), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwner()), Sort_Distance()))
+		for (var enemy in FindObjects(Find_Distance(100), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwnerID()), Sort_Distance()))
 		{
 			if (!PathFree(GetX(), GetY(), enemy->GetX(), enemy->GetY())) continue;
 			
@@ -262,7 +262,7 @@ private func FxActivityTimer(target, effect, time)
 			Sound("Animals::Chippie::Talk*");
 			
 			var cnt = 0;
-			for (var obj in FindObjects(Find_Distance(100), Find_ID(GetID()), Find_Allied(GetOwner()), Sort_Distance()))
+			for (var obj in FindObjects(Find_Distance(100), Find_ID(GetID()), Find_Allied(GetOwnerID()), Sort_Distance()))
 			{
 				if (++cnt > 5) break;
 				obj->AddEffect("DoDance", obj, 1, 35*5, obj);
@@ -299,7 +299,7 @@ private func LayEgg()
 {
 	if (GetEffect("DmgShock", this)) return;
 	if (GetEffect("EggCooldown", this)) return;
-	var o = CreateObject(Chippie_Egg, 0, 0, GetOwner());
+	var o = CreateObject(Chippie_Egg, 0, 0, GetOwnerID());
 	o->SetSpeed(-GetXDir(), -GetYDir());
 	o->SetCon(50);
 	o->StartGrowth(10);

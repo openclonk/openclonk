@@ -275,7 +275,7 @@ private func FxIntHighlightItemStart(object target, proplist fx, temp, object it
 	if (temp) return;
 	fx.item = item;
 	
-	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), item->GetX()), WorldDeltaY(GetY(), item->GetY()), GetOwner());
+	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), item->GetX()), WorldDeltaY(GetY(), item->GetY()), GetOwnerID());
 	fx.dummy.ActMap = 
 	{
 		Attach = 
@@ -300,7 +300,7 @@ private func FxIntHighlightItemStart(object target, proplist fx, temp, object it
 	fx.dummy->SetGraphics(nil, nil, 1, GFXOV_MODE_Object, nil, GFX_BLIT_Additive, item);
 
 	// Custom selector particle if object says so
-	if (item->~PickupHighlight(fx.dummy, fx.width, fx.height, GetOwner()))
+	if (item->~PickupHighlight(fx.dummy, fx.width, fx.height, GetOwnerID()))
 		return;
 
 	// Draw a nice selector particle on item change.
@@ -312,7 +312,7 @@ private func FxIntHighlightItemStart(object target, proplist fx, temp, object it
 		Alpha = 200
 	};
 
-	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, ((GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetColor()) ?? 0)), 1);
+	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, ((GetOwner() && GetOwner()->GetColor()) ?? 0)), 1);
 }
 
 private func FxIntHighlightItemTimer(object target, proplist fx, int time)
@@ -436,7 +436,7 @@ private func TryToCollect(object item)
 	// If anything happened, assume collection.
 	if (!item || item->Contained())
 	{
-		var message = CreateObject(FloatingMessage, AbsX(x), AbsY(y), GetOwner());
+		var message = CreateObject(FloatingMessage, AbsX(x), AbsY(y), GetOwnerID());
 		message.Visibility = VIS_Owner;
 		message->SetMessage(name);
 		message->SetYDir(-10);

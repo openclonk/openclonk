@@ -11,8 +11,8 @@ private func Initialize()
 	PlaceObjects(Loam, 25,"Earth");
 	PlaceObjects(Nugget, 25,"Earth");
 
-	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3030, 315, 0),100, 10, nil, nil);
-	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3160, 315, 1),100, 10, nil, nil);
+	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3030, 315, NO_OWNER),100, 10, nil, nil);
+	AddEffect("PlaneReset",CreateObjectAbove(Airplane, 3160, 315, NO_OWNER),100, 10, nil, nil);
 
 	Doors();
 
@@ -50,15 +50,15 @@ private func Initialize()
 	AddEffect("DynamiteEruption",nil, 100, 130);
 }
 
-private func InitializePlayer(int plr)
+private func InitializePlayer(proplist player)
 {
-	GetPlayer(plr)->SetTeam(1);
+	player->SetTeam(1);
 }
 
 // Gamecall from Race-goal, on respawning.
-public func OnPlayerRespawn(int iPlr, object cp)
+public func OnPlayerRespawn(proplist iPlr, object cp)
 {
-	var clonk = GetPlayer(iPlr)->GetCrew(0);
+	var clonk = iPlr->GetCrew(0);
 	clonk->CreateContents(WindBag);
 }
 

@@ -187,10 +187,11 @@ private func InitAI()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(10, 374);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -198,8 +199,8 @@ protected func InitializePlayer(int plr)
 	effect.to_y = 374;
 
 	// Standard player zoom for tutorials.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
 	
 	// Start the intro sequence.
 	StartSequence("Intro", 0, plr);
@@ -321,7 +322,7 @@ public func ShowLastGuideMessage()
 	return;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the village head.	
 	if (index == 0)
@@ -346,7 +347,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;
@@ -373,7 +374,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

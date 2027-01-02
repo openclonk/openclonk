@@ -33,35 +33,36 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Set zoom to full map size.
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	GetPlayer(plr)->SetFoW(false);
+	player_ref->SetFoW(false);
 	
 	// All players belong to the first team.
 	// The second team only exists for testing.
-	GetPlayer(plr)->SetTeam(1);
+	player_ref->SetTeam(1);
 		
 	// Initialize script player.
-	if (GetPlayer(plr).Type == C4PT_Script)
+	if (player_ref.Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_plr == nil)
 			script_plr = plr;
 		// No crew needed.
-		GetPlayer(plr)->GetCrew(0)->RemoveObject();
+		player_ref->GetCrew(0)->RemoveObject();
 		return;
 	}	
 	
 	// Move player to the start of the scenario.
-	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 150);
+	player_ref->GetCrew(0)->SetPosition(120, 150);
 	
 	// Some knowledge to construct a flagpole.
-	GetPlayer(plr)->GetCrew(0)->CreateContents(Hammer);
-	SetPlrKnowledge(plr, Flagpole);
+	player_ref->GetCrew(0)->CreateContents(Hammer);
+	player_ref->GiveKnowledge(Flagpole);
 	
 	// Add test control effect.
 	test = CreateEffect(IntTestControl, 100, 2);
@@ -71,10 +72,11 @@ protected func InitializePlayer(int plr)
 	return;
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Remove script player.
-	if (GetPlayer(plr).Type == C4PT_Script)
+	if (player_ref.Type == C4PT_Script)
 	{
 		if (plr == script_plr)
 			script_plr = nil;
@@ -96,7 +98,7 @@ global func LaunchTest(int nr)
 		test = CreateEffect(IntTestControl, 100, 2);
 		test.testnr = nr;
 		test.launched = false;
-		test.plr = GetPlayerByIndex(0, C4PT_User);
+		test.plr = GetPlayerIDByIndex(0, C4PT_User);
 		return;
 	}
 	// Finish the currently running test.

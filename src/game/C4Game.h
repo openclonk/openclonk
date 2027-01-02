@@ -319,13 +319,9 @@ public:
 	std::unique_ptr<C4Value> SavedScriptGuiValue;
 protected:
 	void Default();
-	void InitInEarth();
-	void InitVegetation();
-	void InitAnimals();
 	void InitGoals();
 	void InitRules();
 	void InitValueOverloads();
-	void InitEnvironment();
 	void CloseScenario();
 	void DeleteObjects(bool delete_inactive);
 	void PrepareRenderInterpolation();
@@ -352,8 +348,8 @@ protected:
 	bool InitDefs();
 	bool InitMaterialTexture();
 	bool GameOverCheck();
-	bool PlaceInEarth(C4ID id);
 public:
+	bool PlaceInEarth(C4ID id);
 	void CompileFunc(StdCompiler *compiler, CompileSettings settings, C4ValueNumbers *);
 	bool SaveData(C4Group &group, bool save_section, bool save_exact, bool save_sync, C4ValueNumbers *);
 protected:

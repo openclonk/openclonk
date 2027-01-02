@@ -127,7 +127,7 @@ private func ExecuteBomber(effect fx)
 		fx.Target->DoEnergy(5 - fx.Target->GetEnergy());
 		// Boom!
 		fx.weapon.TimeToExplode = 10;
-		fx.weapon->Incinerate(100, fx.Target->GetController());
+		fx.weapon->Incinerate(100, fx.Target->GetControllerID());
 	}
 	else
 	{

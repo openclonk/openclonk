@@ -47,12 +47,13 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
-	GetPlayer(plr)->SetFoW(false);
+	player->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
+	player->SetFoW(false);
 	
 	// First player inits the base.
 	if (!first_plr_init)
@@ -60,28 +61,28 @@ protected func InitializePlayer(int plr)
 		InitBase(plr, 4 - SCENPAR_Difficulty);
 		first_plr_init = true;
 		// Give only the first joined player some wealth.
-		SetWealth(plr, 150 - 50 * SCENPAR_Difficulty);
+		player->SetWealth(150 - 50 * SCENPAR_Difficulty);
 	}
 	
 	// Position and materials for the crew.
 	var crew;
-	for (var i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (var i = 0; crew = player->GetCrew(i); ++i)
 	{
 		crew->SetPosition(20 + Random(32), 160 - 10);
 		crew->CreateContents(Shovel);
 	}
 	
 	// Give the player basic and pumping knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerWeaponryKnowledge(plr);
-	GivePlayerAdvancedKnowledge(plr);
-	GivePlayerFarmingKnowledge(plr);
-	RemovePlayerSpecificKnowledge(plr, [WindGenerator]);	
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveWeaponryKnowledge();
+	player->GiveAdvancedKnowledge();
+	player->GiveFarmingKnowledge();
+	player->RemoveKnowledge([WindGenerator]);
 	
 	// Give the player the elementary base materials.
-	GivePlayerElementaryBaseMaterial(plr);
-	GivePlayerToolsBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
+	player->GiveToolsBaseMaterial();
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -221,3 +222,7 @@ private func InitAnimals(int map_size, int difficulty)
 		Bat->Place((difficulty - 1) * 12, Shape->Rectangle(2 * wdt / 3, 0, wdt / 3, hgt));
 	return;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

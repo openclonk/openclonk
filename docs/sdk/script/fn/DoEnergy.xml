@@ -7,7 +7,7 @@
     <title>DoEnergy</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>void</rtype>
       <params>
@@ -29,14 +29,15 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>caused_by</name>
-          <desc>Number of the player who has caused the damage.</desc>
+          <desc>Player who caused the damage. A player ID is also accepted.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Adjusts the energy value of an object. Energy signifies life energy in living beings.</desc>
+    <remark>Prior to 9.0 OC <code>caused_by</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code><funclink>GetCursor</funclink>(0)-&gt;DoEnergy(1);</code>

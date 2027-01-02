@@ -179,7 +179,7 @@ public func OpenKeypadMenu(object clonk)
 	// This object functions as menu target and for visibility.
 	menu_target = CreateContents(Dummy);
 	menu_target.Visibility = VIS_Owner;
-	menu_target->SetOwner(clonk->GetOwner());
+	menu_target->SetOwner(clonk->GetOwnerID());
 	menu_controller = clonk;
 	
 	// Make the room/credits menu.
@@ -309,7 +309,7 @@ public func UpdateMenuCode(string digit_pressed)
 		// Remove last digit or symbol.
 		if (GetType(code) == C4V_String)
 			code = TakeString(code, 0, GetLength(code) - 1);
-		Sound("UI::Click?", {player = menu_controller->GetOwner()});
+		Sound("UI::Click?", {player = menu_controller->GetOwnerID()});
 	}
 	else
 	{
@@ -319,11 +319,11 @@ public func UpdateMenuCode(string digit_pressed)
 				code = Format("%s", digit_pressed);
 			else
 				code = Format("%s%s", code, digit_pressed);
-			Sound("UI::Tick", {player = menu_controller->GetOwner()});
+			Sound("UI::Tick", {player = menu_controller->GetOwnerID()});
 		}
 		else
 		{
-			Sound("UI::Click?", {player = menu_controller->GetOwner()});
+			Sound("UI::Click?", {player = menu_controller->GetOwnerID()});
 		}		
 	}
 	menu.code.value.Text = CodeToDisplay(code);
@@ -351,7 +351,7 @@ private func CodeToDisplay(string code)
 public func ClearMenuCode()
 {
 	code = nil;
-	Sound("UI::Click?", {player = menu_controller->GetOwner()});
+	Sound("UI::Click?", {player = menu_controller->GetOwnerID()});
 	menu.code.value.Text = code;
 	GuiUpdate(menu.code.value, menu_id, menu.code.value.ID, this);
 	return;
@@ -365,7 +365,7 @@ public func EnterKeypadCode()
 		code = nil;
 		menu.code.value.Text = "$MsgCodeReset$";
 		menu_controller.code_reset_state = nil;
-		Sound("UI::Confirmed", {player = menu_controller->GetOwner()});
+		Sound("UI::Confirmed", {player = menu_controller->GetOwnerID()});
 		menu.code.text.Text = "$MsgEnterCode$";
 		GuiUpdate(menu.code.text, menu_id, menu.code.text.ID, this);
 	}
@@ -375,12 +375,12 @@ public func EnterKeypadCode()
 		{
 			code = nil;
 			menu.code.value.Text = "$MsgNoCode$";
-			Sound("UI::Error", {player = menu_controller->GetOwner()});
+			Sound("UI::Error", {player = menu_controller->GetOwnerID()});
 		}
 		else if (correct_code == code || correct_code_hashed == Crypto->ComputeHash(code))
 		{
 			code = nil;
-			Sound("UI::Confirmed", {player = menu_controller->GetOwner()});
+			Sound("UI::Confirmed", {player = menu_controller->GetOwnerID()});
 			if (menu_controller.code_reset_state == "confirm")
 			{
 				menu.code.value.Text = "$MsgCodeConfirmed$";
@@ -399,7 +399,7 @@ public func EnterKeypadCode()
 		{
 			code = nil;
 			menu.code.value.Text = "$MsgWrongCode$";
-			Sound("UI::Error", {player = menu_controller->GetOwner()});
+			Sound("UI::Error", {player = menu_controller->GetOwnerID()});
 			// Execute the wrong code trigger.
 			OnWrongCodeEntered(menu_controller);
 		}
@@ -429,14 +429,14 @@ public func ResetKeypadCode()
 		menu.code.text.Text = "$MsgEnterCode$";
 		GuiUpdate(menu.code.text, menu_id, menu.code.text.ID, this);
 	}
-	Sound("UI::Tick", {player = menu_controller->GetOwner()});
+	Sound("UI::Tick", {player = menu_controller->GetOwnerID()});
 	return;
 }
 
 public func CloseKeypadMenu()
 {
 	// Close the menu and inform the controller.
-	Sound("UI::Close", {player = menu_controller->GetOwner()});
+	Sound("UI::Close", {player = menu_controller->GetOwnerID()});
 	GuiClose(menu_id, nil, this);
 	menu_target->RemoveObject();
 	menu_target = nil;

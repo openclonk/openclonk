@@ -21,10 +21,10 @@ public func Intro_Start(array start, array finish)
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Set);
-	var crew = GetPlayer(plr)->GetCrew(0);
+	plr->SetZoomByViewRange(300, nil, PLRZOOM_Set);
+	var crew = plr->GetCrew(0);
 	crew->SetPosition(crew->GetX() + RandomX(-10, 10), crew->GetY());
 	return;
 }

@@ -22,7 +22,7 @@ func Hit()
 // Colour by owner
 func Entrance(object container)
 {
-	if (container->GetOwner() != NO_OWNER) SetColor(((GetPlayer(container->GetOwner()) && GetPlayer(container->GetOwner())->GetColor()) ?? 0));
+	if (container->GetOwnerID() != NO_OWNER) SetColor(((container->GetOwner() && container->GetOwner()->GetColor()) ?? 0));
 }
 
 

@@ -36,12 +36,13 @@ func Initialize()
 	InitWaveData();
 }
 
-func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
+func InitializePlayer(proplist player, int iX, int iY, proplist iTeam_ref)
 {
-	if (GetPlayer(plr).Type != C4PT_User) return;
+	var plr = player.ID;
+	if (player.Type != C4PT_User) return;
 
-	if (g_lost) { GetPlayer(plr)->Eliminate(); return; } // no post-elimination join
-	SetWealth(plr, 50);
+	if (g_lost) { player->Eliminate(); return; } // no post-elimination join
+	player->SetWealth(50);
 	if (!g_relaunchs)
 	{
 		g_relaunchs = [];
@@ -57,19 +58,20 @@ func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
 
 	CreateObject(Homebase, 0, 0, plr);
 
-	SetPlayerZoomByViewRange(plr, 1200, 0, PLRZOOM_LimitMax);
+	player->SetZoomByViewRange(1200, 0, PLRZOOM_LimitMax);
 
-	//DoWealth(plr, 10000000);
+	//player->DoWealth(10000000);
 
-	JoinPlayer(plr);
+	JoinPlayer(player);
 	if (!g_wave) StartGame();
 }
 
-func RemovePlayer(int plr)
+func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
 	// Split player's wealth among the remaining players
-	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, GetWealth(plr));
+	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, player_ref->GetWealth());
 }
 
 private func TransferInventory(object from, object to)
@@ -85,20 +87,20 @@ private func TransferInventory(object from, object to)
 	return to->GrabContents(from);
 }
 
-func JoinPlayer(plr, prev_clonk)
+func JoinPlayer(proplist player, prev_clonk)
 {
 	var x = 991, y = 970;
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(x, y-10);
 	}
 	else
 	{
-		clonk = CreateObjectAbove(Clonk, x, y, plr);
-		clonk->MakeCrewMember(plr);
+		clonk = CreateObjectAbove(Clonk, x, y, player);
+		clonk->MakeCrewMember(player);
 	}
-	GetPlayer(plr)->SetCursor(clonk);
+	player->SetCursor(clonk);
 	clonk->DoEnergy(1000);
 	// contents
 	clonk.MaxContentsCount = 1;
@@ -114,7 +116,7 @@ func JoinPlayer(plr, prev_clonk)
 	// Make this work under the friendly fire rule.
 	for (var obj in [g_windgen1, g_windgen2, g_windgen3, g_windmill])
 		if (obj)
-			obj->SetOwner(plr);
+			obj->SetOwner(player);
 }
 
 // Enter all buyable things into the homebase
@@ -147,27 +149,26 @@ func FillHomebase(object homebase)
 }
 
 // Clonk death callback
-func OnClonkDeath(clonk, killed_by)
+func OnClonkDeath(clonk, proplist killer)
 {
 	// Player died?
 	if (!clonk) return;
-	var plr = clonk->GetOwner();
-	var player = GetPlayer(plr);
+	var player = clonk->GetOwner();
 	if (player && player.Type == C4PT_User)
 	{
 		// Relaunch count
-		if (!g_relaunchs[plr])
+		if (!g_relaunchs[player.ID])
 		{
-			Log("$MsgOutOfRelaunchs$", GetTaggedPlayerName(plr));
-			Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
-			GetPlayer(plr)->Eliminate();
+			Log("$MsgOutOfRelaunchs$", player->GetTaggedName());
+			Scoreboard->SetPlayerData(player.ID, "relaunchs", Icon_Cancel);
+			player->Eliminate();
 			return false;
 		}
 		// Relaunch count
-		--g_relaunchs[plr];
-		Scoreboard->SetPlayerData(plr, "relaunchs", g_relaunchs[plr]);
-		Log("$MsgRelaunch$", GetTaggedPlayerName(plr));
-		JoinPlayer(plr, clonk);
+		--g_relaunchs[player.ID];
+		Scoreboard->SetPlayerData(player.ID, "relaunchs", g_relaunchs[player.ID]);
+		Log("$MsgRelaunch$", player->GetTaggedName());
+		JoinPlayer(player, clonk);
 	}
 	else
 	{
@@ -186,10 +187,10 @@ func OnClonkDeath(clonk, killed_by)
 		{
 			g_spawned_enemies[i] = nil;
 			// Kill bounty
-			if (killed_by>=0)
+			if (killer)
 			{
-				Scoreboard->SetPlayerData(killed_by, "score", ++g_scores[killed_by]);
-				DoWealth(killed_by, clonk.Bounty);
+				Scoreboard->SetPlayerData(killer.ID, "score", ++g_scores[killer.ID]);
+				killer->DoWealth(clonk.Bounty);
 			}
 			else
 			{
@@ -237,7 +238,7 @@ public func WindmillDown(object windmill)
 	{
 		// Fail!
 		var i = GetPlayerCount(C4PT_User);
-		while (i--) GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
+		while (i--) GetPlayerByIndex(i, C4PT_User)->Eliminate();
 		g_lost = true;
 		ScheduleCall(nil, Global.GameOver, 50, 1);
 	}
@@ -264,7 +265,7 @@ public func DoWealthForAll(int amount)
 {
 	// Add wealth to all players
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
-		DoWealth(GetPlayerByIndex(iplr, C4PT_User), amount);
+		GetPlayerByIndex(iplr, C4PT_User)->DoWealth(amount);
 	return true;
 }
 
@@ -316,7 +317,7 @@ func CreateArrowForPlayers(int x, int y)
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); i++)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var cursor = GetPlayer(plr)->GetCursor();
 		if (!cursor) continue;
 		var arrow = CreateObject(GUI_GoalArrow, cursor->GetX(), cursor->GetY(), plr);

@@ -27,7 +27,7 @@ public func ExecuteAttackMessage(effect fx)
 		return true;
 	// Find other AI enemies that attack together.
 	var group_cnt = 0;
-	for (var clonk in fx.Target->FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(40), Find_Owner(fx.Target->GetOwner())))
+	for (var clonk in fx.Target->FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(40), Find_Owner(fx.Target->GetOwnerID())))
 	{
 		var ai = clonk->~GetAI();
 		if (!ai)

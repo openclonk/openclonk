@@ -86,16 +86,16 @@ private func MapBottomFix()
 	return;
 }
 
-protected func InitializePlayer(int player)
+protected func InitializePlayer(proplist player)
 {
-	GetPlayer(player)->SetTeam(1);
+	player->SetTeam(1);
 	return;
 }
 
 // Callback from parkour goal: give the player useful tools on respawn.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	clonk->CreateContents(Shovel);
 	clonk->CreateContents(Loam);
 	clonk->CreateContents(Dynamite);
@@ -112,3 +112,12 @@ global func FxSnowfallTimer(object target, effect, int timer)
 // This scenario has day and night but no celestial objects.
 public func HasNoCelestials() { return true; }
 
+protected func InitializeScenarioEnvironment()
+{
+	var vegetation = [Tree_Coniferous];
+	for (var i = LandscapeWidth() / 50 * 100 / 100; i > 0; --i)
+		PlaceVegetation(vegetation[Random(GetLength(vegetation))], 0, 0, LandscapeWidth(), LandscapeHeight(), -1);
+	var inearth = [Rock, Nugget, Dynamite, Dynamite, Loam, Loam, Firestone];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 40 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+}

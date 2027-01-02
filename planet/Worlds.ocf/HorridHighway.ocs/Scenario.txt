@@ -8,18 +8,6 @@ Difficulty=110
 Definition1=Objects.ocd
 Definition2=Decoration.ocd
 
-[Player1]
-Crew=Clonk=2
-
-[Player2]
-Crew=Clonk=2
-
-[Player3]
-Crew=Clonk=2
-
-[Player4]
-Crew=Clonk=2
-
 [Landscape]
 Sky=Clouds1
 TopOpen=1
@@ -30,4 +18,3 @@ Climate=0
 StartSeason=0
 YearSpeed=0
 Wind=0,100,-100,100
-

@@ -53,42 +53,43 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Zoom range.
-	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_Set);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	player->SetViewLocked(true);
 	
 	// Position and materials.
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player->GetCrew(i); ++i)
 	{
 		crew->SetPosition(100, LandscapeHeight() / 2 - 10);
 		crew->CreateContents(Shovel);
 	}
 	
 	// Give the player its knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerFarmingKnowledge(plr);
-	GivePlayerWeaponryKnowledge(plr);
-	GivePlayerArtilleryKnowledge(plr);
-	GivePlayerAdvancedKnowledge(plr);
-	GivePlayerAirKnowledge(plr);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveFarmingKnowledge();
+	player->GiveWeaponryKnowledge();
+	player->GiveArtilleryKnowledge();
+	player->GiveAdvancedKnowledge();
+	player->GiveAirKnowledge();
 	
 	// Give the player its base materials.
-	GivePlayerElementaryBaseMaterial(plr);
-	GivePlayerToolsBaseMaterial(plr);
-	GivePlayerBaseMaterial(plr, [[Dynamite, 20, 10]]);
+	player->GiveElementaryBaseMaterial();
+	player->GiveToolsBaseMaterial();
+	player->GiveSpecificBaseMaterial([[Dynamite, 20, 10]]);
 	
 	// Claim ownership of structures, last player who joins owns all the flags.
 	for (var structure in FindObjects(Find_Or(Find_Category(C4D_Structure), Find_Func("IsFlagpole"))))
 		structure->SetOwner(plr);
 		
 	// Ensure mimimum player wealth.
-	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - GetWealth(plr));
-	DoWealth(plr, add_wealth);	
+	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player->GetWealth());
+	player->DoWealth(add_wealth);
 		
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -323,3 +324,6 @@ static const FxControlMeteors = new Effect
 	}
 };
 
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

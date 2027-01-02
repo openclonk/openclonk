@@ -178,7 +178,7 @@ func FireWeapon(object clonk, int angle)
 
 	shot->LaunchProjectile(angle, 0, shooting_strength, IX, IY);
 	shot->~Fuse(true);
-	shot->SetController(clonk->GetController());
+	shot->SetController(clonk->GetControllerID());
 
 	loaded = false;
 	// Reset transformation to indicate empty grenade launcher.

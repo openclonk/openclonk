@@ -5,7 +5,7 @@
 	@author Sven2
 */
 
-public func Damage(int change, int cause, int cause_plr)
+public func Damage(int change, int cause, proplist cause_plr_ref)
 {
 	// Only do stuff if the object has the HitPoints property.
 	if (this && this.HitPoints != nil)
@@ -14,5 +14,5 @@ public func Damage(int change, int cause, int cause_plr)
 			// Destruction callback is made by the engine.
 			return RemoveObject();
 		}
-	return _inherited(change, cause, cause_plr, ...);
+	return _inherited(change, cause, cause_plr_ref, ...);
 }

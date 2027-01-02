@@ -71,15 +71,15 @@ protected func Initialize()
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
 	// Set player zoom to maximally the landscape height.
-	SetPlayerZoomByViewRange(plr, nil, LandscapeHeight(), PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(nil, LandscapeHeight(), PLRZOOM_LimitMax);
 	// Set player zoom to minimally the half the landscape width.
-	SetPlayerZoomByViewRange(plr, LandscapeWidth() / 2, nil, PLRZOOM_LimitMin);
+	player_ref->SetZoomByViewRange(LandscapeWidth() / 2, nil, PLRZOOM_LimitMin);
 	// Set player zoom to be standard the landscape width.
-	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
-	GetPlayer(plr)->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
+	player_ref->SetViewLocked(true);
 	return;
 }
 

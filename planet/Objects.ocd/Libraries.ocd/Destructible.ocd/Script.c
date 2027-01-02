@@ -17,9 +17,10 @@ local HitPoints = 0;
 // Don't override!
 local lib_destructible_is_damaged = false;
 
-public func Damage(int change, int cause, int by_player)
+public func Damage(int change, int cause, proplist by_player_ref)
 {
-	_inherited(change, cause, by_player, ...);
+	var by_player = (by_player_ref && by_player_ref.ID) ?? NO_OWNER;
+	_inherited(change, cause, by_player_ref, ...);
 
 	// You shouldn't remove the object in Damage when using this library, but better check
 	if (!this) return;
@@ -78,7 +79,7 @@ public func Damage(int change, int cause, int by_player)
 		// Toss around some fragments with particles attached.
 		for (var i = 0; i < 6; i++)
 		{
-			var fragment = CreateObject(DestructibleFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwner());
+			var fragment = CreateObject(DestructibleFragment, RandomX(-4, 4), RandomX(-4, 4), GetOwnerID());
 			var speed = RandomX(40, 60);
 			var angle = Random(360);
 			var dx = Cos(angle, speed);

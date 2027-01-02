@@ -142,7 +142,7 @@ global func Split2Components()
 	for (var i = 0, component_id; component_id = GetComponent(nil, i); ++i)
 		for (var j = 0; j < GetComponent(component_id); ++j)
 		{
-			var component = CreateObjectAbove(component_id, nil, nil, GetOwner());
+			var component = CreateObjectAbove(component_id, nil, nil, GetOwnerID());
 			if (OnFire()) component->Incinerate();
 			if (!container || !component->Enter(container))
 			{

@@ -9,12 +9,13 @@ func Intro_Start(object hero)
 	return ScheduleNext(5);
 }
 
-func Intro_JoinPlayer(int plr)
+func Intro_JoinPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	// early joiners drop from the sky
 	if (this.seq_progress < 4)
 	{
-		var crew = GetPlayer(plr)->GetCrew(0);
+		var crew = plr_ref->GetCrew(0);
 		if (!this.hero) this.hero = crew;
 		var x = 300, y = 20; // 328
 		if (crew != this.hero) x += plr*15 + Random(10);

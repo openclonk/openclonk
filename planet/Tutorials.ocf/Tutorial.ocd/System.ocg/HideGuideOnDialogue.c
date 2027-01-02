@@ -6,7 +6,7 @@ public func Interact(object clonk)
 {
 	if (!dlg_interact || !dlg_name)
 		return inherited(clonk, ...);
-	var guide = FindObject(Find_ID(TutorialGuide), Find_Owner(clonk->GetOwner()));
+	var guide = FindObject(Find_ID(TutorialGuide), Find_Owner(clonk->GetOwnerID()));
 	if (!guide)
 		return inherited(clonk, ...);
 	if (dlg_status == DLG_Status_Stop)

@@ -322,6 +322,7 @@ C4StringTable::C4StringTable()
 	P[P_Function] = "Function";
 	P[P_Translate] = "Translate";
 	P[P_CrewSkin] = "CrewSkin";
+	P[P_RequireCrew] = "RequireCrew";
 	P[P_ExtraID] = "ExtraID";
 	P[P_InitialScore] = "InitialScore";
 	P[P_Score] = "Score";

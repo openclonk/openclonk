@@ -144,10 +144,11 @@ private func InitAI()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(60, 494);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
 	effect.to_x = 60;
@@ -163,8 +164,8 @@ protected func InitializePlayer(int plr)
 		flag->SetOwner(plr);
 	
 	// Knowledge to construct bow and arrow.
-	SetPlrKnowledge(plr, Bow);
-	SetPlrKnowledge(plr, Arrow);
+	player_ref->GiveKnowledge(Bow);
+	player_ref->GiveKnowledge(Arrow);
 	
 	// Add an interaction to call the airship.
 	Helper_CallAirship->Create(clonk, Dialogue->FindByName("Pilot")->GetDialogueTarget(), FindObject(Find_ID(Airship)));
@@ -174,14 +175,14 @@ protected func InitializePlayer(int plr)
 	track_goal.plr = plr;
 
 	// Standard player zoom for tutorials, player is not allowed to zoom in/out.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
 	
 	// Determine player movement keys.
-	var interact_prev = GetPlayer(plr)->GetControlAssignment(CON_InteractNext_Right, true, true);
-	var interact_next = GetPlayer(plr)->GetControlAssignment(CON_InteractNext_Left, true, true);
-	var interact_cycle = GetPlayer(plr)->GetControlAssignment(CON_InteractNext_CycleObject, true, true);
-	var interact_cancel = GetPlayer(plr)->GetControlAssignment(CON_InteractNext_Stop, true, true);
+	var interact_prev = player_ref->GetControlAssignment(CON_InteractNext_Right, true, true);
+	var interact_next = player_ref->GetControlAssignment(CON_InteractNext_Left, true, true);
+	var interact_cycle = player_ref->GetControlAssignment(CON_InteractNext_CycleObject, true, true);
+	var interact_cancel = player_ref->GetControlAssignment(CON_InteractNext_Stop, true, true);
 	
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObjectAbove(TutorialGuide, 0, 0, plr);
@@ -197,7 +198,7 @@ protected func InitializePlayer(int plr)
 
 global func FxTrackGoalTimer(object target, proplist effect, int time)
 {
-	if (GetWealth(effect.plr) >= 250)
+	if (GetPlayer(effect.plr)->GetWealth() >= 250)
 	{
 		var outro = AddEffect("GoalOutro", target, 100, 5);
 		outro.plr = effect.plr;
@@ -287,7 +288,7 @@ global func FxTutorialAirshipParkedTimer(object target, proplist effect, int tim
 	var airship = FindObject(Find_ID(Airship), Find_Distance(30, 688, 200));
 	if (clonk && airship)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var left = GetPlayer(plr)->GetControlAssignment(CON_Left, true, true);
 		var right = GetPlayer(plr)->GetControlAssignment(CON_Right, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialLadderJump$", left, right));
@@ -321,7 +322,7 @@ global func FxTutorialCollectGemsTimer(object target, proplist effect, int timer
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show airship parking space.
 	if (index == 2)
@@ -332,7 +333,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;
@@ -365,7 +366,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 			to_y = airship->GetY();
 		}
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

@@ -1,0 +1,6 @@
+[Head]
+Title=Unowned player references
+Version=9,0
+
+[Definitions]
+Definition1=Objects.ocd

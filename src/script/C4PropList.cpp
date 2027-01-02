@@ -654,7 +654,11 @@ void C4PropList::AppendDataString(std::string * out, const char * delim, int dep
 		if (has_elements) DataString += delim;
 		DataString += (*p)->Key->GetData();
 		DataString += " = ";
-		DataString += (*p)->Value.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
+		// Team entries enumerate property names, but their values (including
+		// the restored Data table) are supplied by the live team.
+		C4Value live;
+		const auto &value = IsTeam() && GetPropertyByS((*p)->Key, &live) ? live : (*p)->Value;
+		DataString += value.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
 		has_elements = true;
 	}
 }

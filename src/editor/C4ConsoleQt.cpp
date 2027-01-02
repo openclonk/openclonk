@@ -207,13 +207,13 @@ bool C4ConsoleGUI::FileSelect(std::string *sFilename, const char * szFilter, uin
 void C4ConsoleGUI::AddMenuItemForPlayer(C4Player  *player, const std::string &player_text)
 {
 	// Add "new viewport for X" to window menu
-	if (Active) state->AddPlayerViewportMenuItem(player->Number, player_text.c_str());
+	if (Active) state->AddPlayerViewportMenuItem(player->ID, player_text.c_str());
 }
 
 void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player *player, const std::string &player_text, bool enabled)
 {
 	// Add "kick X" to player menu
-	if (Active) state->AddKickPlayerMenuItem(player->Number, player_text.c_str(), enabled);
+	if (Active) state->AddKickPlayerMenuItem(player->ID, player_text.c_str(), enabled);
 }
 
 void C4ConsoleGUI::ClearViewportMenu()

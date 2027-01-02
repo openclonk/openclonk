@@ -147,7 +147,7 @@ public func RedrawFlagRadius()
 		}
 		if (!marker)
 		{
-			marker = CreateObject(GetFlagMarkerID(), 0, 0, GetOwner());
+			marker = CreateObject(GetFlagMarkerID(), 0, 0, GetOwnerID());
 			lib_flag.range_markers[marker_index] = marker;
 			marker->SetR(Angle(0, 0, x, y));
 		}
@@ -193,7 +193,7 @@ private func RefreshOwnershipOfSurrounding()
 	for (var obj in FindObjects(Find_Distance(lib_flag.radius), Find_Func("CanBeOwned")))
 	{
 		var owner = GetOwnerOfPosition(AbsX(obj->GetX()), AbsY(obj->GetY()));
-		if (obj->GetOwner() == owner)
+		if (obj->GetOwnerID() == owner)
 			continue;
 		obj->SetOwner(owner);
 	}
@@ -278,7 +278,7 @@ public func FindFlagsInRadius(object center_object, int radius, int owner)
 	{
 		for (var flag in LIB_FLAG_FlagList)
 		{
-			if (!IsAllied(flag->GetOwner(), owner)) 
+			if (!IsAllied(flag->GetOwner(), GetPlayer(owner)))
 				continue;
 			if (flag == center_object) 
 				continue;
@@ -304,7 +304,7 @@ public func RefreshLinkedFlags()
 		
 	// Construct a list fo currently linked flags (to this flag).
 	var current_linked_flags = [];
-	var owner = GetOwner();
+	var owner = GetOwnerID();
 	// Do this by iterating over all directly linked flags and go outward from this flag.
 	var iterate_flags = [this];
 	// Once the list of iterated flags is empty we are done.
@@ -324,7 +324,7 @@ public func RefreshLinkedFlags()
 				if (!flag)
 					continue;				
 				// A new connected flag must be allied.
-				if (!IsAllied(flag->GetOwner(), owner)) 
+				if (!IsAllied(flag->GetOwner(), GetPlayer(owner)))
 					continue;
 				// And must not be an already found flag or this flag.
 				if (GetIndexOf(current_linked_flags, flag) != -1 || flag == this) 
@@ -369,7 +369,7 @@ public func CopyLinkedFlags(object from, array flaglist)
 }
 
 // Engine callback: owner of the flag has changed.
-protected func OnOwnerChanged(int new_owner, int old_owner)
+protected func OnOwnerChanged(proplist new_owner, proplist old_owner)
 {
 	// Debugging logs.
 	//Log("FLAG - OnOwnerChanged(): flag = %v, new_owner = %d, old_owner = %d", this, new_owner, old_owner);
@@ -391,7 +391,7 @@ protected func OnOwnerChanged(int new_owner, int old_owner)
 }
 
 // Engine callback: a player has changed its hostility.
-protected func OnHostilityChange(int player1, int player2, bool hostile, bool old_hostility)
+protected func OnHostilityChange(proplist player1, proplist player2, bool hostile, bool old_hostility)
 {
 	// Debugging logs.
 	//Log("FLAG - OnHostilityChange(): flag = %v, player1 = %d, player2 = %d, hostile = %v, old_hostility = %v", this, player1, player2, hostile, old_hostility);
@@ -405,8 +405,10 @@ protected func OnHostilityChange(int player1, int player2, bool hostile, bool ol
 }
 
 // Engine callback: a player has switched its team.
-protected func OnTeamSwitch(int player, int new_team, int old_team)
+protected func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist old_team_ref)
 {
+	var new_team = (new_team_ref && new_team_ref.ID) ?? 0;
+	var old_team = (old_team_ref && old_team_ref.ID) ?? 0;
 	// Debugging logs.
 	//Log("FLAG - OnTeamSwitch(): flag = %v, player = %d, new_team = %d, old_team = %d", this, player, new_team, old_team);
 	// Redraw radiuses of all flags.
@@ -415,7 +417,7 @@ protected func OnTeamSwitch(int player, int new_team, int old_team)
 	RefreshOwnershipOfSurrounding();
 	// Linked flags - refresh links for this flag.
 	RefreshLinkedFlags();		
-	return _inherited(player, new_team, old_team, ...);
+	return _inherited(player_ref, new_team_ref, old_team_ref, ...);
 }
 
 
@@ -425,7 +427,7 @@ protected func OnTeamSwitch(int player, int new_team, int old_team)
 public func CreateConstructionPreview(object constructing_clonk)
 {
 	// Return the specific previewer for the flag.
-	return CreateObjectAbove(Library_Flag_ConstructionPreviewer, WorldDeltaX(GetX(), constructing_clonk->GetX()), WorldDeltaY(GetY(), constructing_clonk->GetY()), constructing_clonk->GetOwner());
+	return CreateObjectAbove(Library_Flag_ConstructionPreviewer, WorldDeltaX(GetX(), constructing_clonk->GetX()), WorldDeltaY(GetY(), constructing_clonk->GetY()), constructing_clonk->GetOwnerID());
 }
 
 
@@ -492,7 +494,7 @@ private func LogFlags()
 {
 	for (var flag in LIB_FLAG_FlagList)
 	{
-		Log("FLAG - State for flag (%v): owner = %d, con_time = %d, radius = %d, power_network = %v", flag, flag->GetOwner(), flag->GetFlagConstructionTime(), flag->GetFlagRadius(), flag->GetPowerHelper());
+		Log("FLAG - State for flag (%v): owner = %d, con_time = %d, radius = %d, power_network = %v", flag, flag->GetOwnerID(), flag->GetFlagConstructionTime(), flag->GetFlagRadius(), flag->GetPowerHelper());
 		Log("\tlinked flags = %v", flag->GetLinkedFlags());
 	}
 	return;

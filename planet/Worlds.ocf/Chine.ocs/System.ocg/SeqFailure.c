@@ -7,9 +7,9 @@ public func Failure_Start()
 	return ScheduleNext(4);
 }
 
-public func Failure_JoinPlayer(int plr)
+public func Failure_JoinPlayer(proplist plr)
 {
-	SetPlayerZoomByViewRange(plr, 200, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
+	plr->SetZoomByViewRange(200, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
 	return;
 }
 
@@ -17,7 +17,7 @@ public func Failure_1()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew0 = GetPlayer(plr)->GetCrew(0);
 		if (!crew0)
 			continue;
@@ -31,7 +31,7 @@ public func Failure_2()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew0 = GetPlayer(plr)->GetCrew(0);
 		if (!crew0)
 			continue;
@@ -45,7 +45,7 @@ public func Failure_3()
 {
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var crew0 = GetPlayer(plr)->GetCrew(0);
 		if (!crew0)
 			continue;
@@ -64,6 +64,6 @@ public func Failure_Stop()
 {
 	// Eliminate all players.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
-		GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
+		GetPlayerByIndex(i, C4PT_User)->Eliminate();
 	return true;
 }

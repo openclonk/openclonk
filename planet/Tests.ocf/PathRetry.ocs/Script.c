@@ -17,9 +17,9 @@ func Initialize()
 		FatalError("Expected a detour that requires search level 2");
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(100, 1050);
 	crew->SetCommand("MoveTo", nil, 500, 1050, nil, C4CMD_MoveTo_NoPosAdjust);
 	ScheduleCall(nil, Scenario.CheckRoute, 30, 1, crew, false);

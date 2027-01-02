@@ -12,9 +12,9 @@
 	 * SetInitialRelaunch(bool on): whether a relaunch on round start is done [default true].
 	The active relaunch rule can be obtained by the global function GetRelaunchRule(). The rule also
 	keeps track of player's actual number of relaunches which can be modified and accessed by:
-	 * SetPlayerRelaunchCount(int plr, int value): set player relaunch count.
-	 * GetPlayerRelaunchCount(int plr): get player relaunch count.
-	 * DoPlayerRelaunchCount(int plr, int value): add to player relaunch count.
+	 * SetPlayerRelaunchCount(proplist player, int value): set player relaunch count.
+	 * GetPlayerRelaunchCount(proplist player): get player relaunch count.
+	 * DoPlayerRelaunchCount(proplist player, int value): add to player relaunch count.
 	 * HasUnlimitedRelaunches(): whether the players have infinite relaunches.
 	 
 	@author Maikel, Sven2, Fulgen
@@ -162,16 +162,17 @@ local clonk_type = Clonk;
 
 /*-- Rule Code --*/
 
-public func Activate(int plr)
+public func Activate(proplist player)
 {
+	if (!player) return;
 	// Only restart player if enabled unless this is a definition call.
 	if (this != Rule_Relaunch && !allow_restart_player)
-		return MessageWindow(this.Description, plr);
+		return MessageWindow(this.Description, player);
 	// Notify scenario and stop execution if handled by scenario.
-	if (GameCall("OnPlayerActivatedRestart", plr))
+	if (GameCall("OnPlayerActivatedRestart", player))
 		return;
 	// Remove the player's clonk, including contents.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player->GetCrew(0);
 	if (clonk && clonk->GetCrewEnabled())
 	{
 		clonk->Kill(clonk, true);
@@ -212,47 +213,46 @@ private func CheckDescription()
 	return true;
 }
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player)
 {
-	_inherited(plr, ...);
-	relaunches[plr] = default_relaunch_count;
+	_inherited(player, ...);
+	relaunches[player.ID] = default_relaunch_count;
 	// Check if relaunch is needed.
 	if (!initial_relaunch || !perform_restart)
 		return;	
 	// Scenario script and goals callbacks.
-	GameCallEx("OnPlayerRelaunchCountChanged", plr);
-	if (GameCall("OnPlayerRelaunch", plr, false))
+	GameCallEx("OnPlayerRelaunchCountChanged", player);
+	if (GameCall("OnPlayerRelaunch", player, false))
 		return;
-	return DoRelaunch(plr, nil, nil, true);
+	return DoRelaunch(player, nil, nil, true);
 }
 
-public func OnClonkDeath(object clonk, int killer)
+public func OnClonkDeath(object clonk, proplist killer)
 {
 	if (!clonk || !perform_restart)
 		return;
-	var plr = clonk->GetOwner();
-	var player = GetPlayer(plr);
+	var player = clonk->GetOwner();
 	if (!player || (!respawn_script_players && player.Type == C4PT_Script)) return;
 	
 	if (default_relaunch_count != nil)
 	{
-		relaunches[plr]--;
-		if (relaunches[plr] < 0)
+		relaunches[player.ID]--;
+		if (relaunches[player.ID] < 0)
 		{
 			player->Eliminate();
 			return;
 		}
 	}
 	// Scenario script and goals callbacks.
-	GameCallEx("OnPlayerRelaunchCountChanged", plr);
-	if (GameCall("OnPlayerRelaunch", plr, true))
+	GameCallEx("OnPlayerRelaunchCountChanged", player);
+	if (GameCall("OnPlayerRelaunch", player, true))
 		return;
-	return DoRelaunch(plr, clonk, nil);
+	return DoRelaunch(player, clonk, nil);
 }
 
-private func RespawnAtBase(int plr, object clonk)
+private func RespawnAtBase(proplist player, object clonk)
 {
-	var base = GetRelaunchBase(plr, clonk);
+	var base = GetRelaunchBase(player, clonk);
 	if (base)
 		return [base->GetX(), base->GetY() + base->GetBottom()];
 	return;
@@ -282,9 +282,8 @@ private func TransferInventory(object from, object to)
 	return to->GrabContents(from);
 }
 
-private func GetRelaunchBase(int plr, object clonk)
+private func GetRelaunchBase(proplist player, object clonk)
 {
-	plr = plr ?? clonk->GetOwner();
 	// Neutral flagpoles are preferred respawn points, because they are used as the only respawn points in missions.
 	var base = FindObject(Find_ID(Flagpole), Find_Func("IsNeutral"), Sort_Random());
 	if (clonk)
@@ -292,25 +291,24 @@ private func GetRelaunchBase(int plr, object clonk)
 	// If there are no neutral flagpoles, find closest base owned by the player (or team) and try to buy a clonk.
 	if (!base)
 	{
-		base = FindObject(Find_Func("IsBaseBuilding"), Find_Allied(plr), Sort_Random());
+		base = FindObject(Find_Func("IsBaseBuilding"), Find_Allied(player), Sort_Random());
 		if (clonk)
-			base = clonk->FindObject(Find_Func("IsBaseBuilding"), Find_Allied(plr), clonk->Sort_Distance());
+			base = clonk->FindObject(Find_Func("IsBaseBuilding"), Find_Allied(player), clonk->Sort_Distance());
 	}
 	return base;
 }
 
-public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
+public func DoRelaunch(proplist player, object clonk, array position, bool no_creation)
 {
-	var player = GetPlayer(plr);
 	if (!player || !player->GetName())
 		return;
 	if (respawn_last_clonk && player->GetCrewCount() >= 1)
 		return;
 	
 	if (respawn_at_base)
-		position = RespawnAtBase(plr, clonk);
-	position = position ?? GameCall("RelaunchPosition", plr, player->GetTeam());
-	position = position ?? this->FindRelaunchPos(plr);
+		position = RespawnAtBase(player, clonk);
+	position = position ?? GameCall("RelaunchPosition", player, player->GetTeam());
+	position = position ?? this->FindRelaunchPos(player);
 	
 	var spawn;
 	// Position array either has the form [x, y] or [[x, y], [x, y], ...].
@@ -329,22 +327,22 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	{
 		if (free_crew)
 		{
-			new_clonk = CreateObjectAbove(clonk_type, spawn[0], spawn[1], plr);
+			new_clonk = CreateObjectAbove(clonk_type, spawn[0], spawn[1], player);
 			if (!new_clonk)
 				return;
-			new_clonk->MakeCrewMember(plr);
+			new_clonk->MakeCrewMember(player);
 		}
 		else
 		{
-			var base = GetRelaunchBase(plr, clonk);
+			var base = GetRelaunchBase(player, clonk);
 			if (!base)
 				return;
 			// Try to buy a crew member at the base.
-			var pay_plr = base->GetOwner();
+			var pay_plr = base->GetOwnerID();
 			// Payment in neutral bases by clonk owner.
 			if (pay_plr == NO_OWNER) 
-				pay_plr = plr;
-			new_clonk = base->~DoBuy(clonk_type, plr, pay_plr, clonk);
+				pay_plr = player.ID;
+			new_clonk = base->~DoBuy(clonk_type, player.ID, pay_plr, clonk);
 			if (!new_clonk)
 				return;
 			new_clonk->Exit();
@@ -360,7 +358,7 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	if (inventory_transfer)
 		TransferInventory(clonk, new_clonk);
 	
-	new_clonk->SetPosition(spawn[0], spawn[1] - new_clonk->GetBottom(), plr);
+	new_clonk->SetPosition(spawn[0], spawn[1] - new_clonk->GetBottom(), true);
 	
 	var cursor = player->GetCursor();
 	if (!cursor || cursor == clonk)
@@ -369,14 +367,14 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	
 	if (relaunch_time)
 	{
-		var container = new_clonk->CreateObject(RelaunchContainer, 0, new_clonk->GetBottom(), plr);
+		var container = new_clonk->CreateObject(RelaunchContainer, 0, new_clonk->GetBottom(), player);
 		container->SetRelaunchTime(relaunch_time, hold_crew);
 		container->StartRelaunch(new_clonk);
 	}
 	return true;
 }
 
-protected func FindRelaunchPos(int plr)
+protected func FindRelaunchPos(proplist player)
 {
 	var loc = FindLocation(Loc_Or(Loc_Sky(), Loc_Tunnel()), Loc_Space(20, CNAT_Top), Loc_Wall(CNAT_Bottom));
 	if (loc == nil)
@@ -422,26 +420,27 @@ global func IsActiveRelaunchRule()
 
 /*-- Player Relaunches --*/
 
-public func SetPlayerRelaunchCount(int plr, int value)
+public func SetPlayerRelaunchCount(proplist player, int value)
 {
-	if (HasUnlimitedRelaunches())
+	if (!player || HasUnlimitedRelaunches())
 		return;
-	relaunches[plr] = value;
-	Scoreboard->SetPlayerData(plr, "relaunches", relaunches[plr]);
+	relaunches[player.ID] = value;
+	Scoreboard->SetPlayerData(player.ID, "relaunches", relaunches[player.ID]);
 	return;
 }
 
-public func GetPlayerRelaunchCount(int plr)
+public func GetPlayerRelaunchCount(proplist player)
 {
-	return relaunches[plr];
+	if (!player) return nil;
+	return relaunches[player.ID];
 }
 
-public func DoPlayerRelaunchCount(int plr, int value)
+public func DoPlayerRelaunchCount(proplist player, int value)
 {
-	if (HasUnlimitedRelaunches())
+	if (!player || HasUnlimitedRelaunches())
 		return;
-	relaunches[plr] += value;
-	Scoreboard->SetPlayerData(plr, "relaunches", relaunches[plr]);
+	relaunches[player.ID] += value;
+	Scoreboard->SetPlayerData(player.ID, "relaunches", relaunches[player.ID]);
 	return;
 }
 

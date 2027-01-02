@@ -191,22 +191,23 @@ private func InitAnimals(int amount)
 
 /*-- Player Control --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Make the player enemy to all other players.
-	Goal_Melee->MakeHostileToAll(plr, GetPlayer(plr)->GetTeam());
+	Goal_Melee->MakeHostileToAll(plr, player_ref->GetTeamID());
 	// Set large zoom ranges for the player.
-	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
+	player_ref->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
 	// Give the player knowledge for items in the inventor's lab.
-	SetPlrKnowledge(plr, WindBag);
-	SetPlrKnowledge(plr, WallKit);
-	SetPlrKnowledge(plr, Balloon);	
+	player_ref->GiveKnowledge(WindBag);
+	player_ref->GiveKnowledge(WallKit);
+	player_ref->GiveKnowledge(Balloon);
 	return;
 }
 
-public func OnPlayerRespawn(int plr, object cp)
+public func OnPlayerRespawn(proplist plr, object cp)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = plr->GetCrew(0);
 	if (!crew)
 		return;
 	// Ensure at least a shovel, loam and dynamite on respawn when items not present and there is space in inventory.
@@ -223,15 +224,15 @@ public func OnPlayerRespawn(int plr, object cp)
 }
 
 // Give the player a bonus when he reaches a new checkpoint for the first time and is behind the leader.
-public func GivePlrBonus(int plr, object cp)
+public func GivePlrBonus(proplist player, object cp)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var crew = player->GetCrew(0);
 	if (!crew)
 		return;
 	var goal = cp->GetCPController();
 	if (!goal)
 		return;
-	var cp_behind = goal->GetLeaderClearedCheckpoints() - goal->GetPlayerClearedCheckpoints(plr);
+	var cp_behind = goal->GetLeaderClearedCheckpoints() - goal->GetPlayerClearedCheckpoints(player);
 	if (cp_behind <= 2)
 		return;
 	var windbag = FindObject(Find_ID(WindBag), Find_Container(crew));
@@ -244,7 +245,7 @@ public func GivePlrBonus(int plr, object cp)
 		if (crew->ContentsCount() < crew.MaxContentsCount)
 			windbag = crew->CreateContents(WindBag);
 		else
-			windbag = CreateObjectAbove(WindBag, cp->GetX(), cp->GetY() + cp->GetBottom(), plr);
+			windbag = CreateObjectAbove(WindBag, cp->GetX(), cp->GetY() + cp->GetBottom(), player);
 		windbag->SetUsageCount(2 * cp_behind);
 	}
 	return;

@@ -5,9 +5,9 @@
 		This script can be included to create a relaunch count column in the scoreboard.
 		Make sure that the following functions return _inherited(...);
 			* Initialize();
-			* InitializePlayer(int plr);
-			* OnClonkDeath(object clonk, int killer);
-			* RemovePlayer(int plr);
+			* InitializePlayer(proplist player);
+			* OnClonkDeath(object clonk, proplist killer);
+			* RemovePlayer(proplist player);
 --*/
 
 /*-- Callbacks --*/
@@ -23,35 +23,36 @@ protected func Initialize()
 	return _inherited(...);
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
 	if (GetRelaunchRule()->HasUnlimitedRelaunches())
 		return;
-	Scoreboard->NewPlayerEntry(plr);
-	Scoreboard->SetPlayerData(plr, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(plr));
-	return _inherited(plr, ...);
+	Scoreboard->NewPlayerEntry(player.ID);
+	Scoreboard->SetPlayerData(player.ID, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(player));
+	return _inherited(player, ...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwner();
+	var player = clonk->GetOwner();
+	if (!player) return _inherited(clonk, killer, ...);
 	if (GetRelaunchRule()->HasUnlimitedRelaunches())
 		return;
-	Scoreboard->SetPlayerData(plr, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(plr));
+	Scoreboard->SetPlayerData(player.ID, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(player));
 	return _inherited(clonk, killer, ...);
 }
 
-protected func OnPlayerRelaunchCountChanged(int plr)
+protected func OnPlayerRelaunchCountChanged(proplist player)
 {
     if (GetRelaunchRule()->HasUnlimitedRelaunches()) return;
-	Scoreboard->SetPlayerData(plr, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(plr));
-	return _inherited(plr, ...);
+	Scoreboard->SetPlayerData(player.ID, "relaunches", GetRelaunchRule()->GetPlayerRelaunchCount(player));
+	return _inherited(player, ...);
 }
 
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 /*-- Misc --*/

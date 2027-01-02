@@ -146,8 +146,8 @@ func CheckLauncher(int plr, object crew, id launcher, int direction)
 	crew->SetPosition(-offset, y);
 	crew->SetAction("Push", v);
 	var x = crew->GetX() + direction * 3 * w / 4;
-	PlayerControl(plr, CON_Use, nil, x, y - 40, FullAimStrength, false, CONS_Down, crew->GetX(), y);
-	PlayerControl(plr, CON_Use, nil, x, y - 40, 0, false, CONS_Up, crew->GetX(), y);
+	PlayerControl(GetPlayer(plr), CON_Use, nil, x, y - 40, FullAimStrength, false, CONS_Down, crew->GetX(), y);
+	PlayerControl(GetPlayer(plr), CON_Use, nil, x, y - 40, 0, false, CONS_Up, crew->GetX(), y);
 	Check(rock && !rock->Contained() && Sign(rock->GetXDir()) == direction, "launcher across seam");
 	crew->SetAction("Walk");
 	rock->RemoveObject();
@@ -163,12 +163,12 @@ func CheckAim(int plr, object crew)
 	if (LandscapeWrapX())
 	{
 		// Without a flat view reference (e.g. planet), use the nearest target.
-		PlayerControl(plr, CON_Aim, nil, w - seam_offset, y, FullAimStrength, false, CONS_Moved);
+		PlayerControl(GetPlayer(plr), CON_Aim, nil, w - seam_offset, y, FullAimStrength, false, CONS_Moved);
 		Check(fx.x == -seam_offset - x, "aim across seam");
 		// The camera is one period ahead of the crew, looking at repeated copies.
 		for (var dx in [-3 * w / 4, 3 * w / 4])
 		{
-			PlayerControl(plr, CON_Aim, nil, x + w + dx, y, FullAimStrength, false, CONS_Moved, x + w, y);
+			PlayerControl(GetPlayer(plr), CON_Aim, nil, x + w + dx, y, FullAimStrength, false, CONS_Moved, x + w, y);
 			Check(fx.x == dx && fx.y == 0, "aim at selected horizontal copy");
 			Check(AimAngle(fx.x, fx.y) == Sign(dx) * 90, "weapon direction");
 			Check(AimAngle(fx.x, fx.y, 1000) == Sign(dx) * 90000, "precise cannon direction");
@@ -176,7 +176,7 @@ func CheckAim(int plr, object crew)
 	}
 	if (LandscapeWrapY())
 	{
-		PlayerControl(plr, CON_Aim, nil, x, y - h / 4, FullAimStrength, false, CONS_Moved, x, y - h);
+		PlayerControl(GetPlayer(plr), CON_Aim, nil, x, y - h / 4, FullAimStrength, false, CONS_Moved, x, y - h);
 		Check(fx.x == 0 && fx.y == 3 * h / 4, "aim at selected vertical copy");
 	}
 	RemoveEffect(nil, crew, fx);
@@ -189,13 +189,14 @@ func CheckAim(int plr, object crew)
 	}
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	if (!crew) return;
 	crew->SetPosition(24, LandscapeHeight() / 2 - 20);
 	crew->SetLightRange(65, 30);
 	// The cursor is assigned after InitializePlayer returns.
 	ScheduleCall(nil, "GameCall", 1, 1, "CheckAim", plr, crew);
-	SetPlayerZoomByViewRange(plr, LandscapeWidth() * 2, LandscapeHeight() * 2, PLRZOOM_Direct | PLRZOOM_Set);
+	player->SetZoomByViewRange(LandscapeWidth() * 2, LandscapeHeight() * 2, PLRZOOM_Direct | PLRZOOM_Set);
 }

@@ -49,8 +49,8 @@ public func IsFulfilled()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
-		if (GetWealth(plr) < GetWealthGoal())
+		var plr = GetPlayerIDByIndex(i);
+		if (GetPlayer(plr)->GetWealth() < GetWealthGoal())
 			return false;
 	}
 	// Goal fulfilled.
@@ -63,18 +63,18 @@ public func GetDescription(int plr)
 	if (IsFulfilled())
 		message = Format("$MsgGoalFulfilled$", GetWealthGoal());	
 	else
-		message = Format("$MsgGoalUnfulfilled$", GetWealth(plr), GetWealthGoal());
+		message = Format("$MsgGoalUnfulfilled$", GetPlrWealth(plr) ?? 0, GetWealthGoal());
 
 	return message;
 }
 
 // Shows or hides a message window with information.
-public func Activate(int plr)
+public func Activate(proplist player)
 {
 	// If goal message open -> hide it.
 	if (GetEffect("GoalMessage", this))
 	{
-		CustomMessage("", nil, plr, nil, nil, nil, nil, nil, MSG_HCenter);
+		CustomMessage("", nil, player, nil, nil, nil, nil, nil, MSG_HCenter);
 		RemoveEffect("GoalMessage", this);
 		return;
 	}
@@ -84,9 +84,9 @@ public func Activate(int plr)
 	if (IsFulfilled())
 		message = Format("@$MsgGoalFulfilled$", GetWealthGoal());	
 	else
-		message = Format("@$MsgGoalUnfulfilled$", GetWealth(plr), GetWealthGoal());
+		message = Format("@$MsgGoalUnfulfilled$", player->GetWealth(), GetWealthGoal());
 
-	CustomMessage(message, nil, plr, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
+	CustomMessage(message, nil, player, 0, 16 + 64, 0xffffff, GUI_MenuDeco, this, MSG_HCenter);
 	return;
 }
 
@@ -95,7 +95,7 @@ protected func FxGoalMessageStart() {}
 public func GetShortDescription(int plr)
 {
 	// Show acquired wealth compared to goal.
-	var wealth = GetWealth(plr);
+	var wealth = GetPlrWealth(plr) ?? 0;
 	var goal = GetWealthGoal();
 	var clr = RGB(255, 0, 0);
 	if (wealth >= goal)

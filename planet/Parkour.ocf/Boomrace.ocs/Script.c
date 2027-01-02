@@ -25,9 +25,9 @@ protected func Initialize()
 }
 
 // Gamecall from parkour goal, on respawning.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	// Jump to instantly collect the boompack.
 	clonk->SetAction("Jump");
 	clonk->CreateContents(Boompack);

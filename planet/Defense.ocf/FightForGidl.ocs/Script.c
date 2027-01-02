@@ -37,12 +37,13 @@ func Initialize()
 	InitWaveData();
 }
 
-func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
+func InitializePlayer(proplist player, int iX, int iY, proplist iTeam_ref)
 {
-	if (GetPlayer(plr).Type != C4PT_User) return;
-	SetWealth(plr, 50);
-	//DoWealth(plr, 10000);
-	if (!g_statue) { GetPlayer(plr)->Eliminate(); return; } // no post-elimination join
+	var plr = player.ID;
+	if (player.Type != C4PT_User) return;
+	player->SetWealth(50);
+	//player->DoWealth(10000);
+	if (!g_statue) { player->Eliminate(); return; } // no post-elimination join
 	if (!g_relaunchs)
 	{
 		g_relaunchs = [];
@@ -58,17 +59,18 @@ func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
 	Scoreboard->SetPlayerData(plr, "score", g_scores[plr]);
 	//SetFoW(false, plr); - need FoW for lights
 	CreateObject(Homebase, 0, 0, plr);
-	JoinPlayer(plr);
+	JoinPlayer(player);
 	if (!g_wave) StartGame();
 	return;
 }
 
-func RemovePlayer(int plr)
+func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	if (g_homebases[plr]) g_homebases[plr]->RemoveObject();
 	Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
 	// Split player's wealth among the remaining players
-	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, GetWealth(plr));
+	ScheduleCall(nil, Scenario.DoSharedWealth, 50, 1, player_ref->GetWealth());
 	return;
 }
 
@@ -85,22 +87,22 @@ private func TransferInventory(object from, object to)
 	return to->GrabContents(from);
 }
 
-func JoinPlayer(plr, prev_clonk)
+func JoinPlayer(proplist player, prev_clonk)
 {
 	var spawn_idx = Random(2);
 	if (prev_clonk && g_statue) spawn_idx = (prev_clonk->GetX() > g_statue->GetX());
 	var x=[494, 763][spawn_idx],y = 360;
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(x, y-10);
 	}
 	else
 	{
-		clonk = CreateObjectAbove(Clonk, x, y, plr);
-		clonk->MakeCrewMember(plr);
+		clonk = CreateObjectAbove(Clonk, x, y, player);
+		clonk->MakeCrewMember(player);
 	}
-	GetPlayer(plr)->SetCursor(clonk);
+	player->SetCursor(clonk);
 	clonk->DoEnergy(1000);
 	// contents
 	clonk.MaxContentsCount = 1;
@@ -116,7 +118,7 @@ func JoinPlayer(plr, prev_clonk)
 	// Make this work under the friendly fire rule.
 	for (var obj in [g_statue, g_doorleft, g_doorright])
 		if (obj)
-			obj->SetOwner(plr);
+			obj->SetOwner(player);
 	return;
 }
 
@@ -279,29 +281,28 @@ func OnWaveCleared(int wave)
 }
 
 // Clonk death callback
-func OnClonkDeath(clonk, killed_by)
+func OnClonkDeath(clonk, proplist killer)
 {
 	// Player died?
 	if (!clonk) return;
-	var plr = clonk->GetOwner();
-	var player = GetPlayer(plr);
+	var player = clonk->GetOwner();
 	if (player && player.Type == C4PT_User)
 	{
 		// Relaunch count
-		if (!g_relaunchs[plr])
+		if (!g_relaunchs[player.ID])
 		{
-			Log("$MsgOutOfRelaunchs$", GetTaggedPlayerName(plr));
-			Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
-			GetPlayer(plr)->Eliminate();
+			Log("$MsgOutOfRelaunchs$", player->GetTaggedName());
+			Scoreboard->SetPlayerData(player.ID, "relaunchs", Icon_Cancel);
+			player->Eliminate();
 			return false;
 		}
 		// Relaunch count
-		--g_relaunchs[plr];
-		Scoreboard->SetPlayerData(plr, "relaunchs", g_relaunchs[plr]);
-		Log("$MsgRelaunch$", GetTaggedPlayerName(plr));
-		JoinPlayer(plr, clonk);
-		//var gui_arrow = FindObject(Find_ID(GUI_GoalArrow), Find_Owner(plr));
-		//gui_arrow->SetAction("Show", GetCursor(plr));
+		--g_relaunchs[player.ID];
+		Scoreboard->SetPlayerData(player.ID, "relaunchs", g_relaunchs[player.ID]);
+		Log("$MsgRelaunch$", player->GetTaggedName());
+		JoinPlayer(player, clonk);
+		//var gui_arrow = FindObject(Find_ID(GUI_GoalArrow), Find_Owner(player.ID));
+		//gui_arrow->SetAction("Show", GetCursor(player.ID));
 	}
 	else
 	{
@@ -320,10 +321,10 @@ func OnClonkDeath(clonk, killed_by)
 		{
 			g_spawned_enemies[i] = nil;
 			// Kill bounty
-			if (killed_by>=0)
+			if (killer)
 			{
-				Scoreboard->SetPlayerData(killed_by, "score", ++g_scores[killed_by]);
-				DoWealth(killed_by, clonk.Bounty);
+				Scoreboard->SetPlayerData(killer.ID, "score", ++g_scores[killer.ID]);
+				killer->DoWealth(clonk.Bounty);
 			}
 			else
 			{
@@ -356,7 +357,7 @@ public func DoWealthForAll(int amount)
 {
 	// Add wealth to all players
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
-		DoWealth(GetPlayerByIndex(iplr, C4PT_User), amount);
+		GetPlayerByIndex(iplr, C4PT_User)->DoWealth(amount);
 	return true;
 }
 
@@ -381,7 +382,7 @@ func Statue_Death()
 	// Fail :(
 	// Elminiate all players
 	var i = GetPlayerCount(C4PT_User);
-	while (i--) GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
+	while (i--) GetPlayerByIndex(i, C4PT_User)->Eliminate();
 	// Statue down :(
 	CastObjects(Nugget, 5, 10);
 	ScheduleCall(nil, Global.GameOver, 50, 1);

@@ -28,7 +28,7 @@ protected func Hit()
 
 public func Launch(object shooter, int angle, int dist, int speed, int offset_x, int offset_y, int prec_angle)
 {
-	SetController(shooter->GetController());
+	SetController(shooter->GetControllerID());
 	AddEffect("HitCheck", this, 1, 1, nil, nil, shooter);
 
 	LaunchProjectile(angle, dist, speed, offset_x, offset_y, prec_angle);

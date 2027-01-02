@@ -6,7 +6,7 @@
   <func>
     <title>DoShockwave</title>
     <category>Objects</category>
-    <version>7.0 OC</version>
+    <version>7.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>nil</rtype>
       <params>
@@ -29,11 +29,12 @@
           <type>int</type>
           <name>caused_by</name>
 		  <optional />
-          <desc>Number of the player who has caused the shock wave. If not specified, the the controller of the calling object is considered to have caused the damage in local calls.</desc>
+          <desc>ID of the player who has caused the shock wave. If not specified, the the controller of the calling object is considered to have caused the damage in local calls.</desc>
         </param>
       </params>
     </syntax>
     <desc>Flings all objects at the specified position in the specified radius. Has no visual effect. The x and y coordinates are always global coordinates.</desc>
+    <remark>Prior to 9.0 OC <code>caused_by</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>DoShockwave(<funclink>GetX</funclink>(), <funclink>GetY</funclink>(), 35);</code>

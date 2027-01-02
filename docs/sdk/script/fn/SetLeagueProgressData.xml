@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -17,9 +17,9 @@
           <desc>New data string for this player in this scenario.</desc>
         </param>
         <param>
-          <type>int</type>
-          <name>player_id</name>
-          <desc>ID of player whose progress data shall be set. Use <funclink>GetPlayerID</funclink>() to get the ID of a joined player.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID whose progress data shall be set.</desc>
         </param>
       </params>
     </syntax>
@@ -27,15 +27,14 @@
     <remark>Each scenario may store up to 2048 characters. The string may only contain alphanumeric characters plus space (" ") and underscore ("_"). Invalid characters will be removed by the league and not returned when <funclink>GetLeagueProgressData</funclink> is called after the next scenario start.</remark>
     <examples>
       <example>
-        <code>func SetLeagueProgressScore(int plr, int new_progress)
+        <code>func SetLeagueProgressScore(proplist player, int new_progress)
 {
 	// Safety: Valid players only
-	var plrid = <funclink>GetPlayerID</funclink>(plr);
-	if (!plrid) return;
+	if (!player) return;
 	// Progress must be between 0 and 25
 	new_progress = <funclink>BoundBy</funclink>(new_progress, 0, 25);
 	// Get old progress from previous round
-	var progress_string = <funclink>GetLeagueProgressData</funclink>(plrid);
+	var progress_string = <funclink>GetLeagueProgressData</funclink>(player);
 	if (progress_string &amp;&amp; <funclink>GetLength</funclink>(progress_string))
 	{
 		var old_progress = <funclink>GetChar</funclink>(progress_string)-<funclink>GetChar</funclink>("A");
@@ -43,8 +42,8 @@
 		new_progress = <funclink>Max</funclink>(old_progress, new_progress);
 	}
 	// Set new progress
-	SetLeagueProgressData(<funclink>Format</funclink>("%c", <funclink>GetChar</funclink>("A") + new_progress));
-	<funclink>SetLeaguePerformance</funclink>(new_progress);
+	SetLeagueProgressData(<funclink>Format</funclink>("%c", <funclink>GetChar</funclink>("A") + new_progress), player);
+	<funclink>SetLeaguePerformance</funclink>(new_progress, player);
 	return true;
 }</code>
         <text>Helper script for a scenario that is using custom scoring in the league. LeagueProgressData is used to remember the last progress and ensure that progress never decreases.</text>

@@ -7,7 +7,7 @@
     <title>DoDamage</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>void</rtype>
       <params>
@@ -23,14 +23,15 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>caused_by</name>
-          <desc>Number of the player who has caused the damage.</desc>
+          <desc>Player who caused the damage. A player ID is also accepted.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Adjusts the damage value of an object. If a change is made, the callback 'Damage' is made in the target object.</desc>
+    <remark>Prior to 9.0 OC <code>caused_by</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code><funclink>FindObject</funclink>(<funclink>Find_Func</funclink>(&quot;IsTree&quot;))-&gt;DoDamage(500);</code>

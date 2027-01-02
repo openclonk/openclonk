@@ -6,9 +6,6 @@ NoInitialize=true
 [Definitions]
 Definition1=Objects.ocd
 
-[Player1]
-Crew=Clonk=1
-
 [Landscape]
 Sky=Clouds2
 MapZoom=4

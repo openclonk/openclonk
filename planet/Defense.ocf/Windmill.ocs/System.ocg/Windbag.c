@@ -4,7 +4,7 @@ func Entrance(object container)
 {
 	if (this == g_windbag && container && container->IsClonk())
 	{
-		var plr = container->GetOwner();
+		var plr = container->GetOwnerID();
 		var player = GetPlayer(plr);
 		if (!player || player.Type != C4PT_User) return _inherited(container, ...);
 

@@ -32,7 +32,7 @@ public func SetSpawnObject(id def)
 	spawn_id = def;
 	SetGraphics(nil, spawn_id, GFX_Overlay, GFXOV_MODE_Base);
 	// Changing the spawn id also resets all collected items to make the spawn available again
-	for (var plr in GetPlayers())
+	for (var plr in GetPlayerIDs())
 	{
 		spawn_list[plr] = nil;
 		UpdateVisibility(plr);
@@ -43,7 +43,7 @@ public func SetSpawnObject(id def)
 // Re-enable spawning for given player
 public func Reset(plr)
 {
-	if (!GetType(plr)) plr = GetPlayers(); else plr = [plr];
+	if (!GetType(plr)) plr = GetPlayerIDs(); else plr = [plr];
 	for (var p in plr)
 	{
 		spawn_list[p] = nil;
@@ -56,7 +56,7 @@ public func Reset(plr)
 public func SetTeam(int new_team)
 {
 	team = new_team;
-	for (var plr in GetPlayers()) UpdateVisibility(plr);
+	for (var plr in GetPlayerIDs()) UpdateVisibility(plr);
 	return true;
 }
 
@@ -77,7 +77,7 @@ public func Construction()
 		};
 	// Initial visibility for all players
 	Visibility = [VIS_Select | VIS_God, false, false, false, false];
-	for (var plr in GetPlayers()) UpdateVisibility(plr);
+	for (var plr in GetPlayerIDs()) UpdateVisibility(plr);
 	// Timer effect
 	AddEffect("Spawn", this, 1, 2, this);
 	return true;
@@ -88,7 +88,7 @@ private func UpdateVisibility(int plr)
 	// Spawn is visible if the item is currently not collected by the player
 	// In case a team is set, it also needs to match
 	var player = GetPlayer(plr);
-	Visibility[plr + 1] = !spawn_list[plr] && (!team || team == ((player && player->GetTeam()) ?? 0));
+	Visibility[plr + 1] = !spawn_list[plr] && (!team || team == ((player && player->GetTeamID()) ?? 0));
 	return true;
 }
 
@@ -100,12 +100,12 @@ private func FxSpawnTimer(object target, proplist effect, int time)
 	
 	// Update item availability for all active players.
 	if (time % 10 == 0)
-		for (var plr in GetPlayers()) UpdateVisibility(plr);
+		for (var plr in GetPlayerIDs()) UpdateVisibility(plr);
 	
 	// Check for crew members near the item spawn and give the item.
 	for (var crew in FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(20)))
 	{
-		var plr = crew->GetOwner();
+		var plr = crew->GetOwnerID();
 		if (!spawn_list[plr] && Visibility[plr + 1] && spawn_id)
 		{
 			if ((!spawn_id->~IsCarryHeavy() && crew->ContentsCount() < crew.MaxContentsCount) || (spawn_id->~IsCarryHeavy() && !crew->IsCarryingHeavy()))
@@ -126,27 +126,29 @@ private func FxSpawnTimer(object target, proplist effect, int time)
 
 /* Player/team changes */
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Update visibility and clear spawned item for new player (so we don't need to handle RemovePlayer)
 	spawn_list[plr] = nil;
 	return UpdateVisibility(plr);
 }
 
-public func OnTeamSwitch(int plr, int new_team, int old_team)
+public func OnTeamSwitch(proplist player_ref, proplist new_team_ref, proplist old_team_ref)
 {
+	var plr = player_ref.ID;
 	// Broadcast on player team switch: Update visibility
 	return UpdateVisibility(plr);
 }
 
 
-public func OnClonkDeath(object clonk, int killed_by)
+public func OnClonkDeath(object clonk, proplist killed_by)
 {
 	// Reset spawn on clonk death
 	// This is odd in multi-clonk rounds with spawn points, but the alternative
 	// of not resetting it is probably worse because the spawned item will
 	// usually lie around somewhere.
-	var plr = clonk->GetOwner();
+	var plr = clonk->GetOwnerID();
 	if (plr >= 0) Reset(plr);
 }
 

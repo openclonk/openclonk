@@ -7,7 +7,7 @@
     <title>GetValue</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
@@ -18,14 +18,15 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>for_player</name>
-          <desc>Player to whom the value applies. If the CalcValue function is defined in this object, the return value of CalcValue is used in this case also.</desc>
+          <desc>Player to whom the value applies. A player ID is also accepted. If the CalcValue function is defined in this object, the return value of CalcValue is used in this case also.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Determines the value of an object. If called as a definition call (e.g. <code>Rock-&gt;GetValue();</code>), the standard value of the original object definition is returned, otherwise the current value of the calling object.<br/>An object's value is determined as follows: with <code>base</code> specified it is first checked whether the CalcValue function is defined in the object's script and if so, it is evaluated. Otherwise, the definition value is used (see below). The resulting value is then reduced according to the object's completion.<br/>Dead animals or clonks always have value 0.<br/>The definition value is determined as follows: if the function CalcDefValue is defined in the definition script, it is evaluated. Otherwise, the value overload from Scenario.txt is used, if present. Otherwise, the standard value from DefCore is used.</desc>
+    <remark>Prior to 9.0 OC <code>for_player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>The two parameters base and for_player are designed for use in special trading in individual scenarios and are only processed by CalcValue/CalcDefValue calls.</remark>
     <examples>
       <example>

@@ -143,7 +143,7 @@ public func GetProductionMenuEntries(object clonk)
 		Style = GUI_TextBottom | GUI_FitChildren | GUI_IgnoreMouse,
 		Bottom = "1em", BackgroundColor = RGBa(0, 0, 0, 100),
 		Priority = 999999,
-		Text = Format("<c 666666>%s + $Click$: $InfiniteProduction$</c>", (GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetControlAssignment(CON_ModifierMenu1, true)))
+		Text = Format("<c 666666>%s + $Click$: $InfiniteProduction$</c>", (clonk->GetOwner() && clonk->GetOwner()->GetControlAssignment(CON_ModifierMenu1, true)))
 	};
 
 	PushBack(menu_entries, {symbol = nil, extra_data = nil, custom = entry});
@@ -288,17 +288,13 @@ func IsProduct(id product_id)
 */
 public func GetProducts(object for_clonk)
 {
-	var for_plr = GetOwner();
-	if (for_clonk)
-	{
-		for_plr = for_clonk-> GetOwner();
-	}
+	var player = (for_clonk ?? this)->GetOwner();
 	var products = [];
 	// Cycle through all definitions to find the ones this producer can produce.
 	var index = 0, product;
-	if (!IgnoreKnowledge() && for_plr != NO_OWNER)
+	if (!IgnoreKnowledge() && player)
 	{
-		while (product = GetPlrKnowledge(for_plr, nil, index, C4D_Object))
+		while (product = player->GetKnowledge(index, C4D_Object))
 		{
 			if (IsProduct(product))
 			{
@@ -307,7 +303,7 @@ public func GetProducts(object for_clonk)
 			index++;
 		}
 		index = 0;
-		while (product = GetPlrKnowledge(for_plr, nil, index, C4D_Vehicle))
+		while (product = player->GetKnowledge(index, C4D_Vehicle))
 		{
 			if (IsProduct(product))
 			{
@@ -533,7 +529,7 @@ public func ClearQueue(bool abort) // TODO: parameter is never used
 */
 func ModifyProduction(proplist info, int player)
 {
-	if (Hostile(GetOwner(), player)) return;
+	if (Hostile(GetOwnerID(), player)) return;
 
 	var product = info.Product;
 	var infinite = GetPlayer(player)->GetControlState(CON_ModifierMenu1) != 0;

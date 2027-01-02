@@ -7,14 +7,14 @@
     <title>SetPlayerZoomByViewRange</title>
     <category>Player</category>
     <subcat>View</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Player whose zoom or zoom limits are to be adjusted. NO_OWNER for all players.</desc>
+          <desc>Player proplist or ID of the player whose zoom or zoom limits are to be adjusted. NO_OWNER for all players.</desc>
         </param>
         <param>
           <type>int</type>
@@ -65,13 +65,15 @@
       </params>
     </syntax>
     <desc>Adjusts the zoom or zoom limit of all viewports of a player.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
+    <remark>Can also be called on a player: <code><funclink>GetPlayer</funclink>(player)-&gt;SetZoomByViewRange(range_x, range_y, flags)</code>.</remark>
     <examples>
       <example>
-        <code>func InitializePlayer(int plr)
+        <code>func InitializePlayer(proplist player)
 {
-  SetPlayerZoomByViewRange(plr, 1000, 0, PLRZOOM_LimitMin);
-  SetPlayerZoomByViewRange(plr, 1000, 0, PLRZOOM_LimitMax);
-  <funclink>SetPlayerViewLock</funclink>(plr, true);
+  player-&gt;SetZoomByViewRange(1000, 0, PLRZOOM_LimitMin);
+  player-&gt;SetZoomByViewRange(1000, 0, PLRZOOM_LimitMax);
+  player-&gt;SetViewLocked(true);
   return true;
 }</code>
         <text>Code for a scenario script: Players can see exactly 1000 pixels wide around their Clonk and cannot scroll further.</text>

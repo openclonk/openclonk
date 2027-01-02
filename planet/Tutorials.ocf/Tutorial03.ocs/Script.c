@@ -247,10 +247,11 @@ private func InitAI()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(48, 374);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -265,19 +266,19 @@ protected func InitializePlayer(int plr)
 	AddEffect("TrackGoal", nil, 100, 2);
 
 	// Standard player zoom for tutorials.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 	
 	// Take ownership of the sawmill construction site.
 	var site = FindObject(Find_ID(ConstructionSite));
 	site->SetOwner(plr);
 	
 	// Knowledge for the flagpole construction.
-	SetPlrKnowledge(plr, Flagpole);
+	player_ref->GiveKnowledge(Flagpole);
 
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObject(TutorialGuide, 0, 0, plr);
-	var interact = GetPlayer(plr)->GetControlAssignment(CON_Interact, true, true);
+	var interact = player_ref->GetControlAssignment(CON_Interact, true, true);
 	guide->AddGuideMessage(Format("$MsgTutorialWipfville$", interact));
 	guide->ShowGuideMessage();
 	var effect = AddEffect("TutorialTalkedToLumberjack", nil, 100, 5);
@@ -538,11 +539,11 @@ global func FxTutorialMetalFinishedTimer(object target, proplist effect)
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the lumberjack.	
 	if (index == 0)
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(192, 384))); 
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(192, 384)));
 	// Show the statue and the mine entrance.
 	if (index == 1)
 	{
@@ -559,7 +560,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the closest chunks of rock.
 	if (index == 4)
 	{
-		var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(plr));
+		var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(player));
 		var rock = FindObject(Find_ID(Rock), Find_NoContainer(), Find_OCF(OCF_InFree), Find_Distance(60, clonk->GetX(), clonk->GetY()), Sort_Distance(clonk->GetX(), clonk->GetY()));
 		TutArrowShowTarget(rock);
 	}
@@ -569,8 +570,8 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the fireman and builder.
 	if (index == 6)
 	{
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(304, 366))); 	
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(504, 376))); 	
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(304, 366)));
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(504, 376)));
 	}
 	// Show the chest for the hammer and the construction location.
 	if (index == 7)
@@ -580,7 +581,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	}
 	// Show the lumberjack.	
 	if (index == 8)
-		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(plr)), Sort_Distance(192, 384))); 
+		TutArrowShowTarget(FindObject(Find_ID(Clonk), Find_Not(Find_Owner(player)), Sort_Distance(192, 384)));
 	// Show way to the axe and show the axe and a tree.
 	if (index == 9)
 	{
@@ -608,7 +609,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;
@@ -636,7 +637,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

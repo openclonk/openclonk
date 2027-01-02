@@ -70,39 +70,40 @@ private func EliminateOthers(int win_team)
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
-		var team = GetPlayer(plr)->GetTeam();
+		var plr = GetPlayerIDByIndex(i);
+		var team = GetPlayer(plr)->GetTeamID();
 		if (team != win_team)
 			GetPlayer(plr)->Eliminate();
 	}
 	return;
 }
 
-protected func InitializePlayer(int plr, int x, int y, object base, int team)
+protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
+	var team = (team_ref && team_ref.ID) ?? 0;
 	// Join new clonk.
-	GetRelaunchRule()->DoRelaunch(plr, nil, FindRelaunchPos(plr), true);
+	GetRelaunchRule()->DoRelaunch(player, nil, FindRelaunchPos(player), true);
 	
 	// make scoreboard entry for team
 	Scoreboard->NewEntry(ScoreboardTeamID(team), GetTaggedTeamName(team));
-	return _inherited(plr, x, y, base, team, ...);
+	return _inherited(player, x, y, team_ref, ...);
 }
 
-public func FindRelaunchPos(int plr)
+public func FindRelaunchPos(proplist player)
 {
-	var team = GetPlayer(plr)->GetTeam();
+	var team = player->GetTeamID();
 	var base = FindObject(Find_ID(Goal_FlagBase), Find_Func("FindTeam", team));
 	if (base)
 		return [base->GetX(), base->GetY() - 10];
 	return nil;
 }
 
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
-protected func RejectTeamSwitch(int player, int new_team)
+protected func RejectTeamSwitch(proplist player, proplist new_team_ref)
 {
 	// Prevent team switching in any case.
 	return true;
@@ -114,7 +115,7 @@ public func IsFulfilled()
 {
 	// If Teams.txt-Teams still need to be chosen, the goal cannot be fulfilled.
 	for (var i = 0; i < GetPlayerCount(); i++)
-		if (GetPlayer(GetPlayerByIndex(i))->GetTeam() == -1)
+		if (GetPlayerByIndex(i)->GetTeamID() == -1)
 			return false;
 	// If only one team is left, the goal is fulfilled.
 	var teamcnt = 0;
@@ -127,7 +128,7 @@ public func IsFulfilled()
 	for (var i = 0; i < GetTeamCount(); i++)
 	{
 		var team = GetTeamByIndex(i);
-		if (score_list[team] >= GetScoreGoal())
+		if (score_list[team.ID] >= GetScoreGoal())
 			return true;
 	}
 	return false;
@@ -136,7 +137,7 @@ public func IsFulfilled()
 public func GetDescription(int plr)
 {
 	var player = GetPlayer(plr);
-	var flags = GetScoreGoal() - score_list[(player && player->GetTeam()) ?? 0];
+	var flags = GetScoreGoal() - score_list[(player && player->GetTeamID()) ?? 0];
 	if (IsFulfilled())
 		return "$MsgGoalFulfilled$";
 	else
@@ -149,11 +150,11 @@ public func GetDescription(int plr)
 	}
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
-	var flags = GetScoreGoal() - score_list[((GetPlayer(byplr) && GetPlayer(byplr)->GetTeam()) ?? 0)];
+	var flags = GetScoreGoal() - score_list[((player && player->GetTeamID()) ?? 0)];
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", player);
 	else
 	{
 		var msg = "$MsgGoalCaptureTheFlag$";
@@ -162,7 +163,7 @@ public func Activate(int byplr)
 		else
 			msg = Format("%s %s", msg, Format("$MsgGoalUnfulfilledX$", flags));
 
-		MessageWindow(msg, byplr);
+		MessageWindow(msg, player);
 	}
 	return;
 }
@@ -170,7 +171,7 @@ public func Activate(int byplr)
 public func GetShortDescription(int plr)
 {
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	var flag = FindObject(Find_ID(Goal_Flag), Find_Func("FindTeam", team));
 	if (!flag) return;
 	var at_base = flag->IsAtBase();

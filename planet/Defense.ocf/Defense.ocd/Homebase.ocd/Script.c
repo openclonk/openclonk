@@ -41,17 +41,17 @@ local ITEMTYPE_Technology = {
 public func Construction(...)
 {
 	// Manage pointers
-	if (GetOwner() < 0) FatalError("Invalid Homebase owner");
+	if (GetOwnerID() < 0) FatalError("Invalid Homebase owner");
 	if (!g_homebases) g_homebases = [];
-	if (g_homebases[GetOwner()]) g_homebases[GetOwner()]->RemoveObject(); // remove old (shouldn't be here)
-	g_homebases[GetOwner()] = this;
+	if (g_homebases[GetOwnerID()]) g_homebases[GetOwnerID()]->RemoveObject(); // remove old (shouldn't be here)
+	g_homebases[GetOwnerID()] = this;
 	// Init
 	base_material = [];
 	techs = {};
 	requirement_names = {};
 	last_buy_idx = -1;
 	// Buy menu
-	buy_menu = CreateObject(GUI_BuyMenu, 0, 0, GetOwner());
+	buy_menu = CreateObject(GUI_BuyMenu, 0, 0, GetOwnerID());
 	buy_menu->SetHomebase(this);
 	// Get available items
 	GameCall("FillHomebase", this);
@@ -91,7 +91,7 @@ public func AddHomebaseItem(proplist entry)
 	var idx = GetLength(base_material);
 	base_material[idx] = entry;
 	var quickbuy_idx = GetIndexOf(g_quickbuy_items, entry.item);
-	if (quickbuy_idx >= 0) entry.hotkey = (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlAssignment(CON_QuickBuy0 + quickbuy_idx, true));
+	if (quickbuy_idx >= 0) entry.hotkey = (GetOwner() && GetOwner()->GetControlAssignment(CON_QuickBuy0 + quickbuy_idx, true));
 	UpdateIndexedItem(idx);
 	return entry;
 }
@@ -162,7 +162,7 @@ public func GetEntryInformation(int entry_idx)
 		msg = "";
 	}
 	// Info message: Cannot afford
-	if (entry.cost > GetWealth(GetOwner()))
+	if (entry.cost > GetOwner()->GetWealth())
 	{
 		msg = Format("%s<c ff0000>$Cost$: %d</c>", msg, entry.cost);
 	}
@@ -173,7 +173,7 @@ public func GetEntryInformation(int entry_idx)
 public func OnBuySelection(int callback_idx)
 {
 	// Buy directly into cursor
-	var plr = GetOwner();
+	var plr = GetOwnerID();
 	var player = GetPlayer(plr);
 	var cursor = player && player->GetCursor();
 	if (!cursor) return false;
@@ -192,8 +192,8 @@ public func OnBuySelection(int callback_idx)
 		// Cost
 		if (entry.cost)
 		{
-			if (GetWealth(plr) < entry.cost) return false;
-			DoWealth(plr, -entry.cost);
+			if (GetPlayer(plr)->GetWealth() < entry.cost) return false;
+			GetPlayer(plr)->DoWealth(-entry.cost);
 			Sound("UI::Cash", true, nil, plr);
 			// Some items cost only once
 			if (entry.free_rebuy) entry.cost = nil;
@@ -270,8 +270,8 @@ public func SellItem(item)
 	// Use custom value assigned by buy menu only
 	if (item.GidlValue)
 	{
-		DoWealth(GetOwner(), item.GidlValue);
-		Sound("UI::Cash", true, nil, GetOwner());
+		GetOwner()->DoWealth(item.GidlValue);
+		Sound("UI::Cash", true, nil, GetOwnerID());
 	}
 	is_selling = true; // no item re-buy during sale
 	var success = item->RemoveObject();
@@ -291,7 +291,7 @@ public func SetItemAvailable(int entry_idx)
 	return true;
 }
 
-public func OnOwnerChanged(new_owner)
+public func OnOwnerChanged(proplist new_owner)
 {
 	if (buy_menu) buy_menu->SetOwner(new_owner);
 	return true;
@@ -360,7 +360,7 @@ private func GainLoadSpeed(proplist entry, int tier)
 	// Increase player's load speed
 	tech_load_speed_multiplier = [100, 40, 20, 1][tier];
 	// Update all current weapons
-	for (var weapon in FindObjects(Find_Owner(GetOwner()), Find_Func("Gidl_IsRangedWeapon")))
+	for (var weapon in FindObjects(Find_Owner(GetOwnerID()), Find_Func("Gidl_IsRangedWeapon")))
 		weapon->Gidl_UpdateLoadTimes();
 	return true;
 }
@@ -371,7 +371,7 @@ private func GainShootingStrength(proplist entry, int tier)
 	// Weapon get plus x percent shooting strength
 	tech_shooting_strength_multiplier = [10, 20, 30, 40][tier];
 	// Update all current weapons
-	for (var weapon in FindObjects(Find_Owner(GetOwner()), Find_Func("Gidl_IsRangedWeapon")))
+	for (var weapon in FindObjects(Find_Owner(GetOwnerID()), Find_Func("Gidl_IsRangedWeapon")))
 		weapon->Guardians_UpdateShootingStrength();
 	return true;
 }
@@ -381,7 +381,7 @@ private func GainLife(proplist entry, int tier)
 	// Increase player's life
 	tech_life = [1, 5, 10, 20][tier];
 	// Full refresh and max increase on current value
-	for (var clonk in FindObjects(Find_Owner(GetOwner()), Find_Func("IsClonk")))
+	for (var clonk in FindObjects(Find_Owner(GetOwnerID()), Find_Func("IsClonk")))
 	{
 		clonk.MaxEnergy = clonk.Prototype.MaxEnergy * tech_life;
 		clonk->DoEnergy(clonk.MaxEnergy, true);

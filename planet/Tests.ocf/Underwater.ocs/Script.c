@@ -12,8 +12,8 @@ func Initialize()
 	CastObjects(Bread, 10, 10, LandscapeWidth()/2, 30);
 }
 
-func InitializePlayer(plr)
+func InitializePlayer(proplist player)
 {
-	var c = GetPlayer(plr)->GetCrew(0);
+	var c = player->GetCrew(0);
 	c->SetPosition(LandscapeWidth()/2, 20);
 }

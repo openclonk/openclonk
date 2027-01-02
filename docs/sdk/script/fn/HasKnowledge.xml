@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>HasKnowledge</title>
+    <category>Player</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>bool</rtype>
+      <params>
+        <param><type>id</type><name>plan</name><desc>Definition to check.</desc></param>
+      </params>
+    </syntax>
+    <desc>Call this method on a player. Checks whether the player knows a plan.</desc>
+    <remark>Replaces the global function <code>GetPlrKnowledge</code>.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;HasKnowledge(Hammer);</code>
+      </example>
+    </examples>
+    <related>
+      <funclink>GiveKnowledge</funclink>
+      <funclink>RemoveKnowledge</funclink>
+      <funclink>GetKnowledge</funclink>
+    </related>
+  </func>
+  <author>Günther</author><date>2002-02</date>
+</funcs>

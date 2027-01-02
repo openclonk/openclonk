@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,7 +6,7 @@
   <func>
     <title>Sound</title>
     <category>Effects</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -28,9 +28,9 @@
           <optional />
         </param>
         <param>
-          <type>int</type>
+          <type>proplist</type>
           <name>player</name>
-          <desc>Player number of the player for which the sound is to be played. In network games, the sound will thus not be audible for the other players. If <code>nil</code> (or not specified), the sound will be played for all players.</desc>
+          <desc>Player reference or ID of the player for which the sound is to be played. In network games, the sound will thus not be audible for the other players. If <code>nil</code> (or not specified), the sound will be played for all players.</desc>
           <optional />
         </param>
         <param>
@@ -60,6 +60,7 @@
 	</params>
     </syntax>
     <desc>Plays a sound. The specified sound file has to be available in the group Sound.ocg, in the active scenario file, or in any loaded object definition. The audibility of object local sounds will depend on the position of the object relative to the visible viewports.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>When a sound effect is already played in the same context (calling object or globally), it is not played again. Instead, only the volume and pitch parameters are updated. This feature can be used to adjust sound parameters live e.g. to tune the pitch of a motor sound based on its speed.</remark>
     <examples>
       <example>
@@ -67,9 +68,11 @@
         <text>Plays a 'Fanfare' sound next to the first found wind generator at half volume.</text>
       </example>
     </examples>
-    <related><funclink>SoundAt</funclink></related>
-    <related><funclink>Music</funclink></related>
-    <related><emlink href="script/SoundModifiers.html">Sound modifiers</emlink></related>
+    <related>
+      <funclink>SoundAt</funclink>
+      <funclink>Music</funclink>
+      <emlink href="script/SoundModifiers.html">Sound modifiers</emlink>
+    </related>
   </func>
   <author>Sven2</author><date>2002-08</date>
 </funcs>

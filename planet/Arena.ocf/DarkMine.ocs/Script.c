@@ -75,13 +75,14 @@ public func WinKillCount()
 	return Max(SCENPAR_NrRelaunchesKills, 1); 
 }
 
-public func RelaunchPosition(int plr)
+public func RelaunchPosition(proplist player)
 {
-	return FindStartCave(plr, GetRelaunchRule()->GetPlayerRelaunchCount(plr) != SCENPAR_NrRelaunchesKills);
+	return FindStartCave(player, GetRelaunchRule()->GetPlayerRelaunchCount(player) != SCENPAR_NrRelaunchesKills);
 }
 
-public func OnClonkLeftRelaunch(object clonk, int plr)
+public func OnClonkLeftRelaunch(object clonk, proplist player)
 {
+	if (!player) return;
 	// Players start in a random small cave, the cave depends on whether it is a relaunch.
 	var cave = [clonk->GetX(), clonk->GetY()];
 	for (var i = 0; i < 4; ++i)
@@ -91,7 +92,7 @@ public func OnClonkLeftRelaunch(object clonk, int plr)
 	clonk->CreateContents(Shovel);
 	clonk->CreateContents(Pickaxe);
 	// Better weapons after relaunching.
-	if (GetRelaunchRule()->GetPlayerRelaunchCount(plr) != SCENPAR_NrRelaunchesKills)
+	if (GetRelaunchRule()->GetPlayerRelaunchCount(player) != SCENPAR_NrRelaunchesKills)
 	{
 		clonk->CreateContents(Torch);
 		clonk->CreateContents(Firestone, 2);
@@ -105,14 +106,14 @@ public func OnClonkLeftRelaunch(object clonk, int plr)
 	
 	// Set the zoom range to be standard low, but allow for zooming out
 	// such that light sources a bit further away can be spotted.
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Direct);
-	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(300, nil, PLRZOOM_Direct);
+	player->SetZoomByViewRange(600, nil, PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	return;
 }
 
 // Finds a start cave which is furthest away from the center and from other already used start caves.
-private func FindStartCave(int plr, bool is_relaunch)
+private func FindStartCave(proplist player, bool is_relaunch)
 {
 	var wdt = LandscapeWidth() / 2;
 	var hgt = LandscapeHeight() / 2;
@@ -141,7 +142,7 @@ private func FindStartCave(int plr, bool is_relaunch)
 		}
 		else
 		{
-			for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Not(Find_Owner(plr))))
+			for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Not(Find_Owner(player))))
 				dist = Min(dist, WorldDistance(cave[0], cave[1], clonk->GetX(), clonk->GetY()));
 		}
 		if (dist > max_dist)

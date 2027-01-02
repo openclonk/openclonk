@@ -28,8 +28,9 @@ func Initialize()
 
 static g_was_player_init;
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// First player init base
 	if (!g_was_player_init)
 	{
@@ -37,7 +38,7 @@ func InitializePlayer(int plr)
 		g_was_player_init = true;
 	}
 	// Position.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	var pos = RelaunchPosition();
 	clonk->SetPosition(pos[0], pos[1]);
 	return true;
@@ -59,19 +60,20 @@ private func InitBase(int owner)
 	return true;
 }
 
-public func RelaunchPlayer(int plr)
+public func RelaunchPlayer(proplist plr_ref)
 {
+	var plr = (plr_ref && plr_ref.ID) ?? NO_OWNER;
 	var clonk = CreateObjectAbove(Clonk, 50, 1000, plr);
 	clonk->MakeCrewMember(plr);
-	GetPlayer(plr)->SetCursor(clonk);
+	plr_ref->SetCursor(clonk);
 	return true;
 }
 
-public func OnPlayerRelaunch(int plr, bool is_relaunch)
+public func OnPlayerRelaunch(proplist player, bool is_relaunch)
 {
 	if (!is_relaunch)
 	{
-		var clonk = GetPlayer(plr)->GetCrew(0);
+		var clonk = player->GetCrew(0);
 		clonk->CreateContents(GrappleBow, 2);
 		clonk->CreateContents(WindBag);
 		clonk->CreateContents(TeleGlove);

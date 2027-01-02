@@ -44,15 +44,16 @@ func DoInit(int first_player)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Players only
-	if (GetPlayer(plr).Type!=C4PT_User) return;
+	if (player.Type!=C4PT_User) return;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Create start material: Hammer, shovel, axe
-	var clonk1 = GetPlayer(plr)->GetCrew(0);
-	var clonk2 = GetPlayer(plr)->GetCrew(1);
+	var clonk1 = player->GetCrew(0);
+	var clonk2 = player->GetCrew(1);
 	if (clonk1)
 	{
 		clonk1->CreateContents(Shovel);
@@ -63,13 +64,6 @@ func InitializePlayer(int plr)
 		clonk2->CreateContents(Shovel);
 		clonk2->CreateContents(Axe);
 	}
-	// Base material
-	var materials = [
-		[Clonk, 2, 2],
-		[Bread, 2, 2]
-	];
-	GivePlayerBaseMaterial(plr, materials);
-	
 }
 
 func OnGoalsFulfilled()
@@ -77,3 +71,11 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return false;
 }
+
+static const PlayerStarts = {
+	Position = [193, 42],
+	Crew = [[Clonk, 2]],
+	Knowledge = [Idol, Foundry, ToolsWorkshop, Flagpole, Sawmill, Elevator, Pump, ChemicalLab, Armory, InventorsLab, Basement, Lorry, Cannon, Catapult, Pickaxe, Axe, Hammer, Shovel, Firestone, Barrel, MetalBarrel, Dynamite, DynamiteBox, Pipe, GrappleBow, PowderKeg, Ropeladder],
+	BaseMaterial = [[Clonk, 2], [Bread, 2]],
+	BaseProduction = [[Clonk, 2], [Bread, 2]]
+};

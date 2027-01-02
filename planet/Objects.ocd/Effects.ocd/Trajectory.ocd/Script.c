@@ -37,7 +37,7 @@ public func Create(object obj, int x, int y, int xdir, int ydir, int color, int 
 		return;
 		
 	// Do not create trajectories for script players, this will only cause lag.
-	var controller = obj->GetController();
+	var controller = obj->GetControllerID();
 	if (controller == NO_OWNER)
 		return;
 	var player = GetPlayer(controller);

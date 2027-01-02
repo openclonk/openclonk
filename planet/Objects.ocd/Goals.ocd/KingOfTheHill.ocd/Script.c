@@ -122,13 +122,15 @@ func DoPoint(int player, int count)
 	Scoreboard->SetPlayerData(player, "koth", player_points[player]);
 }
 
-protected func InitializePlayer(int plr, int x, int y, object base, int team)
+protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
+	var plr = player.ID;
+	var team = (team_ref && team_ref.ID) ?? 0;
 	Scoreboard->NewPlayerEntry(plr);
 	player_suicides[plr]=0;
 	
 	Goal_Melee->MakeHostileToAll(plr, team);
-	return inherited(plr, x, y, base, team, ...);
+	return inherited(player, x, y, team_ref, ...);
 }
 
 public func IsFulfilled()
@@ -136,31 +138,32 @@ public func IsFulfilled()
 	return Goal_Melee->IsFulfilled(); // the same condition as a normal melee
 }
 
-func OnClonkDeath(object clonk, int killer)
-{	
-	_inherited(clonk, killer, ...);
+func OnClonkDeath(object clonk, proplist killer_ref)
+{
+	var killer = (killer_ref && killer_ref.ID) ?? NO_OWNER;
+	_inherited(clonk, killer_ref, ...);
 	if (clonk->GetAlive()) return;
 		
-	var victim = GetPlayer(clonk->GetOwner());
+	var victim = clonk->GetOwner();
 	if (victim && victim->GetName())
-		++player_deaths[clonk->GetOwner()];
+		++player_deaths[clonk->GetOwnerID()];
 	 
 	if (victim && victim->GetName())
-	if (killer == clonk->GetOwner() || killer == NO_OWNER)
+	if (killer == clonk->GetOwnerID() || killer == NO_OWNER)
 	{
 		// shame on the king who kills himself
 		if (location->GetKing() == clonk)
 		{
-			DoPoint(clonk->GetOwner(),-1);
+			DoPoint(clonk->GetOwnerID(),-1);
 			return;
 		}
 		else
 		{
 			// non-king suicide
-			player_suicides[clonk->GetOwner()]++;
-			if (player_suicides[clonk->GetOwner()] % 2 == 0)
+			player_suicides[clonk->GetOwnerID()]++;
+			if (player_suicides[clonk->GetOwnerID()] % 2 == 0)
 			{
-				DoPoint(clonk->GetOwner(),-1);
+				DoPoint(clonk->GetOwnerID(),-1);
 			}
 		}
 		
@@ -168,13 +171,12 @@ func OnClonkDeath(object clonk, int killer)
 	
 	if (location->GetKing() != nil) 
 	{
-		if (location->GetKing()->GetOwner() == killer)
+		if (location->GetKing()->GetOwnerID() == killer)
 			DoPoint(killer);
 		else if (location->GetKing() == clonk)
 		{
 			DoPoint(killer);
-			var player = GetPlayer(killer);
-			var cursor = player && player->GetCursor();
+			var cursor = killer_ref && killer_ref->GetCursor();
 			location->SetKing(cursor);
 			
 			// for the kill logs
@@ -185,14 +187,13 @@ func OnClonkDeath(object clonk, int killer)
 	return;
 }
 
-public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_by)
+public func GetAdditionalPlayerRelaunchString(object clonk, proplist victim, proplist player)
 {
-	if (!Hostile(killed_by, plr)) return;
+	if (!player || !player->Hostile(victim)) return;
 	if (!location->GetKing()) return;
-	if (location->GetKing()->GetOwner() != killed_by) return;
-	var player = GetPlayer(killed_by);
-	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
-	var msg = Format("$IsNowKing$", GetTaggedPlayerName(killed_by));
+	if (location->GetKing()->GetOwner() != player) return;
+	if (!GetEffect("NewKing", player->GetCursor())) return;
+	var msg = Format("$IsNowKing$", player->GetTaggedName());
 	return msg;
 }
 
@@ -200,15 +201,15 @@ private func CheckForWinner()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (player_points[plr] >= GetPointLimit())
 		{
 			for (var j = 0; j < GetPlayerCount(); j++)
 			{
-				var check_plr = GetPlayerByIndex(j);
+				var check_plr = GetPlayerIDByIndex(j);
 				if (check_plr == plr)
 					continue;
-				if (GetPlayer(check_plr)->GetTeam() != 0 && GetPlayer(check_plr)->GetTeam() == GetPlayer(plr)->GetTeam())
+				if (GetPlayer(check_plr)->GetTeamID() != 0 && GetPlayer(check_plr)->GetTeamID() == GetPlayer(plr)->GetTeamID())
 					continue;
 				GetPlayer(check_plr)->Eliminate();
 			}
@@ -234,7 +235,7 @@ public func GetDescription(int plr)
 	return msg;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	var teams = GetTeamPoints();
 	var lines=[];
@@ -247,7 +248,7 @@ public func Activate(int byplr)
 	var msg = Format("$MsgGoalDesc$", GetPointLimit());
 	for (var i = 0;i<GetLength(lines);++i)
 		msg = Format("%s|%s", msg, lines[i]);
-	return MessageWindow(msg, byplr);
+	return MessageWindow(msg, player);
 }
 
 // returns a list of the teams ingame
@@ -256,8 +257,8 @@ private func GetTeamList()
 	var teams=[];
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var p = GetPlayerByIndex(i);
-		var t = GetPlayer(p)->GetTeam();
+		var p = GetPlayerIDByIndex(i);
+		var t = GetPlayer(p)->GetTeamID();
 		
 		var found = false;
 		for (var x = 0;x<GetLength(teams);++x)
@@ -277,22 +278,22 @@ private func GetTeamPoints()
 	for (var i = 0;i<GetLength(teams);++i)
 	{
 		var t = teams[i];
-		var p = 0;
+		var points = 0;
 		var names = "";
 		for (var d = 0;d<GetPlayerCount();++d)
 		{
-			var p = GetPlayerByIndex(d);
-			if (GetPlayer(p)->GetTeam() != t) continue;
+			var player = GetPlayerByIndex(d);
+			if (player->GetTeamID() != t) continue;
 			
-			p += player_points[p];
+			points += player_points[player.ID];
 
 			var comma = ", ";
 			if (GetLength(names) == 0) comma = "";
-			names = Format("%s%s%s", names, comma, GetTaggedPlayerName(p));
+			names = Format("%s%s%s", names, comma, player->GetTaggedName());
 		}
 		
 
-		ret[GetLength(ret)]={nr = t, points = p, player_names = names};
+		ret[GetLength(ret)]={nr = t, points = points, player_names = names};
 	}
 	return ret;
 }

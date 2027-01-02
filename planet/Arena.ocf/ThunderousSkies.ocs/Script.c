@@ -75,16 +75,17 @@ protected func Initialize()
 	};
 	return;
 }
-global func FxLifestealDamage(object target, effect, int damage, int cause, int from)
+global func FxLifestealDamage(object target, effect, int damage, int cause, proplist from_ref)
 {
+	var from = (from_ref && from_ref.ID) ?? NO_OWNER;
 	var goal = FindObject(Find_ID(KingOfTheHill_Location));
 	if (!goal) return damage;
 	var king = goal->GetKing();
 	if (!king) return damage;
 	if (from == -1) return damage;
 	if (damage > 0) return damage;
-	if (target->GetOwner() == from) return damage;
-	if (king->GetOwner() == from)
+	if (target->GetOwnerID() == from) return damage;
+	if (king->GetOwnerID() == from)
 		AddEffect("Lifedrain",king, 100, 1, nil, nil, damage/3);
 	return damage;
 }
@@ -246,10 +247,10 @@ if (!this)
 	return;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
 	// This scenario does not have shadows.
-	GetPlayer(plr)->SetFoW(false);
+	player->SetFoW(false);
 }
 
 public func RelaunchPosition()

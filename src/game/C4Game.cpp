@@ -459,6 +459,16 @@ bool C4Game::PreInit()
 	return true;
 }
 
+static void ResolveParticipants(C4ValueNumbers &numbers)
+{
+	numbers.ResolvePlayers(
+		[](int32_t id) -> C4PropList * { return C4Game::Active().Players.Get(id); },
+		[](int32_t id) -> C4PropList * {
+			auto *team = C4Game::Active().Teams.GetTeamByID(id);
+			return team ? team->GetScriptProperties() : nullptr;
+		});
+}
+
 bool C4Game::Init()
 {
 	C4ValueNumbers numbers;
@@ -685,6 +695,7 @@ bool C4Game::Init()
 	{
 		return false;
 	}
+	ResolveParticipants(numbers);
 	SetInitProgress(98);
 
 	// Final init
@@ -2125,13 +2136,13 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr, const C
 	for (C4Player *player = Players.First; player; player = player->Next)
 	{
 		// Draw a small selector & name above the cursor? F.e. after switching crew.
-		const bool drawCursorInfo = (player->Number == player_nr || player_nr == NO_OWNER) // only for the viewport's player..
+		const bool drawCursorInfo = (player->ID == player_nr || player_nr == NO_OWNER) // only for the viewport's player..
 			                     && (player->CursorFlash && player->Cursor); // ..and if the player wants to show their cursor.
 		// Otherwise, for allied players we might want to draw player & crew names.
 		// Note that these two conditions are generally mutually-exclusive.
-		const bool drawPlayerAndCursorNames = (player->Number != player_nr) // Never for own player..
+		const bool drawPlayerAndCursorNames = (player->ID != player_nr) // Never for own player..
 			                               && (C4Config::Active().Graphics.ShowCrewNames || C4Config::Active().Graphics.ShowCrewCNames) // ..and if the settings allow it..
-			                               && !Hostile(player_nr, player->Number) && !player->IsInvisible(); // ..and of course only if applicable.
+			                               && !Hostile(player_nr, player->ID) && !player->IsInvisible(); // ..and of course only if applicable.
 		
 		if (!drawPlayerAndCursorNames && !drawCursorInfo)
 		{
@@ -3192,10 +3203,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	if (!C4S.Head.NoInitialize && landscape_loaded)
 	{
 		Log(LoadResStr("IDS_PRC_ENVIRONMENT"));
-		InitVegetation();
-		InitInEarth();
-		InitAnimals();
-		InitEnvironment();
+		C4AulScriptEngine::Active().GameScript.Call("~InitializeScenarioEnvironment");
 		InitRules();
 		InitGoals();
 		Landscape.PostInitMap();
@@ -3276,7 +3284,7 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 		{
 			if (player->LocalControl)
 			{
-				C4Application::Instance().Viewports.CreateViewport(player->Number);
+				C4Application::Instance().Viewports.CreateViewport(player->ID);
 			}
 		}
 		// Check fullscreen viewports
@@ -3573,27 +3581,6 @@ bool C4Game::InitControl()
 	return true;
 }
 
-int32_t ListExpandValids(C4IDList &rlist,
-                         C4ID *idlist, int32_t maxidlist)
-{
-	int32_t cnt, cnt2, ccount, cpos;
-	for (cpos = 0, cnt = 0; rlist.GetID(cnt); cnt++)
-	{
-		if (C4Id2Def(rlist.GetID(cnt,&ccount)))
-		{
-			for (cnt2 = 0; cnt2 < ccount; cnt2++)
-			{
-				if (cpos < maxidlist)
-				{
-					idlist[cpos] = rlist.GetID(cnt);
-					cpos++;
-				}
-			}
-		}
-	}
-	return cpos;
-}
-
 bool C4Game::PlaceInEarth(C4ID id)
 {
 	int32_t cnt, tx, ty;
@@ -3804,64 +3791,6 @@ C4Object* C4Game::PlaceAnimal(C4PropList* PropList)
 	// Create object
 	return CreateObject(PropList, nullptr, NO_OWNER, iX, iY);
 }
-
-void C4Game::InitInEarth()
-{
-	const int32_t maxvid = 100;
-	int32_t cnt, vidnum;
-	C4ID vidlist[maxvid];
-	// Amount
-	int32_t amt=(Landscape.GetWidth()*Landscape.GetHeight()/5000)*C4S.Landscape.InEarthLevel.Evaluate()/100;
-	// List all valid IDs from C4S
-	vidnum = ListExpandValids(C4S.Landscape.InEarth, vidlist, maxvid);
-	// Place
-	if (vidnum > 0)
-		for (cnt = 0; cnt < amt; cnt++)
-			PlaceInEarth(vidlist[Random(vidnum)]);
-
-}
-
-void C4Game::InitVegetation()
-{
-	const int32_t maxvid = 100;
-	int32_t cnt, vidnum;
-	C4ID vidlist[maxvid];
-	// Amount
-	int32_t amt=(Landscape.GetWidth()/50)*C4S.Landscape.VegLevel.Evaluate()/100;
-	// Get percentage vidlist from C4S
-	vidnum = ListExpandValids(C4S.Landscape.Vegetation, vidlist, maxvid);
-	// Place vegetation
-	if (vidnum > 0)
-	{
-		for (cnt = 0; cnt < amt; cnt++)
-		{
-			PlaceVegetation(C4Id2Def(vidlist[Random(vidnum)]),0, 0,Landscape.GetWidth(),Landscape.GetHeight(),-1, nullptr, nullptr);
-		}
-	}
-}
-
-void C4Game::InitAnimals()
-{
-	int32_t cnt, cnt2;
-	C4ID idAnimal; int32_t iCount;
-	// Place animals
-	for (cnt = 0; (idAnimal = C4S.Animals.FreeLife.GetID(cnt,&iCount)); cnt++)
-	{
-		for (cnt2 = 0; cnt2 < iCount; cnt2++)
-		{
-			PlaceAnimal(C4Id2Def(idAnimal));
-		}
-	}
-	// Place nests
-	for (cnt = 0; (idAnimal = C4S.Animals.EarthNest.GetID(cnt,&iCount)); cnt++)
-	{
-		for (cnt2 = 0; cnt2 < iCount; cnt2++)
-		{
-			PlaceInEarth(idAnimal);
-		}
-	}
-}
-
 
 bool C4Game::LoadScenarioComponents()
 {
@@ -4096,7 +4025,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	// Create player viewport
 	if (player->LocalControl)
 	{
-		C4Application::Instance().Viewports.CreateViewport(player->Number);
+		C4Application::Instance().Viewports.CreateViewport(player->ID);
 		if (info->GetType() == C4PT_User) MultiMouse.PlayerJoined(player->ID);
 	}
 	// Check fullscreen viewports
@@ -4483,20 +4412,6 @@ void C4Game::InitValueOverloads()
 	}
 }
 
-void C4Game::InitEnvironment()
-{
-	// Place environment objects
-	C4ID id;
-	int32_t amount;
-	for (int32_t index = 0; (id = C4S.Environment.Objects.GetID(index, &amount)); index++)
-	{
-		for (int32_t placed = 0; placed < amount; placed++)
-		{
-			CreateObject(id, nullptr);
-		}
-	}
-}
-
 void C4Game::InitRules()
 {
 	// Place rule objects
@@ -4777,6 +4692,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		C4Application::Instance().Viewports.EnableFoW();
 		return false;
 	}
+	ResolveParticipants(numbers);
 	// restore shelved proplists in case loading failed
 	C4PropListNumbered::UnshelveNumberedPropLists();
 	// set new current section
@@ -4830,7 +4746,7 @@ bool C4Game::ActivateMenu(const char *command)
 	{
 		return false;
 	}
-	player->Menu.ActivateCommand(player->Number, command);
+	player->Menu.ActivateCommand(player->ID, command);
 	return true;
 }
 

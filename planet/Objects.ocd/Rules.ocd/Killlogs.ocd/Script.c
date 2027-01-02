@@ -7,28 +7,26 @@ func Initialize()
 		return RemoveObject();
 }
 
-public func Activate(int by_plr)
+public func Activate(proplist player)
 {
-	MessageWindow(this.Description, by_plr);
+	MessageWindow(this.Description, player);
 	return true;
 }
 
-func OnClonkDeath(object clonk, int killed_by)
+func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwner();
-	// Only log for existing players and clonks.
-	if (plr == NO_OWNER || !(GetPlayer(plr) && GetPlayer(plr)->GetName()) || !clonk)
-		return;
-	ScheduleCall(this, "OnClonkDeathEx", 1, 0, clonk, plr, killed_by);
-	return _inherited(clonk, killed_by, ...);
+	var victim = clonk && clonk->GetOwner();
+	if (!victim || !victim->GetName()) return;
+	ScheduleCall(this, "OnClonkDeathEx", 1, 0, clonk, victim, killer);
+	return _inherited(clonk, killer, ...);
 }
 
 // parameters: clonk, owner, killed_by
 global func GetAdditionalPlayerRelaunchString(){return _inherited(...);} // dummy
 
-public func OnClonkDeathEx(object clonk, int plr, int killed_by)
+public func OnClonkDeathEx(object clonk, proplist victim, proplist killer)
 {
-	if (!(GetPlayer(plr) && GetPlayer(plr)->GetName()))
+	if (!victim || !victim->GetName())
 		return;
 	var name = "Clonk";
 	if (clonk)
@@ -36,29 +34,29 @@ public func OnClonkDeathEx(object clonk, int plr, int killed_by)
 	// Assert there are three StringTbl entries for each.
 	var which_one = Random(3) + 1;
 	var log = "";
-	if (!(GetPlayer(killed_by) && GetPlayer(killed_by)->GetName()))
- 		 log = Format(Translate(Format("KilledByGaia%d", which_one)), GetTaggedPlayerName(plr), name);
- 	else if (plr == killed_by)
-		log = Format(Translate(Format("Selfkill%d", which_one)), GetTaggedPlayerName(plr), name);
- 	else if (!Hostile(plr, killed_by))
-  		log = Format(Translate(Format("Teamkill%d", which_one)), GetTaggedPlayerName(plr), name, GetTaggedPlayerName(killed_by));
+	if (!killer || !killer->GetName())
+		log = Format(Translate(Format("KilledByGaia%d", which_one)), victim->GetTaggedName(), name);
+	else if (victim == killer)
+		log = Format(Translate(Format("Selfkill%d", which_one)), victim->GetTaggedName(), name);
+	else if (!victim->Hostile(killer))
+		log = Format(Translate(Format("Teamkill%d", which_one)), victim->GetTaggedName(), name, killer->GetTaggedName());
 	else
-		log = Format(Translate(Format("KilledByPlayer%d", which_one)), GetTaggedPlayerName(plr), name, GetTaggedPlayerName(killed_by));
+		log = Format(Translate(Format("KilledByPlayer%d", which_one)), victim->GetTaggedName(), name, killer->GetTaggedName());
 	
 	if (IsActiveRelaunchRule())
 	{
-		var relaunches = GetRelaunchRule()->GetPlayerRelaunchCount(plr);
+		var relaunches = GetRelaunchRule()->GetPlayerRelaunchCount(victim);
 		if (relaunches != nil)
 		{
 			var msg = "";
 			if (relaunches < 0) // Player eliminated.
-				msg = Format("$MsgFail$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgFail$", victim->GetTaggedName());
 			else if (relaunches == 0) // Last relaunch.
-				msg = Format("$MsgRelaunch0$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgRelaunch0$", victim->GetTaggedName());
 			else if (relaunches == 1) // One relaunch remaining.
-				msg = Format("$MsgRelaunch1$", GetTaggedPlayerName(plr));
+				msg = Format("$MsgRelaunch1$", victim->GetTaggedName());
 			else // Multiple relaunches remaining.
-				msg = Format("$MsgRelaunchX$", GetTaggedPlayerName(plr), relaunches);
+				msg = Format("$MsgRelaunchX$", victim->GetTaggedName(), relaunches);
 			log = Format("%s %s", log, msg);
 		}
 	}
@@ -67,18 +65,18 @@ public func OnClonkDeathEx(object clonk, int plr, int killed_by)
 	// get additional strings from goals/rules ("%s is now king!!")
 	for (var goal in FindObjects(Find_Or(Find_Category(C4D_Goal), Find_Category(C4D_Rule))))
 	{
-		var other = goal->~GetAdditionalPlayerRelaunchString(clonk, plr, killed_by);
+		var other = goal->~GetAdditionalPlayerRelaunchString(clonk, victim, killer);
 		if (other)
 			log = Format("%s %s", log, other);
 	}
 	
 	// Get additional stuff from scenario.
-	var other = GameCall("GetAdditionalPlayerRelaunchString", clonk, plr, killed_by);
+	var other = GameCall("GetAdditionalPlayerRelaunchString", clonk, victim, killer);
 	if (other)
 		log = Format("%s %s", log, other);
 	
 	// Also allow global callback function to add to death messages.
-	other = GetAdditionalPlayerRelaunchString(clonk, plr, killed_by);
+	other = GetAdditionalPlayerRelaunchString(clonk, victim, killer);
 	if (other)
 		log = Format("%s, %s", log, other);
 		

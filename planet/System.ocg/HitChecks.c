@@ -174,14 +174,14 @@ global func WeaponDamage(object target, int damage, int damage_type, bool exact_
 	
 	if (target->GetAlive())
 	{
-		target->DoEnergy(-damage, exact_damage, damage_type, GetController());
+		target->DoEnergy(-damage, exact_damage, damage_type, GetControllerID());
 		if (!target) return;
 
 		target->~CatchBlow(-true_damage, this);
 	}
 	else
 	{
-		target->DoDamage(true_damage, damage_type, GetController());
+		target->DoDamage(true_damage, damage_type, GetControllerID());
 	}
 }
 

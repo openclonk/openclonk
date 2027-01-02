@@ -195,7 +195,7 @@ protected func Initialize()
 // Returns whether this checkpoint has been cleared by player.
 public func ClearedByPlayer(int plr)
 {
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	return cleared_by_plr[plrid];
 }
 
@@ -208,8 +208,8 @@ public func ClearedByTeam(int team)
 	{
 		// PARKOUR_CP_Team: Cleared if all players of the team have cleared the checkpoint.
 		for (var i = 0; i < GetPlayerCount(); i++)
-			if (GetPlayer(GetPlayerByIndex(i))->GetTeam() == team)
-				if (!ClearedByPlayer(GetPlayerByIndex(i)))
+			if (GetPlayerByIndex(i)->GetTeamID() == team)
+				if (!ClearedByPlayer(GetPlayerIDByIndex(i)))
 					return false;
 		return true;					
 	}
@@ -217,8 +217,8 @@ public func ClearedByTeam(int team)
 	{
 		// Not PARKOUR_CP_Team: Cleared if one player has cleared the checkpoint.
 		for (var i = 0; i < GetPlayerCount(); i++)
-			if (GetPlayer(GetPlayerByIndex(i))->GetTeam() == team)
-				if (ClearedByPlayer(GetPlayerByIndex(i)))
+			if (GetPlayerByIndex(i)->GetTeamID() == team)
+				if (ClearedByPlayer(GetPlayerIDByIndex(i)))
 					return true;
 	}
 	return false;
@@ -246,7 +246,7 @@ public func IsActiveForPlayer(int plr)
 			if (cp->GetCPNumber() + 1 == GetCPNumber())
 			{	
 				var player = GetPlayer(plr);
-				var team = (player && player->GetTeam()) ?? 0;
+				var team = (player && player->GetTeamID()) ?? 0;
 				if (cp->GetCPMode() & PARKOUR_CP_Team && team)
 				{
 					if (cp->ClearedByTeam(team))
@@ -268,8 +268,8 @@ public func IsActiveForTeam(int team)
 		return false;
 	// Checkpoint is active for a team if it is active for one of its members.
 	for (var i = 0; i < GetPlayerCount(); i++)
-		if (GetPlayer(GetPlayerByIndex(i))->GetTeam() == team)
-			if (IsActiveForPlayer(GetPlayerByIndex(i)))
+		if (GetPlayerByIndex(i)->GetTeamID() == team)
+			if (IsActiveForPlayer(GetPlayerIDByIndex(i)))
 				return true;
 	return false;
 }
@@ -301,10 +301,11 @@ protected func CheckForClonks()
 	// Loop through all clonks inside the checkpoint.
 	for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(cp_size)))
 	{
-		var plr = clonk->GetOwner();
-		var player = GetPlayer(plr);
-		var team = (player && player->GetTeam()) ?? 0;
-		var plrid = GetPlayerID(plr);
+		var player = clonk->GetOwner();
+		if (!player) continue;
+		var plr = player.ID;
+		var team = player->GetTeamID();
+		var plrid = plr;
 		// Check whether this CP is already activated for player or its team.
 		if (!IsActiveForPlayer(plr) && !IsActiveForTeam(team))
 			continue;
@@ -342,7 +343,7 @@ protected func CheckForClonks()
 		}
 		// Check bonus.
 		if (cp_mode & PARKOUR_CP_Bonus)
-			GameCall("GivePlrBonus", plr, this);
+			GameCall("GivePlrBonus", player, this);
 		// User callback
 		if (is_first_clear) UserAction->EvaluateAction(on_first_cleared, this, clonk, plr);
 		UserAction->EvaluateAction(on_cleared, this, clonk, plr);
@@ -351,9 +352,9 @@ protected func CheckForClonks()
 }
 
 // Checkpoint callback if someone respawns here
-private func OnPlayerRespawn(object clonk, int plr)
+private func OnPlayerRespawn(object clonk, proplist player)
 {
-	return UserAction->EvaluateAction(on_respawn, this, clonk, plr);
+	return UserAction->EvaluateAction(on_respawn, this, clonk, player.ID);
 }
 
 // Clear this checkpoint for the player, and possibly its team members.
@@ -361,20 +362,20 @@ private func ClearCPForPlr(int plr, bool is_first_clear)
 {
 	if (!(cp_mode & PARKOUR_CP_Check))	
 		return;
-	var plrid = GetPlayerID(plr);
+	var plrid = plr;
 	cleared_by_plr[plrid] = true;
 	Sound("UI::Cleared", false, 100, plr);
 	cp_con->AddPlayerClearedCP(plr, this, is_first_clear); // Notify parkour goal.
 	// Also clear for team members if the checkpoint is not PARKOUR_CP_Team.
 	var player = GetPlayer(plr);
-	var team = (player && player->GetTeam()) ?? 0;
+	var team = (player && player->GetTeamID()) ?? 0;
 	if (team && !(cp_mode & PARKOUR_CP_Team))
 	{
-		for (var test_plr in GetPlayers())
+		for (var test_plr in GetPlayerIDs())
 		{
-			if (test_plr != plr && GetPlayer(test_plr)->GetTeam() == team)
+			if (test_plr != plr && GetPlayer(test_plr)->GetTeamID() == team)
 			{
-				var test_plr_id = GetPlayerID(test_plr);
+				var test_plr_id = test_plr;
 				cleared_by_plr[test_plr_id] = true;
 				Sound("UI::Cleared", false, 100, test_plr);
 				cp_con->AddPlayerClearedCP(test_plr, this, false, true); // Notify parkour goal.
@@ -453,7 +454,7 @@ protected func GetColorByAngle(int angle)
 	// Get cleared count.
 	var cnt = 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
-		if (ClearedByPlayer(GetPlayerByIndex(i)) || (cp_mode & PARKOUR_CP_Start))
+		if (ClearedByPlayer(GetPlayerIDByIndex(i)) || (cp_mode & PARKOUR_CP_Start))
 			cnt++;
 	if (!cnt)
 		return RGBa(255, 255, 255, 192);
@@ -463,7 +464,7 @@ protected func GetColorByAngle(int angle)
 	// Find the right player.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (ClearedByPlayer(plr) || (cp_mode & PARKOUR_CP_Start))
 		{
 			if (angle >= j * prt && angle < (j + 1) * prt)

@@ -324,7 +324,7 @@ public func ObjectControl(int plr, int ctrl, int x, int y, int strength, bool re
 				CancelUse();
 				vehicle->Collect(contents);
 				if (!contents || contents->Contained() != this)
-					Sound("Hits::SoftTouch*", false, nil, GetOwner());
+					Sound("Hits::SoftTouch*", false, nil, GetOwnerID());
 				return true;
 			}
 			
@@ -685,11 +685,11 @@ func GetInteractionPriority(object target)
 	// Dead Clonks are shown (for a death message e.g.) but sorted to the bottom.
 	if (!GetAlive()) return -190;
 	var owner = NO_OWNER;
-	if (target) owner = target->GetOwner();
+	if (target) owner = target->GetOwnerID();
 	// Prefer own clonks for item transfer
-	if (owner == GetOwner()) return -100;
+	if (owner == GetOwnerID()) return -100;
 	// If no own clonk, prefer friendly
-	if (!Hostile(owner, GetOwner())) return -120;
+	if (!Hostile(owner, GetOwnerID())) return -120;
 	// Hostile clonks? Lowest priority.
 	return -200;
 }

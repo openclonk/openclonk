@@ -39,42 +39,40 @@ private func KillsToRelaunch()
 
 /*-- Player section --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	_inherited(plr, ...);
+	_inherited(player, ...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwner();
+	var victim = clonk->GetOwner();
 	_inherited(clonk, killer, ...);
 	// the kill logs rule cares about logging the respawn
 	// ..
 	
 	// Kill bonus: 1 extra relaunch per KillsToRelaunch kills.
 	// Only if killer exists and has not committed suicide.
-	var killer_player = GetPlayer(killer);
-	if (plr != killer && killer_player && killer_player->GetName())
+	if (victim != killer && killer && killer->GetName())
 	{
 		// Only if killer and victim are on different teams.
-		var victim = GetPlayer(plr);
-		var killer_team = killer_player->GetTeam();
-		if (!(killer_team && victim && killer_team == victim->GetTeam()))
-			if (KillsToRelaunch() && !(GetKillCount(killer) % KillsToRelaunch()) && GetKillCount(killer))
+		var killer_team = killer->GetTeamID();
+		if (!(killer_team && victim && killer_team == victim->GetTeamID()))
+			if (KillsToRelaunch() && !(GetKillCount(killer.ID) % KillsToRelaunch()) && GetKillCount(killer.ID))
 			{
 				GetRelaunchRule()->DoPlayerRelaunchCount(killer, 1);
-				Log("$MsgRelaunchGained$", killer_player->GetName());
+				Log("$MsgRelaunchGained$", killer->GetName());
 			}
 	}
 
 	// Show scoreboard for a while.
-	DoScoreboardShow(1, plr + 1);
-	Schedule(this, Format("DoScoreboardShow(-1, %d)", plr + 1), 35 * ShowBoardTime);
+	if (victim && DoScoreboardShow(1, victim))
+		Schedule(this, Format("DoScoreboardShow(-1, %d)", victim.ID), 35 * ShowBoardTime);
 	return;
 }
-protected func RemovePlayer(int plr)
+protected func RemovePlayer(proplist player)
 {
-	return _inherited(plr, ...);
+	return _inherited(player, ...);
 }
 
 

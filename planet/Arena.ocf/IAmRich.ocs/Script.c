@@ -1,4 +1,3 @@
-
 /*
 
 	I am Rich
@@ -58,22 +57,23 @@ func Initialize()
 	CreateEffect(updatescoreboardfx, 1, 35);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);
 	crew->CreateContents(Axe);
 	
-	GivePlayerAllKnowledge(plr);
-	BaseMats(plr);
+	player->GiveAllKnowledge();
+	BaseMats(player);
 	
-	DoWealth(plr, SCENPAR_StartGold);
+	player->DoWealth(SCENPAR_StartGold);
 	
 	SetScoreboardData(SBRD_Caption, SBRD_Caption,  "Player", SBRD_Caption);
 	SetScoreboardData(SBRD_Caption, COL_Score,     "{{Nugget}}");
 	
-	SetScoreboardData(plr,     SBRD_Caption,  GetTaggedPlayerName(plr));
+	SetScoreboardData(plr,     SBRD_Caption,  player->GetTaggedName());
 	SetScoreboardData(plr,     COL_Score,     "0", 0);
 	
 	UpdateScoreboard();
@@ -83,17 +83,19 @@ func UpdateScoreboard()
 {
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
-		var playerid = GetPlayerByIndex(i);
-		var pscore = GetWealth(GetPlayerByIndex(i));
+		var playerid = GetPlayerIDByIndex(i);
+		var pscore = GetPlayerByIndex(i)->GetWealth();
 		SetScoreboardData(playerid, COL_Score, Format("%i", pscore), pscore);
 	}	
 }
 
-func OnClonkDeath(object clonk, int killed_by)
+func OnClonkDeath(object clonk, proplist killed_by)
 {
-	var w1 = GetWealth(clonk->GetOwner()) / 10;
-	DoWealth(clonk->GetOwner(), w1 * -1);
-	DoWealth(killed_by, w1);
+	var owner = clonk->GetOwner(), killer = killed_by;
+	if (!owner) return;
+	var w1 = owner->GetWealth() / 10;
+	owner->DoWealth(-w1);
+	if (killer) killer->DoWealth(w1);
 }
 
 func OnCountdownFinished()
@@ -102,7 +104,7 @@ func OnCountdownFinished()
 	g_timeover = true;
 }
 
-func BaseMats(int plr)
+func BaseMats(proplist player)
 {
 	var materials;
 	
@@ -113,7 +115,11 @@ func BaseMats(int plr)
 			[Clonk,       10,   2]
 		];
 		
-		GivePlayerBaseMaterial(plr, materials);
+		for (var mat in materials)
+		{
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
+		}
 	}
 	
 	if (SCENPAR_BO_BuildingMaterial == 1)
@@ -126,7 +132,11 @@ func BaseMats(int plr)
 			[Loam,       10,   2]
 		];
 		
-		GivePlayerBaseMaterial(plr, materials);
+		for (var mat in materials)
+		{
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
+		}
 	}
 	
 	if (SCENPAR_BO_Tools == 1)
@@ -147,7 +157,11 @@ func BaseMats(int plr)
 			[Barrel,      2,   2]
 		];
 		
-		GivePlayerBaseMaterial(plr, materials);
+		for (var mat in materials)
+		{
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
+		}
 	}
 	
 	if (SCENPAR_BO_Weapons == 1)
@@ -178,7 +192,11 @@ func BaseMats(int plr)
 			[PowderKeg,   5,   2]
 		];
 		
-		GivePlayerBaseMaterial(plr, materials);
+		for (var mat in materials)
+		{
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
+		}
 	}
 	
 	if (SCENPAR_BO_Food == 1)
@@ -192,6 +210,15 @@ func BaseMats(int plr)
 			[Sproutberry, 10,   2]
 		];
 		
-		GivePlayerBaseMaterial(plr, materials);
+		for (var mat in materials)
+		{
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
+		}
 	}
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]],
+	Buildings = [[Flagpole, 1]]
+};

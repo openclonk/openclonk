@@ -6,7 +6,7 @@ Read when deciding where a behavior belongs or diagnosing a callback that never 
 
 - First identify the caller. A name that looks like a callback may be a convention implemented by `Objects.ocd`, not an engine event. Find both its invocation and a working implementation.
 - Do not confuse scenario `Initialize()` with object `Initialize()`. Object `Construction()` runs at creation; object `Initialize()` runs when fully constructed. `Definition()` configures definition properties before they are frozen.
-- Scenario `InitializePlayer(plr, ...)` runs after that player's initial crew placement. Configure every joining player, not only player number zero. `InitializePlayers()` concerns the initial batch of players.
+- Scenario `InitializePlayer(proplist player, ...)` runs after that player's initial crew placement. Use the supplied proplist for each joining player. Use player.ID for round history. `InitializePlayers()` concerns the initial batch of players.
 - In included/appended scripts preserve inherited lifecycle behavior unless replacement is intentional. Callback return values can veto operations: check the contract before always returning true.
 - Make reward/completion handlers idempotent. Record completion before spawning payment or calling other code that may re-enter the handler. Test repeated calls and removed targets.
 - Use `GameCall` for a scenario function; use `GameCallEx` for the engine's scenario/goal/rule/environment broadcast. Do not broadcast a transaction and accidentally pay once per recipient.

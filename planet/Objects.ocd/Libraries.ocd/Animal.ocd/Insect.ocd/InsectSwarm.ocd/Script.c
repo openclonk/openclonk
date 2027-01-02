@@ -56,7 +56,7 @@ public func CreateSwarm(int amount)
 	var last_created = this, insect;
 	while (amount)
 	{
-		insect = CreateObject(GetID(), 0, 0, GetOwner());
+		insect = CreateObject(GetID(), 0, 0, GetOwnerID());
 		insect->SetPreviousInLine(last_created);
 		insect->SetSwarmHelper(lib_swarm_helper);
 		insect->SetCommand("None");

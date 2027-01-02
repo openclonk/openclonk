@@ -49,11 +49,11 @@ func Intro_Start(object flagpole)
 	return ScheduleNext(80);
 }
 
-func Intro_JoinPlayer(int plr)
+func Intro_JoinPlayer(proplist plr)
 {
 	// Players joining initially start out in plane
 	// Late joiners are placed at flagpole
-	for (var index = 0, crew; crew = GetPlayer(plr)->GetCrew(index); ++index)
+	for (var index = 0, crew; crew = plr->GetCrew(index); ++index)
 	{
 		if (this.plane_crashed)
 			crew->SetPosition(this.flagpole->GetX(), this.flagpole->GetY());
@@ -96,7 +96,7 @@ func Intro_PlaneHit()
 	CreateParticle("Smoke", PV_Random(-30, 30), PV_Random(-30, 30), PV_Random(-20, 20), PV_Random(-20, 0), PV_Random(100, 200), particles, 20);
 	for (var iplr = 0, plr; iplr<GetPlayerCount(C4PT_User); ++iplr)
 	{
-		plr = GetPlayerByIndex(iplr, C4PT_User);
+		plr = GetPlayerIDByIndex(iplr, C4PT_User);
 		var icrew = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(icrew++))
 		{

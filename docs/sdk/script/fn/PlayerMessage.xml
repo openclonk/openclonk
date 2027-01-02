@@ -6,14 +6,14 @@
   <func>
     <title>PlayerMessage</title>
     <category>Messages</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player for whom to display the message.</desc>
+          <desc>ID of the player for whom to display the message.</desc>
         </param>
         <param>
           <type>string</type>
@@ -29,6 +29,7 @@
       </params>
     </syntax>
     <desc>Displays a message in the viewport of the specified player. Message formatting is done accoring to <funclink>Message</funclink>.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <examples>
       <example>
         <code>var cursor=<funclink>GetCursor</funclink>(0);

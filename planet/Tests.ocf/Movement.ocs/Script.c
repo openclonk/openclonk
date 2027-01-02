@@ -16,16 +16,17 @@ func Initialize()
 	CreateScriptPlayer("Buddy", RGB(0, 0, 255), nil, CSPF_NoEliminationCheck);
 }
 
-func InitializePlayer(int player)
+func InitializePlayer(proplist player_ref)
 {
+	var player = player_ref.ID;
 	// Set zoom to full map size.
-	SetPlayerZoomByViewRange(player, LandscapeWidth(), nil, PLRZOOM_Direct);
+	player_ref->SetZoomByViewRange(LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	GetPlayer(player)->SetFoW(false);
+	player_ref->SetFoW(false);
 		
 	// Initialize script player.
-	if (GetPlayer(player).Type == C4PT_Script)
+	if (player_ref.Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_player == nil)
@@ -33,21 +34,22 @@ func InitializePlayer(int player)
 			script_player = player;
 		}
 		// No crew needed.
-		GetPlayer(player)->GetCrew(0)->RemoveObject();
+		player_ref->GetCrew(0)->RemoveObject();
 		return;
 	}
 	else
 	{
 		// Move player to the start of the scenario.
-		GetPlayer(player)->GetCrew(0)->SetPosition(265, 180);
+		player_ref->GetCrew(0)->SetPosition(265, 180);
 		LaunchTest(1);
 	}
 }
 
-func RemovePlayer(int player)
+func RemovePlayer(proplist player_ref)
 {
+	var player = player_ref.ID;
 	// Remove script player.
-	if ((GetPlayer(player).Type == C4PT_Script) && (player == script_player))
+	if ((player_ref.Type == C4PT_Script) && (player == script_player))
 	{
 		script_player = nil;
 	}
@@ -72,7 +74,7 @@ global func LaunchTest(int nr)
 	{
 		// Create a new control effect and launch the test.
 		test = CurrentTest(true);
-		test.player = GetPlayerByIndex(0, C4PT_User);
+		test.player = GetPlayerIDByIndex(0, C4PT_User);
 		test.global_result = true;
 		test.count_total = 0;
 		test.count_failed = 0;

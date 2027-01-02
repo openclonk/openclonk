@@ -25,13 +25,13 @@ func Initialize()
 	return _inherited(...);
 }
 
-protected func OnClonkDeath(object clonk, int killer)
+protected func OnClonkDeath(object clonk, proplist killer)
 {
-	var plr = clonk->GetOwner();
+	var recipient = clonk->GetOwner();
 	_inherited(clonk, killer, ...);
 	// Show scoreboard for a while
-	DoScoreboardShow(1, plr + 1);
-	Schedule(this, Format("DoScoreboardShow(-1, %d)", plr + 1), 35 * ShowBoardTime);
+	if (recipient && DoScoreboardShow(1, recipient))
+		Schedule(this, Format("DoScoreboardShow(-1, %d)", recipient.ID), 35 * ShowBoardTime);
 	NotifyHUD();
 	return;
 }
@@ -41,15 +41,15 @@ public func IsFulfilled()
 	// Check whether someone has reached the limit.
 	var winner = nil;
 	for (var i = 0; i < GetPlayerCount(); i++) 
-		if (GetKillCount(GetPlayerByIndex(i)) >= maxkills)
-			winner = GetPlayerByIndex(i);
+		if (GetKillCount(GetPlayerIDByIndex(i)) >= maxkills)
+			winner = GetPlayerIDByIndex(i);
 	if (winner == nil)
 		// Otherwise just check if there are no enemies
 		return Goal_Melee->IsFulfilled();
 	// Eliminate all players, that are not in a team with one of the winners
 	for (var i = 0; i < GetPlayerCount(); i++)	
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (winner == plr)
 			continue;
 		if (!CheckTeamHostile(winner, plr))
@@ -82,21 +82,21 @@ public func GetDescription(int plr)
 	}
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	if (IsFulfilled()) 
 	{
-		if (GetKillCount(byplr) >= maxkills) MessageWindow("$MsgVictory$", byplr);
+		if (GetKillCount(player.ID) >= maxkills) MessageWindow("$MsgVictory$", player);
 	} 
 	else 
 	{
-		var score = GetRelativeScore(byplr);
+		var score = GetRelativeScore(player.ID);
 		var best = GetPlayer(score.best);
 		var best_name = best && best->GetName();
-		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  best_name), byplr);
-		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, best_name), byplr);
-		else if (score.best == byplr) MessageWindow(Format("$MsgYouAreBest$", score.kills), byplr);
-		else MessageWindow(Format("$MsgEqual$", best_name), byplr);
+		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  best_name), player);
+		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, best_name), player);
+		else if (score.best == player.ID) MessageWindow(Format("$MsgYouAreBest$", score.kills), player);
+		else MessageWindow(Format("$MsgEqual$", best_name), player);
 	}
 }
 
@@ -105,7 +105,7 @@ private func GetRelativeScore(int player)
 	var bestplayer = -1, bestscore = -1;
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i);
+		var plr = GetPlayerIDByIndex(i);
 		if (plr != player && ((GetKillCount(plr) > bestscore) || (bestplayer == -1))) {
 			bestplayer = plr;
 			bestscore = GetKillCount(plr);
@@ -124,8 +124,8 @@ private func GetRelativeScore(int player)
 
 private func GetPlayerTeamScore(int player)
 {
-	if (GetPlayer(player)->GetTeam() < 1) return GetKillCount(player);
-	return GetTeamScore(GetPlayer(player)->GetTeam());
+	if (GetPlayer(player)->GetTeamID() < 1) return GetKillCount(player);
+	return GetTeamScore(GetPlayer(player)->GetTeamID());
 }
 
 private func GetTeamScore(int team) 
@@ -134,8 +134,8 @@ private func GetTeamScore(int team)
 	var score;
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i);
-		var team2 = GetPlayer(plr)->GetTeam();
+		var plr = GetPlayerIDByIndex(i);
+		var team2 = GetPlayer(plr)->GetTeamID();
 		if (team == team2)
 			score += GetKillCount(plr);
 	}

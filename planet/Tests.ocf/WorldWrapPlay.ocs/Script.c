@@ -63,9 +63,10 @@ func Initialize()
 	lift->MoveHorizontal(-72, 72, 10);
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
-	var crew = GetPlayer(plr)->GetCrew(0);
+	var plr = player.ID;
+	var crew = player->GetCrew(0);
 	if (!crew) return;
 	crew->SetPosition(32, Ground(32, 90) - 13);
 	crew->MakeInvincible();
@@ -76,7 +77,7 @@ func InitializePlayer(int plr)
 	CreateObjectAbove(Pump, pump_x, Ground(pump_x, 90), plr);
 	CreateObjectAbove(WindGenerator, 136, Ground(136, 90), plr);
 	for (var plan in [Flagpole, Pump, WindGenerator, SteamEngine, Compensator, Chest, Sawmill, ToolsWorkshop, Foundry, Basement])
-		SetPlrKnowledge(plr, plan);
+		player->GiveKnowledge(plan);
 
 	crew->CreateContents(Bow)->CreateContents(Arrow);
 	var gun = crew->CreateContents(Blunderbuss);
@@ -85,6 +86,6 @@ func InitializePlayer(int plr)
 	crew->CreateContents(Rock);
 	crew->CreateContents(Javelin);
 	crew->CreateContents(GrappleBow);
-	SetPlayerZoomByViewRange(plr, LandscapeWidth() * 2, 0, PLRZOOM_LimitMin);
-	SetPlayerZoomByViewRange(plr, 610, 0, PLRZOOM_Direct | PLRZOOM_Set);
+	player->SetZoomByViewRange(LandscapeWidth() * 2, 0, PLRZOOM_LimitMin);
+	player->SetZoomByViewRange(610, 0, PLRZOOM_Direct | PLRZOOM_Set);
 }

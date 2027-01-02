@@ -1,0 +1,11 @@
+[Teams]
+Active=1
+TeamDistribution=Random
+
+[Team]
+id=1
+Name=Red
+
+[Team]
+id=2
+Name=Blue

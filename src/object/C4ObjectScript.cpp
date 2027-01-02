@@ -419,17 +419,13 @@ static C4Value FnGetCrewExtraData(C4Object *Obj, C4String * DataName)
 	return pInfo->ExtraData[ival];
 }
 
-static void FnDoEnergy(C4Object *Obj, long iChange, bool fExact, Nillable<long> iEngType, Nillable<long> iCausedBy)
+static void FnDoEnergy(C4Object *Obj, long iChange, bool fExact, Nillable<long> iEngType, const C4Value &causedBy)
 {
 	if (iEngType.IsNil())
 	{
 		iEngType = C4FxCall_EngScript;
 	}
-	if (iCausedBy.IsNil())
-	{
-		iCausedBy = NO_OWNER;
-	}
-	Obj->DoEnergy(iChange, fExact, iEngType, iCausedBy);
+	Obj->DoEnergy(iChange, fExact, iEngType, ScriptPlayerID(causedBy));
 }
 
 static void FnDoBreath(C4Object *Obj, long iChange)
@@ -437,17 +433,13 @@ static void FnDoBreath(C4Object *Obj, long iChange)
 	Obj->DoBreath(iChange);
 }
 
-static void FnDoDamage(C4Object *Obj, long iChange, Nillable<long> iDmgType, Nillable<long> iCausedBy)
+static void FnDoDamage(C4Object *Obj, long iChange, Nillable<long> iDmgType, const C4Value &causedBy)
 {
 	if (iDmgType.IsNil())
 	{
 		iDmgType = C4FxCall_DmgScript;
 	}
-	if (iCausedBy.IsNil())
-	{
-		iCausedBy = NO_OWNER;
-	}
-	Obj->DoDamage(iChange, iCausedBy, iDmgType);
+	Obj->DoDamage(iChange, ScriptPlayerID(causedBy), iDmgType);
 }
 
 static void FnSetEntrance(C4Object *Obj, bool e_status)
@@ -548,8 +540,9 @@ static void FnSetAlive(C4Object *Obj, bool nalv)
 	Obj->SetAlive(nalv);
 }
 
-static bool FnSetOwner(C4Object *Obj, long iOwner)
+static bool FnSetOwner(C4Object *Obj, const C4Value &value)
 {
+	const auto iOwner = ScriptPlayerID(value);
 	// Set owner
 	return !!Obj->SetOwner(iOwner);
 }
@@ -946,18 +939,29 @@ static bool FnGetAlive(C4Object *Obj)
 	return Obj->GetAlive();
 }
 
-static long FnGetOwner(C4Object *Obj)
+static long FnGetOwnerID(C4Object *Obj)
 {
 	return Obj->Owner;
 }
 
-static long FnGetController(C4Object *Obj)
+static C4PropList *FnGetOwner(C4Object *Obj)
+{
+	return C4Game::Active().Players.Get(Obj->Owner);
+}
+
+static long FnGetControllerID(C4Object *Obj)
 {
 	return Obj->Controller;
 }
 
-static bool FnSetController(C4Object *Obj, long iNewController)
+static C4PropList *FnGetController(C4Object *Obj)
 {
+	return C4Game::Active().Players.Get(Obj->Controller);
+}
+
+static bool FnSetController(C4Object *Obj, const C4Value &value)
+{
+	const auto iNewController = ScriptPlayerID(value);
 	// validate player
 	if (iNewController != NO_OWNER && !ValidPlr(iNewController))
 	{
@@ -968,13 +972,19 @@ static bool FnSetController(C4Object *Obj, long iNewController)
 	return true;
 }
 
-static long FnGetKiller(C4Object *Obj)
+static long FnGetKillerID(C4Object *Obj)
 {
 	return Obj->LastEnergyLossCausePlayer;
 }
 
-static bool FnSetKiller(C4Object *Obj, long iNewKiller)
+static C4PropList *FnGetKiller(C4Object *Obj)
 {
+	return C4Game::Active().Players.Get(Obj->LastEnergyLossCausePlayer);
+}
+
+static bool FnSetKiller(C4Object *Obj, const C4Value &value)
+{
+	const auto iNewKiller = ScriptPlayerID(value);
 	// Validate player
 	if (iNewKiller != NO_OWNER && !ValidPlr(iNewKiller))
 	{
@@ -1014,8 +1024,9 @@ static long FnGetDamage(C4Object *Obj)
 	return Obj->Damage;
 }
 
-static long FnGetValue(C4PropList * _this, C4Object *pInBase, long iForPlayer)
+static long FnGetValue(C4PropList * _this, C4Object *pInBase, const C4Value &player)
 {
+	const auto iForPlayer = ScriptPlayerID(player);
 	if (!Object(_this))
 	{
 		if (!_this || !_this->GetDef())
@@ -1565,8 +1576,9 @@ static C4Object *FnCreateContents(C4Object *Obj, C4PropList * PropList, Nillable
 	return pNewObj;
 }
 
-static bool FnMakeCrewMember(C4Object *Obj, long iPlayer)
+static bool FnMakeCrewMember(C4Object *Obj, const C4Value &participant)
 {
+	auto iPlayer = ScriptPlayerID(participant);
 	if (!ValidPlr(iPlayer))
 	{
 		return false;
@@ -1585,8 +1597,9 @@ static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
 	return !!Obj->GrabInfo(pFrom);
 }
 
-static bool FnSetCrewStatus(C4Object *Obj, long iPlr, bool fInCrew)
+static bool FnSetCrewStatus(C4Object *Obj, const C4Value &participant, bool fInCrew)
 {
+	auto iPlr = ScriptPlayerID(participant);
 	// validate player
 	C4Player *pPlr = C4Game::Active().Players.Get(iPlr);
 	if (!pPlr)
@@ -1700,8 +1713,9 @@ static C4String *FnGetProcedure(C4Object *Obj)
 	return pActionDef->GetPropertyStr(P_Procedure);
 }
 
-static bool FnCheckVisibility(C4Object *Obj, int plr)
+static bool FnCheckVisibility(C4Object *Obj, const C4Value &participant)
 {
+	auto plr = ScriptPlayerID(participant);
 	return Obj->IsVisible(plr, false);
 }
 
@@ -3396,6 +3410,7 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetAction);
 	F(GetActTime);
 	F(GetOwner);
+	F(GetOwnerID);
 	F(GetMass);
 	F(GetBreath);
 	F(GetMenu);
@@ -3408,9 +3423,11 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(RemoveVertex);
 	::AddFunc(p, "SetContactDensity", FnSetContactDensity, false);
 	F(GetController);
+	F(GetControllerID);
 	F(SetController);
 	F(SetName);
 	F(GetKiller);
+	F(GetKillerID);
 	F(SetKiller);
 	F(GetPhase);
 	F(SetPhase);

@@ -48,12 +48,12 @@ public func GetDescription(int plr)
 	return message;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", player);
 	else
-		MessageWindow("$MsgGoalUnFulfilled$", byplr);
+		MessageWindow("$MsgGoalUnFulfilled$", player);
 	return;
 }
 

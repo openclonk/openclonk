@@ -4,8 +4,8 @@
 
 public func ApplyShieldFactor(from, target, ...)
 {
-	var w_controller = from->GetController();
-	var t_controller = target->GetController();
+	var w_controller = from->GetControllerID();
+	var t_controller = target->GetControllerID();
 	if (FindObject(Find_ID(Rule_NoFriendlyFire)))
 		if (w_controller != NO_OWNER && t_controller != NO_OWNER && !Hostile(w_controller, t_controller))
 			return 100;

@@ -70,7 +70,7 @@ public func FindContents(id idcont)
 public func InitFor(object clonk, object menu)
 {
 	SetAction("Attach", clonk);
-	SetOwner(clonk->GetOwner());
+	SetOwner(clonk->GetOwnerID());
 	this.Visibility = VIS_Owner;
 	
 	// The effects will remove this object once the interaction menu is closed.

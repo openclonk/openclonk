@@ -89,7 +89,7 @@ public func IsProjectileTarget(object projectile)
 
 public func OnProjectileHit(object projectile)
 {
-	Incinerate(100, projectile->GetController());
+	Incinerate(100, projectile->GetControllerID());
 }
 
 /*-- Usage --*/
@@ -226,7 +226,7 @@ public func Launch(int angle, object clonk, object shooter)
 	{
 		clonk->SetAction("Ride",this);
 		rider = clonk;
-		SetOwner(clonk->GetController());
+		SetOwner(clonk->GetControllerID());
 	}
 
 	var level = 16;

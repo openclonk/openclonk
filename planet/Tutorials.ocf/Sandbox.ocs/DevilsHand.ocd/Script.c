@@ -18,7 +18,7 @@ public func ControlUse(object clonk, int x, int y)
 		return;
 	}
 	remobj->RemoveObject();
-	Sound("UI::Click", true, nil, clonk->GetOwner());
+	Sound("UI::Click", true, nil, clonk->GetOwnerID());
 	return true;
 }
 

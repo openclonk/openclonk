@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -17,33 +17,31 @@
           <desc>New player or scenario score</desc>
         </param>
         <param>
-          <type>int</type>
-          <name>player_id</name>
-          <desc>ID of player whose score shall be set. If not given, global performance for all players is set.</desc>
+          <type>any</type>
+          <name>player</name>
+          <desc>Player proplist or ID whose score shall be set. If not given, global performance for all players is set.</desc>
           <optional />
         </param>
       </params>
     </syntax>
     <desc>Sets the league score. This function can be used for custom scenario scoring in competition or adventure leagues.</desc>
-    <remark>Use <funclink>GetPlayerID</funclink>() to get the ID of a joined player.</remark>
     <examples>
       <example>
         <code>#appendto Rock
-static g_rocks_collected;
 
 func Entrance(clonk)
 {
-	var plr = clonk-><funclink>GetController</funclink>();
-	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; plr != NO_OWNER)
+	var player = clonk-><funclink>GetController</funclink>();
+	if (clonk-><funclink>GetID</funclink>() == Clonk &amp;&amp; player)
 	{
-		++g_rocks_collected;
-		<funclink>Log</funclink>("%s found a rock! Score: %d", <funclink>GetTaggedPlayerName</funclink>(plr), g_rocks_collected);
-		SetLeaguePerformance(g_rocks_collected);
+		player.Data.RocksCollected = (player.Data.RocksCollected ?? 0) + 1;
+		<funclink>Log</funclink>("%s found a rock! Score: %d", player-><funclink>GetTaggedName</funclink>(), player.Data.RocksCollected);
+		SetLeaguePerformance(player.Data.RocksCollected, player);
 		return <funclink>RemoveObject</funclink>();
 	}
 	return <funclink>_inherited</funclink>(clonk, ...);
 }</code>
-        <text>Rock script modification: Whenever a rock is collected by a Clonk, the score of all players is increased.</text>
+        <text>Rock script modification: Whenever a rock is collected by a Clonk, the score of the controlling player is increased.</text>
       </example>
     </examples>
     <related><funclink>SetLeagueProgressData</funclink><funclink>GetLeagueScore</funclink></related>

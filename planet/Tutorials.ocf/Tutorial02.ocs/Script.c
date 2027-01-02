@@ -165,10 +165,11 @@ private func InitAnimals()
 
 /*-- Player Handling --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Position player's clonk.
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = player_ref->GetCrew(0);
 	clonk->SetPosition(40, 318);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
 	effect.to_x = 40;
@@ -179,8 +180,8 @@ protected func InitializePlayer(int plr)
 	track_goal.plr = plr;
 
 	// Standard player zoom for tutorials.
-	GetPlayer(plr)->SetViewLocked(true);
-	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set);
+	player_ref->SetViewLocked(true);
+	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObject(TutorialGuide, 0, 0, plr);
@@ -247,7 +248,7 @@ global func FxTutorialShovelTimer()
 	var clonk = FindObject(Find_ID(Clonk), Find_InRect(120, 264, 64, 64));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var pick_up = GetPlayer(plr)->GetControlAssignment(CON_PickUp, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialShovel$", pick_up));
 		guide->ShowGuideMessage();
@@ -262,7 +263,7 @@ global func FxTutorialInventoryTimer()
 	var clonk = FindObject(Find_ID(Clonk), Find_InRect(120, 264, 192, 64));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var shovel = FindObject(Find_ID(Shovel), Find_Container(clonk));
 		if (shovel)
 		{
@@ -287,7 +288,7 @@ global func FxTutorialDiggingTimer()
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_InRect(328, 304, 96, 64));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var shovel = FindObject(Find_ID(Shovel), Find_Container(clonk));
 		if (shovel)
 		{
@@ -318,7 +319,7 @@ global func FxTutorialWipfHoleTimer()
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_InRect(325, 525, 72, 56));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var throw = GetPlayer(plr)->GetControlAssignment(CON_Throw, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialFoundWipf$", throw));
 		guide->ShowGuideMessage();
@@ -333,7 +334,7 @@ global func FxTutorialBlastedRockTimer()
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_InRect(468, 496, 72, 48));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var drop = GetPlayer(plr)->GetControlAssignment(CON_DropHotkey1, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialBlastedRock$", drop));
 		guide->ShowGuideMessage();
@@ -361,7 +362,7 @@ global func FxTutorialDigOutLoamTimer()
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_InRect(424, 600, 32, 64));
 	if (clonk)
 	{
-		var plr = clonk->GetOwner();
+		var plr = clonk->GetOwnerID();
 		var use = GetPlayer(plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialDigOutLoam$", use));
 		guide->ShowGuideMessage();
@@ -381,10 +382,10 @@ global func FxTutorialFragileBridgeTimer()
 		guide->AddGuideMessage("$MsgTutorialFragileBridge$");
 		guide->ShowGuideMessage();
 		// Stop the controls of the clonk for a few seconds.
-		DisablePlrControls(clonk->GetOwner());
+		DisablePlrControls(clonk->GetOwnerID());
 		clonk->SetComDir(COMD_Stop);
 		var effect = AddEffect("TutorialWaitForBridge", nil, 100, 5);
-		effect.plr = clonk->GetOwner();
+		effect.plr = clonk->GetOwnerID();
 		return FX_Execute_Kill;
 	}
 	return FX_OK;
@@ -404,7 +405,7 @@ global func FxTutorialWaitForBridgeTimer(object target, proplist effect, int tim
 	return FX_OK;
 }
 
-protected func OnGuideMessageShown(int plr, int index)
+protected func OnGuideMessageShown(proplist player, int index)
 {
 	// Show the direction to move.
 	if (index == 0)
@@ -440,7 +441,7 @@ protected func OnGuideMessageShown(int plr, int index)
 	return;
 }
 
-protected func OnGuideMessageRemoved(int plr, int index)
+protected func OnGuideMessageRemoved(proplist player, int index)
 {
 	TutArrowClear();
 	return;
@@ -482,7 +483,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var to_x = effect.to_x;
 		var to_y = effect.to_y;
 		// Respawn new clonk.
-		var plr = target->GetOwner();
+		var plr = target->GetOwnerID();
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);

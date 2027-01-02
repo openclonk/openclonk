@@ -30,8 +30,7 @@ public func Start(string name, int progress, ...)
 	// Join all players: disable player controls and call join player of this scene.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
-		JoinPlayer(plr);
+		JoinPlayer(GetPlayerByIndex(i, C4PT_User));
 	}
 	started = true;
 	// Sound effect.
@@ -43,12 +42,13 @@ public func Start(string name, int progress, ...)
 	return true;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	if (seq_name)
 	{
 		// Scripted sequence
-		JoinPlayer(plr);
+		JoinPlayer(player);
 	}
 	else
 	{
@@ -63,20 +63,21 @@ protected func InitializePlayers()
 	if (!seq_name)
 	{
 		// Editor-made sequence
-		if (trigger && trigger.Trigger == "game_start") OnTrigger(nil, GetPlayerByIndex(0, C4PT_User));
+		if (trigger && trigger.Trigger == "game_start") OnTrigger(nil, GetPlayerIDByIndex(0, C4PT_User));
 	}
 	return true;
 }
 
-public func RemovePlayer(int plr)
+public func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	if (seq_name)
 	{
 		// Scripted sequence
 		// Called by sequence if it ends and by engine if player leaves.
 		var fn_remove = Format("~%s_RemovePlayer", seq_name);
-		if (!Call(fn_remove, plr))
-			GameCall(fn_remove, this, plr);
+		if (!Call(fn_remove, player_ref))
+			GameCall(fn_remove, this, player_ref);
 	}
 	else
 	{
@@ -86,24 +87,22 @@ public func RemovePlayer(int plr)
 	return true;
 }
 
-public func JoinPlayer(int plr)
+public func JoinPlayer(proplist player)
 {
-	DeactivatePlayerControls(plr, true);
+	DeactivatePlayerControls(player, true);
 	// Per-player sequence callback.
 	var fn_join = Format("~%s_JoinPlayer", seq_name);
-	if (!Call(fn_join, plr))
-		GameCall(fn_join, this, plr);
+	if (!Call(fn_join, player))
+		GameCall(fn_join, this, player);
 	return true;
 }
 
-public func DeactivatePlayerControls(int plr, bool make_invincible)
+public func DeactivatePlayerControls(proplist player, bool make_invincible)
 {
-	var player = GetPlayer(plr);
 	if (!player) return true;
 	var j = 0, crew;
 	while (crew = player->GetCrew(j++))
 	{
-		//if (crew == GetCursor(plr)) crew.Sequence_was_cursor = true; else crew.Sequence_was_cursor = nil;
 		crew->SetCrewEnabled(false);
 		crew->CancelUse();
 		if (crew->GetMenu()) 
@@ -121,9 +120,8 @@ public func DeactivatePlayerControls(int plr, bool make_invincible)
 	return true;
 }
 
-public func ReactivatePlayerControls(int plr)
+public func ReactivatePlayerControls(proplist player)
 {
-	var player = GetPlayer(plr);
 	if (!player) return true;
 	var j = 0, crew;
 	while (crew = player->GetCrew(j++))
@@ -156,10 +154,10 @@ public func Stop(bool no_remove)
 		// Reenable crew and reset cursor.
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
-			ReactivatePlayerControls(plr);
+			var player = GetPlayerByIndex(i, C4PT_User);
+			ReactivatePlayerControls(player);
 			// Per-player sequence callback.
-			RemovePlayer(plr);
+			RemovePlayer(player);
 		}
 		Sound("UI::Ding", true);
 		started = false;
@@ -220,8 +218,8 @@ public func SetViewTarget(object view_target)
 	{
 		for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
-			GetPlayer(plr)->SetViewTarget(GetPlayer(plr)->GetCursor());
+			var player = GetPlayerByIndex(i, C4PT_User);
+			player->SetViewTarget(player->GetCursor());
 		}
 	}
 	return true;
@@ -234,8 +232,7 @@ private func UpdateViewTarget(object view_target)
 		return;
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
-		GetPlayer(plr)->SetViewTarget(view_target);
+		GetPlayerByIndex(i, C4PT_User)->SetViewTarget(view_target);
 	}
 	return;
 }
@@ -282,11 +279,9 @@ public func LoadScenarioSection(name, ...)
 	// Store objects: All clonks and sequence object
 	this.save_objs = [];
 	AddSectSaveObj(this);
-	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
+	for (var player in GetPlayers(C4PT_User))
 	{
-		var player = GetPlayer(GetPlayerByIndex(iplr, C4PT_User));
-		var indexed_player = GetPlayer(iplr);
-		for (var icrew = 0; indexed_player && icrew < indexed_player->GetCrewCount(); ++icrew)
+		for (var icrew = 0; icrew < player->GetCrewCount(); ++icrew)
 		{
 			var crew = player->GetCrew(icrew);
 			if (crew)
@@ -303,12 +298,11 @@ public func LoadScenarioSection(name, ...)
 	if (this) 
 		this.save_objs = nil;
 	// Recover HUD
-	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
+	for (var player in GetPlayers(C4PT_User))
 	{
-		var plr = GetPlayerByIndex(iplr, C4PT_User);
 		var controllerDef = Library_HUDController->GetGUIControllerID();
-		var HUDcontroller = FindObject(Find_ID(controllerDef), Find_Owner(plr));
-		if (!HUDcontroller) HUDcontroller = CreateObjectAbove(controllerDef, 10, 10, plr);
+		var HUDcontroller = FindObject(Find_ID(controllerDef), Find_Owner(player));
+		if (!HUDcontroller) HUDcontroller = CreateObjectAbove(controllerDef, 10, 10, player);
 	}
 	return result;
 }
@@ -631,7 +625,7 @@ private func EnterRegionTimer()
 	for (var clonk in FindObjects(this.search_mask))
 	{
 		if (!clonk) continue; // deleted by previous execution
-		OnTrigger(clonk, clonk->GetOwner());
+		OnTrigger(clonk, clonk->GetOwnerID());
 		if (active != true) break; // deactivated by trigger
 	}
 }
@@ -669,8 +663,9 @@ private func OnActionFinished(context)
 	return true;
 }
 
-public func OnClonkDeath(object clonk, int killer)
+public func OnClonkDeath(object clonk, proplist killer_ref)
 {
+	var killer = (killer_ref && killer_ref.ID) ?? NO_OWNER;
 	// Is this a clonk death trigger?
 	if (!trigger || !clonk) return false;
 	var t = trigger.Trigger;
@@ -678,11 +673,11 @@ public func OnClonkDeath(object clonk, int killer)
 	// Specific trigger check
 	if (t == "player_clonk_death")
 	{
-		if (clonk->GetOwner() == NO_OWNER) return false;
+		if (clonk->GetOwnerID() == NO_OWNER) return false;
 	}
 	else if (t == "neutral_clonk_death")
 	{
-		if (clonk->GetOwner() != NO_OWNER) return false;
+		if (clonk->GetOwnerID() != NO_OWNER) return false;
 	}
 	else if (t == "specific_clonk_death")
 	{
@@ -757,13 +752,13 @@ private func EvalAct_DisablePlayerControls(proplist props, proplist context)
 {
 	var players = UserAction->EvaluateValue("PlayerList", props.Players, context) ?? [];
 	var is_invincible = UserAction->EvaluateValue("Boolean", props.MakeInvincible, context);
-	for (var player in players) DeactivatePlayerControls(player, is_invincible);
+	for (var player_id in players) DeactivatePlayerControls(GetPlayer(player_id), is_invincible);
 }
 
 private func EvalAct_EnablePlayerControls(proplist props, proplist context)
 {
 	var players = UserAction->EvaluateValue("PlayerList", props.Players, context) ?? [];
-	for (var player in players) ReactivatePlayerControls(player);
+	for (var player_id in players) ReactivatePlayerControls(GetPlayer(player_id));
 }
 
 

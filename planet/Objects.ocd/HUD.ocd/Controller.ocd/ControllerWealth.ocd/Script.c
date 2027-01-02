@@ -30,7 +30,7 @@ public func ShowWealth()
 		GUI_Controller_Wealth_shown = true; // for players joining later
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			var controller = FindObject(Find_ID(GUI_Controller), Find_Owner(plr));
 			if (controller) controller->ShowWealth();
 		}
@@ -50,7 +50,7 @@ public func HideWealth()
 		GUI_Controller_Wealth_shown = false; // for players joining later
 		for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 		{
-			var plr = GetPlayerByIndex(i, C4PT_User);
+			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			var controller = FindObject(Find_ID(Library_HUDController->GetGUIControllerID()), Find_Owner(plr));
 			if (controller) controller->HideWealth();
 		}
@@ -70,8 +70,8 @@ public func IsShowingWealth() { return wealth_display; }
 private func Construction()
 {
 	wealth_display = GUI_Controller_Wealth_shown; // initial show/hide setting
-	var plr = GetOwner();
-	var wealth = GetWealth(plr);
+	var plr = GetOwnerID();
+	var wealth = GetPlrWealth(plr) ?? 0;
 
 	var margin = GUI_Controller_Wealth_IconMargin;
 	var whole = margin + GUI_Controller_Wealth_IconSize;
@@ -105,18 +105,18 @@ private func Destruction()
 
 /* Callbacks */
 
-public func OnWealthChanged(int plr)
+public func OnWealthChanged(proplist plr_ref)
 {
 	// Only update wealth when it is the right player.
-	if (plr == GetOwner())
+	if (plr_ref && plr_ref == GetOwner())
 	{
-		var wealth = GetWealth(plr);
+		var wealth = GetOwner()->GetWealth();
 		wealth_gui_menu.GraphicsName = GetGraphicsName(wealth);
 		wealth_gui_menu.Text = Format("%d", wealth);
 		GuiUpdate(wealth_gui_menu, wealth_gui_id);
 	}
 
-	return _inherited(plr, ...);
+	return _inherited(plr_ref, ...);
 }
 
 // Graphics changes in accordance to accumulated wealth

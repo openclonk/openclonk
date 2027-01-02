@@ -41,7 +41,7 @@ func Hit(int xdir, int ydir)
 		var shrapnel = CreateObject(Shrapnel, offset[0], offset[1]);
 		shrapnel->SetVelocity(Random(359), RandomX(100, 140));
 		shrapnel->SetRDir(-30 + Random(61));
-		shrapnel->Launch(GetController());
+		shrapnel->Launch(GetControllerID());
 		CreateObjectAbove(BulletTrail)->Set(shrapnel, 2, 30);
 	}
 	Sound("Hits::Materials::Glass::GlassShatter", {volume = 20});

@@ -148,9 +148,9 @@ global func PlaceEdges()
 	return 1;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
-	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_Direct);
+	player->SetZoomByViewRange(600, nil, PLRZOOM_Direct);
 	return;
 }
 
@@ -250,4 +250,11 @@ global func CreateChestContents(id obj_id)
 		obj->CreateContents(LeadBullet);
 	obj->Enter(this);	
 	return;
+}
+
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Loam, Firestone];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 40 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
 }

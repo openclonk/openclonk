@@ -29,7 +29,9 @@ public func GetBuyableItems(int for_player)
 	// By default get the base material.
 	var i, item;
 	var items = [];
-	while (item = GetBaseMaterial(for_player, nil, i++))
+	var player = GetPlayer(for_player);
+	if (!player) return items;
+	while (item = player->GetBaseMaterial(nil, i++))
 	{
 		PushBack(items, item);
 	}
@@ -39,13 +41,15 @@ public func GetBuyableItems(int for_player)
 public func GetBuyableAmount(int for_player, id item)
 {
 	// by default use the base material.
-	return GetBaseMaterial(for_player, item);
+	var player = GetPlayer(for_player);
+	if (player) return player->GetBaseMaterial(item);
 }
 
 public func ChangeBuyableAmount(int for_player, id item, int amount)
 {
 	// By default use base engine function.
-	DoBaseMaterial(for_player, item, amount);
+	var player = GetPlayer(for_player);
+	if (player) player->DoBaseMaterial(item, amount);
 }
 
 // Returns the value of the object if sold in this base.
@@ -62,6 +66,8 @@ public func GetSellValue(object item)
 // Returns the last bought object.
 public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool buy_all_available, bool error_sound)
 {
+	var account = GetPlayer(wealth_player);
+	if (!account) return nil;
 	var num_available = this->GetBuyableAmount(wealth_player, item);
 	if (!num_available)
 		return;
@@ -73,14 +79,14 @@ public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool
 	{
 		var price = this->GetBuyValue(item);
 		// Does the player have enough money?
-		if (price > GetWealth(wealth_player))
+		if (!account || price > account->GetWealth())
 		{
 			if (error_sound)
 				Sound("UI::Error", {player = for_player});
 			break;
 		}
 		// Take the cash.
-		DoWealth(wealth_player, -price);
+		account->DoWealth(-price);
 		Sound("UI::UnCash?", {player = for_player});
 		// Decrease the base material, allow runtime overload.
 		this->ChangeBuyableAmount(wealth_player, item, -1);
@@ -98,6 +104,9 @@ public func DoBuy(id item, int for_player, int wealth_player, object buyer, bool
 // Sells the object and transfers the wealth to the selling player.
 public func DoSell(object obj, int wealth_player)
 {
+	// Reject uncredited sales before touching the item or its contents.
+	var account = GetPlayer(wealth_player);
+	if (!account) return false;
 	if (obj->~QueryRejectSell(wealth_player, this))
 	{
 		return false;
@@ -110,7 +119,8 @@ public func DoSell(object obj, int wealth_player)
 	}
 
 	// Give the player the cash.
-	DoWealth(wealth_player, this->GetSellValue(obj));
+	if (!account) return false;
+	account->DoWealth(this->GetSellValue(obj));
 	Sound("UI::Cash", {player = wealth_player});
 	
 	// Add the item to the homebase material.
@@ -158,7 +168,7 @@ public func FxIntVendorTimer(object target, proplist effect, int time)
 {
 	// Search all objects for objects that want to be sold automatically.
 	for (var item in FindObjects(Find_Container(this), Find_Func("AutoSell")))
-		Sell(item->GetOwner(), item, this);
+		Sell(item->GetOwnerID(), item, this);
 }
 
 
@@ -211,10 +221,12 @@ public func GetBuyMenuEntries(object clonk)
 	var lowest_greyed_out_price = nil;
 
 	// Distinguish owners here. at the moment they are the same, but this may change.
-	var wealth_player = GetOwner();
-	var for_player = GetOwner();
+	var wealth_player = GetOwnerID();
+	var for_player = GetOwnerID();
 
-	var wealth = GetWealth(wealth_player); 
+	var account = GetPlayer(wealth_player);
+	if (!account) return [];
+	var wealth = account->GetWealth();
 	var menu_entries = [];
 	var index = 0, item, amount;
 	
@@ -264,8 +276,8 @@ public func OnBuyMenuSelection(id def, extra_data, object clonk)
 	if (!def)
 		return;
 	// Distinguish owners.
-	var wealth_player = GetOwner();
-	var for_player = clonk->GetController();
+	var wealth_player = GetOwnerID();
+	var for_player = clonk->GetControllerID();
 	// TODO: uncomment the next line for buy all on Shift + MouseClick. Needs testing so after release.
 	var buy_all_available = false; //GetPlayerControlState(for_player, CON_ModifierMenu1) != 0;
 	// Buy.
@@ -299,9 +311,10 @@ private func EjectContents(object contents)
 
 private func FxUpdateWealthDisplayTimer(object target, effect fx, int time)
 {
-	if (!fx.menu_target) return FX_Execute_Kill;
-	if (fx.last_wealth == GetWealth(fx.wealth_player)) return FX_OK;
-	fx.last_wealth = GetWealth(fx.wealth_player);
+	var account = GetPlayer(fx.wealth_player);
+	if (!fx.menu_target || !account) return FX_Execute_Kill;
+	if (fx.last_wealth == account->GetWealth()) return FX_OK;
+	fx.last_wealth = account->GetWealth();
 	// Do we need a full refresh? New objects might have become available.
 	if (fx.lowest_greyed_out_price && fx.lowest_greyed_out_price <= fx.last_wealth)
 	{

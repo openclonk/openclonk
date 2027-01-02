@@ -7,6 +7,8 @@ This is a source check, not name resolution. Computed names need runtime tests.
 from pathlib import Path
 import re
 
+from migrate_player_callbacks import METHODS, PROPERTIES, SPECIAL, shifted_scoreboard
+
 PLANET = Path(__file__).resolve().parents[1] / "planet"
 LEGACY = PLANET / "System.ocg/Legacy.c"
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|->~?|\w+|[^\s]', re.S)
@@ -16,12 +18,16 @@ MEMBER = {"->", "->~", "."}
 ESCAPES = {r'\n': '\n', r'\r': '\r', r'\t': '\t', r'\"': '"', r'\\': '\\'}
 
 
+
 def legacy_names():
     declarations = re.findall(r'^global func (\w+)\(', LEGACY.read_text(encoding="utf-8"), re.M)
-    return {name for name in declarations if not name.startswith("LogLegacyWarning")}
+    return set(METHODS) | set(PROPERTIES) | SPECIAL | {name for name in declarations if not name.startswith("LogLegacyWarning")}
 
 
 def references(source, names):
+    shifted = shifted_scoreboard(source)
+    if shifted:
+        yield shifted.start(), 'DoScoreboardShow with a shifted target'
     tokens = [m for m in TOKEN.finditer(source) if not m[0].startswith(("//", "/*"))]
     # Track the enclosing call and argument, including nested expressions.
     stack = []
@@ -39,7 +45,7 @@ def references(source, names):
         elif token.startswith('"') and stack:
             call, arg = stack[-1]
             literal = token[1:-1]
-            if (call, arg) in {("Schedule", 1), ("eval", 0), ("Eval", 0)}:
+            if (call, arg) in {("Schedule", 0), ("Schedule", 1), ("eval", 0), ("Eval", 0)}:
                 code = re.sub(r'\\.', lambda m: ESCAPES.get(m[0], m[0]), literal)
                 # Report the source literal, not a line in the decoded script.
                 for _, name in references(code, names):

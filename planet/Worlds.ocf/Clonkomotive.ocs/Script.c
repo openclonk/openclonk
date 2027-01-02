@@ -49,11 +49,12 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-public func InitializePlayer(plr)
+public func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		var x = 60;
 		var y = FindHeight(x);
@@ -68,18 +69,18 @@ public func InitializePlayer(plr)
 	}
 	
 	// Give the player its knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerWeaponryKnowledge(plr);
-	GivePlayerAdvancedKnowledge(plr);
-	GivePlayerFarmingKnowledge(plr);
-	GivePlayerAirKnowledge(plr);
-	GivePlayerSpecificKnowledge(plr, [WoodenBridge]);
-	RemovePlayerSpecificKnowledge(plr, [WallKit]);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveWeaponryKnowledge();
+	player->GiveAdvancedKnowledge();
+	player->GiveFarmingKnowledge();
+	player->GiveAirKnowledge();
+	player->GiveKnowledge([WoodenBridge]);
+	player->RemoveKnowledge([WallKit]);
 
 	// Give the player the elementary base materials and some tools.
-	GivePlayerElementaryBaseMaterial(plr);
-	GivePlayerToolsBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
+	player->GiveToolsBaseMaterial();
 	
 	// Take over small village at the start of the map.
 	for (var building in FindObjects(Find_Or(Find_ID(Sawmill), Find_ID(WindGenerator), Find_ID(ToolsWorkshop))))
@@ -88,8 +89,8 @@ public func InitializePlayer(plr)
 	}
 
 	// Set zoom range.
-	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(600, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -309,3 +310,7 @@ global func FxLaunchRockFallStop(object target, proplist effect, int reason, boo
 	Sound("Environment::Disasters::EarthquakeEnd",true);
 	return FX_OK;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

@@ -11,21 +11,22 @@ func Initialize()
 	Butterfly->Place(1);
 }
 
-private func InitializePlayer(iPlr)
+private func InitializePlayer(proplist player)
 {
-	GetPlayer(iPlr)->SetFoW(0);
-	SetWealth(10, iPlr);
-	var crew = GetPlayer(iPlr)->GetCrew(0);
+	player->SetFoW(0);
+	player->SetWealth(10);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(10, 300);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);
 	crew->CreateContents(Rock, 3);
 }
 
-func RelaunchPlayer(int iPlr)
+func RelaunchPlayer(proplist iPlr_ref)
 {
+	var iPlr = (iPlr_ref && iPlr_ref.ID) ?? NO_OWNER;
 	var pclonk = CreateObject(Clonk, 10, 300, iPlr);
 	pclonk->MakeCrewMember(iPlr);
-	GetPlayer(iPlr)->SetCursor(pclonk);
+	iPlr_ref->SetCursor(pclonk);
 	pclonk->CreateContents(Shovel);
 }

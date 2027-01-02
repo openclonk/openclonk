@@ -1,8 +1,8 @@
 // Base material for the player.
 
-global func GivePlayerBaseMaterial(int plr, array base_mats)
+global func GivePlayerBaseMaterial(proplist player)
 {
-	base_mats = base_mats ?? [
+	var base_mats = [
 		// Clonks & health.
 		[Clonk,          20,  20],
 		[Bread,          20,  20],
@@ -57,6 +57,10 @@ global func GivePlayerBaseMaterial(int plr, array base_mats)
 		[PowderKeg,       4,  1],
 		[Cannon,          1,  1]
 	];
-
-	return inherited(plr, base_mats);
+	for (var mat in base_mats)
+	{
+		player->SetBaseMaterial(mat[0], mat[1]);
+		player->SetBaseProduction(mat[0], mat[2]);
+	}
+	return;
 }

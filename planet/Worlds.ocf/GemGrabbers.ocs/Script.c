@@ -49,15 +49,16 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	
 	// Position and materials.
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player->GetCrew(i); ++i)
 	{
 		var pos = FindMainIslandPosition();
 		crew->SetPosition(pos[0], pos[1] - 11);
@@ -65,20 +66,20 @@ protected func InitializePlayer(int plr)
 	}
 	
 	// Give the player its knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerWeaponryKnowledge(plr);
-	GivePlayerAdvancedKnowledge(plr);
-	GivePlayerFarmingKnowledge(plr);
-	GivePlayerAirKnowledge(plr);
-	RemovePlayerSpecificKnowledge(plr, [InventorsLab, Shipyard, WallKit]);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveWeaponryKnowledge();
+	player->GiveAdvancedKnowledge();
+	player->GiveFarmingKnowledge();
+	player->GiveAirKnowledge();
+	player->RemoveKnowledge([InventorsLab, Shipyard, WallKit]);
 	
 	// Only clonks for sale at the homebase, depending on diffuculty: 3, 5, 10 available.
 	var nr_clonks = Max(9 - 2 * SCENPAR_Difficulty, 1);
 	if (SCENPAR_Difficulty == 1)
 		nr_clonks += 3;
-	SetBaseMaterial(plr, Clonk, nr_clonks);
-	SetBaseProduction(plr, Clonk, nr_clonks);
+	player->SetBaseMaterial(Clonk, nr_clonks);
+	player->SetBaseProduction(Clonk, nr_clonks);
 	
 	// Claim ownership of structures, last player who joins owns all the main island flags.
 	for (var structure in FindObjects(Find_Or(Find_Category(C4D_Structure), Find_Func("IsFlagpole"))))
@@ -526,3 +527,7 @@ global func DrawBoundingBox(int x, int y, int wdt, int hgt)
 	DrawMaterialQuad("Brick", x + wdt - 1, y, x + wdt + 1, y, x + wdt + 1, y + hgt, x + wdt - 1, y + hgt);
 	return;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

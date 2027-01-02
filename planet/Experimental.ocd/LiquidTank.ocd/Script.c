@@ -71,7 +71,7 @@ public func IsInteractable(object clonk)
 {
 	if (GetCon() < 100)
 		return false;
-	return !Hostile(GetOwner(), clonk->GetOwner());
+	return !Hostile(GetOwnerID(), clonk->GetOwnerID());
 }
 
 public func GetInteractionMetaInfo(object clonk)

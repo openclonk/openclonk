@@ -55,7 +55,7 @@ global func SaveScenarioObjects(f, duplicate_objects)
 	{
 		for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
 		{
-			for (var icrew = 0, crew; crew = GetPlayer(GetPlayerByIndex(iplr, C4PT_User))->GetCrew(icrew); ++icrew)
+			for (var icrew = 0, crew; crew = GetPlayerByIndex(iplr, C4PT_User)->GetCrew(icrew); ++icrew)
 			{
 				ignore_objs[GetLength(ignore_objs)] = crew;
 			}
@@ -278,8 +278,8 @@ global func SaveScen_SetContainers(array obj_data)
 			{
 				obj.props->Remove(SAVEOBJ_Creation);
 				// Adjust owner if necessery
-				if (obj.o->GetOwner() != obj.o->Contained()->GetOwner())
-					obj.props->AddCall("Owner", obj.o, "SetOwner", obj.o->GetOwner());
+				if (obj.o->GetOwnerID() != obj.o->Contained()->GetOwnerID())
+					obj.props->AddCall("Owner", obj.o, "SetOwner", obj.o->GetOwnerID());
 			}
 			else if (obj.props.origin)
 			{
@@ -376,7 +376,7 @@ global func SaveScenarioObject(props)
 	// Overwrite this method and return false for objects that should not be saved
 	// Overwrite and call inherited for objects that add/remove/alter default creation/properties
 	var owner_string = "", i;
-	if (GetOwner() != NO_OWNER) owner_string = Format(", %d", GetOwner());
+	if (GetOwnerID() != NO_OWNER) owner_string = Format(", %d", GetOwnerID());
 	// Object creation: Default is to create above bottom center point
 	// This usually works well with stuff like buildings that may change size in updated versions
 	// The center point is usually what's of interest for rotated objects, contained objects and InEarth material as well as some objects that explicitely state different creation
@@ -412,7 +412,7 @@ global func SaveScenarioObject(props)
 	                                                              props->AddCall("YDir",          this, "SetYDir", v); // consolidate small YDir for standing objects
 	v = GetRDir();          if (v && !is_static)                  props->AddCall("RDir",          this, "SetRDir", v);
 	var default_color = 0xffffffff;
-	if (GetDefColorByOwner()) if (GetOwner() == NO_OWNER) default_color = 0xff; else default_color = ((GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetColor()) ?? 0);
+	if (GetDefColorByOwner()) if (GetOwnerID() == NO_OWNER) default_color = 0xff; else default_color = ((GetOwner() && GetOwner()->GetColor()) ?? 0);
 	v = GetColor();         if (v && v != default_color)          props->AddCall("Color",         this, "SetColor", Format("0x%x", v));
 	v = GetClrModulation(); if (v && v != 0xffffffff)             props->AddCall("ClrModulation", this, "SetClrModulation", Format("0x%08x", v));
 	v = GetObjectBlitMode();if (v)                                props->AddCall("BlitMode",      this, "SetObjectBlitMode", GetBitmaskNameByValue(v & ~GFX_BLIT_Custom, "GFX_BLIT_"));

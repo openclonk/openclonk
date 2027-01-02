@@ -93,7 +93,7 @@ public func CreateObjectInTreetop(id to_create, int tries, bool no_overlap_check
 	} while (--tries);
 	if (overlap) return nil;
 
-	var attach = CreateObject(to_create, pos.x, pos.y, GetOwner());
+	var attach = CreateObject(to_create, pos.x, pos.y, GetOwnerID());
 	RemoveHoles(lib_tree_attach);
 	lib_tree_attach[GetLength(lib_tree_attach)] = attach;
 	// The object probably wants to do stuff now
@@ -161,7 +161,7 @@ private func Damage(int change, int cause)
 		{
 			DetachObjects();
 			if (!lib_tree_burned) return BurstIntoAshes();
-			var burned = CreateObject(lib_tree_burned, 0, 0, GetOwner());
+			var burned = CreateObject(lib_tree_burned, 0, 0, GetOwnerID());
 			burned->SetCategory(GetCategory());
 			burned.Touchable = this.Touchable;
 			burned->SetCon(GetCon());

@@ -37,15 +37,15 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
 	// Harsh zoom range.
-	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 
 	// Position crew and give them materials.
 	var index = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		var pos = FindTopSpot();
 		crew->SetPosition(pos.x, pos.y - 10);
@@ -61,12 +61,12 @@ protected func InitializePlayer(int plr)
 	}
 	
 	// Give the player basic plus pumping knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerSpecificKnowledge(plr, [WallKit]);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveKnowledge([WallKit]);
 	
 	// Give the player the elementary base materials.
-	GivePlayerElementaryBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
 	return;
 }
 
@@ -164,3 +164,7 @@ global func FxKeepAreaClearTimer(object q, proplist fx, int time)
 			obj->RemoveObject();
 	return FX_OK;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

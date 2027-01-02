@@ -1035,7 +1035,7 @@ protected func FxVisualPowerChangeRefresh(object target, proplist effect)
 	if (effect.bar) 
 		effect.bar->Close();
 	var vis = VIS_Allies | VIS_Owner;
-	var controller = target->GetController();
+	var controller = target->GetControllerID();
 	
 	if (controller == NO_OWNER) 
 		vis = VIS_All;

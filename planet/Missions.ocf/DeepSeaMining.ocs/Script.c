@@ -73,25 +73,26 @@ func DoInit(int first_player)
 	return true;
 }
 
-protected func InitializePlayer(int plr)
+protected func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	// intro has its own initialization
 	if (g_is_in_intro) return true;
 	
 	// Harsh zoom range
-	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_LimitMax);
-	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_Direct);
-	GetPlayer(plr)->SetViewLocked(true);
+	player->SetZoomByViewRange(500, 350, PLRZOOM_LimitMax);
+	player->SetZoomByViewRange(500, 350, PLRZOOM_Direct);
+	player->SetViewLocked(true);
 
 	// Intro
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	if (!g_intro_done) return true;
 	
-	SetWealth(plr, 25);
+	player->SetWealth(25);
 	
 	// Position and materials
 	var i, crew;
-	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
+	for (i = 0; crew = player->GetCrew(i); ++i)
 	{
 		var pos = FindMainIslandPosition();
 		crew->SetPosition(pos[0], pos[1] - 11);
@@ -106,12 +107,6 @@ protected func InitializePlayer(int plr)
 	// Claim ownership of unowned structures
 	for (var structure in FindObjects(Find_Or(Find_Category(C4D_Structure), Find_Func("IsFlagpole")), Find_Owner(NO_OWNER)))
 		structure->SetOwner(plr);
-		
-	// Base material
-	var materials = [
-		[Bread, 25, 25]
-	];
-	GivePlayerBaseMaterial(plr, materials);
 
 	return;
 }
@@ -325,3 +320,9 @@ global func Particles_Smoke(...)
 	}
 	return p;
 }
+
+static const PlayerStarts = {
+	Knowledge = [Flagpole, Foundry, WindGenerator, SteamEngine, Compensator, Sawmill, ChemicalLab, Elevator, Pump, ToolsWorkshop, Basement, WallKit, GoldBar, Loam, Metal, Axe, Barrel, Bucket, Dynamite, Hammer, Pickaxe, Pipe, Shovel, TeleGlove, DynamiteBox, Lorry, Chest, WoodenBridge, DivingHelmet],
+	BaseMaterial = [[Bread, 25]],
+	BaseProduction = [[Bread, 25]]
+};

@@ -6,14 +6,14 @@
   <func>
     <title>PlayRumble</title>
     <category>Player</category>
-    <version>8.0 OC</version>
+    <version>8.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
         <param>
-          <type>int</type>
+          <type>any</type>
           <name>player</name>
-          <desc>Number of the player whose controller should rumble. Can be NO_OWNER to make all controllers rumble.</desc>
+          <desc>Player proplist or ID of the player whose controller should rumble. Can be NO_OWNER to make all controllers rumble.</desc>
         </param>
         <param>
           <type>int</type>
@@ -28,6 +28,8 @@
       </params>
     </syntax>
     <desc>Plays a haptic effect on the given player's gamepad. Returns true if all parameters are valid; there is no way to know whether the rumble was actually played.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player proplist or a player ID. IDs start at 1, player numbers started at 0.</remark>
+    <remark>Can also be called on a player: <code><funclink>GetPlayer</funclink>(player)-&gt;PlayRumble(strength, length)</code>.</remark>
     <examples>
       <example>
 <code>

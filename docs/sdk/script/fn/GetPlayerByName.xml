@@ -6,9 +6,9 @@
   <func>
     <title>GetPlayerByName</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
-      <rtype>int</rtype>
+      <rtype>proplist</rtype>
       <params>
         <param>
           <type>string</type>
@@ -17,7 +17,8 @@
         </param>
       </params>
     </syntax>
-    <desc>Returns the number of the given player or -1 if there is no such player.</desc>
+    <desc>Returns the matching player proplist or nil.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number instead of the proplist.</remark>
     <related>
       <funclink>GetPlayerName</funclink>
       <funclink>GetPlayerByIndex</funclink>

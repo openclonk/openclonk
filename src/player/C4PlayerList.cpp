@@ -81,7 +81,7 @@ void C4PlayerList::ClearPointers(C4Object *pObj)
 bool C4PlayerList::Valid(int iPlayer) const
 {
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->Number==iPlayer)
+		if (pPlr->ID==iPlayer)
 			return true;
 	return false;
 }
@@ -91,7 +91,7 @@ bool C4PlayerList::Hostile(int iPlayer1, int iPlayer2) const
 	C4Player *pPlr1=Get(iPlayer1);
 	C4Player *pPlr2=Get(iPlayer2);
 	if (!pPlr1 || !pPlr2) return false;
-	if (pPlr1->Number==pPlr2->Number) return false;
+	if (pPlr1->ID==pPlr2->ID) return false;
 	if ( pPlr1->IsHostileTowards(pPlr2)
 	     || pPlr2->IsHostileTowards(pPlr1) )
 		return true;
@@ -104,7 +104,7 @@ bool C4PlayerList::HostilityDeclared(int iPlayer1, int iPlayer2) const
 	C4Player *pPlr1=Get(iPlayer1);
 	C4Player *pPlr2=Get(iPlayer2);
 	if (!pPlr1 || !pPlr2) return false;
-	if (pPlr1->Number==pPlr2->Number) return false;
+	if (pPlr1->ID==pPlr2->ID) return false;
 	if ( pPlr1->IsHostileTowards(pPlr2))
 		return true;
 	return false;
@@ -137,10 +137,10 @@ int C4PlayerList::CheckColorDw(uint32_t dwColor, C4Player *pExclude)
 	return iDiff;
 }
 
-C4Player* C4PlayerList::Get(int iNumber) const
+C4Player* C4PlayerList::Get(int playerID) const
 {
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->Number==iNumber)
+		if (pPlr->ID==playerID)
 			return pPlr;
 	return nullptr;
 }
@@ -173,9 +173,7 @@ C4Player* C4PlayerList::GetByIndex(int iIndex, C4PlayerType eType) const
 
 C4Player *C4PlayerList::GetByInfoID(int iInfoID) const
 {
-	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->ID == iInfoID) return pPlr;
-	return nullptr;
+	return Get(iInfoID);
 }
 
 int C4PlayerList::GetCount() const
@@ -193,21 +191,6 @@ int C4PlayerList::GetCount(C4PlayerType eType) const
 		if (pPlr->GetType() == eType)
 			iCount++;
 	return iCount;
-}
-
-int C4PlayerList::GetFreeNumber() const
-{
-	int iNumber=-1;
-	bool fFree;
-	do
-	{
-		iNumber++; fFree=true;
-		for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-			if (pPlr->Number==iNumber)
-				fFree=false;
-	}
-	while (!fFree);
-	return iNumber;
 }
 
 bool C4PlayerList::Remove(int iPlayer, bool fDisconnect, bool fNoCalls)
@@ -231,7 +214,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 
 	// inform script
 	if (!fNoCalls)
-		C4Game::Active().GRBroadcast(PSF_RemovePlayer, &C4AulParSet(pPlr->Number, pPlr->Team));
+		C4Game::Active().GRBroadcast(PSF_RemovePlayer, &C4AulParSet(C4VPropList(pPlr), ScriptTeam(pPlr->Team)));
 
 	// Transfer ownership of other objects to team members
 	if (!fNoCalls) pPlr->NotifyOwnedObjects();
@@ -263,7 +246,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	pPlr->CrewInfoList.DetachFromObjects();
 
 	// Clear viewports
-	C4Application::Instance().Viewports.CloseViewport(pPlr->Number, fNoCalls);
+	C4Application::Instance().Viewports.CloseViewport(pPlr->ID, fNoCalls);
 	// Check fullscreen viewports
 	C4Application::Instance().FullScreen.ViewportCheck();
 
@@ -310,7 +293,7 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 	if (pLast) pLast->Next=pPlr; else First = pPlr;
 
 	// Init
-	if (!pPlr->Init(GetFreeNumber(),iAtClient,szAtClientName,szFilename,fScenarioInit,pInfo, numbers))
+	if (!pPlr->Init(iAtClient,szAtClientName,szFilename,fScenarioInit,pInfo, numbers))
 		{ Remove(pPlr, false, false); Log(LoadResStr("IDS_PRC_JOINFAIL")); return nullptr; }
 
 	// Done
@@ -424,7 +407,7 @@ C4Player* C4PlayerList::GetByName(const char *szName, int iExcluding) const
 {
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
 		if (SEqual(pPlr->GetName(),szName))
-			if (pPlr->Number!=iExcluding)
+			if (pPlr->ID!=iExcluding)
 				return pPlr;
 	return nullptr;
 }
@@ -501,7 +484,7 @@ bool C4PlayerList::CtrlRemoveAtClient(int iClient, bool fDisconnect)
 	// Get players
 	for (C4Player *pPlr = First; pPlr; pPlr = pPlr->Next)
 		if (pPlr->AtClient == iClient)
-			if (!CtrlRemove(pPlr->Number, fDisconnect))
+			if (!CtrlRemove(pPlr->ID, fDisconnect))
 				return false;
 	return true;
 }
@@ -511,7 +494,7 @@ bool C4PlayerList::CtrlRemoveAtClient(const char *szName, bool fDisconnect)
 	// Get players
 	for (C4Player *pPlr = First; pPlr; pPlr = pPlr->Next)
 		if (szName && pPlr->AtClientName == szName)
-			if (!CtrlRemove(pPlr->Number, fDisconnect))
+			if (!CtrlRemove(pPlr->ID, fDisconnect))
 				return false;
 	return true;
 }
@@ -634,11 +617,11 @@ bool C4PlayerList::HasPlayerInTeamSelection()
 void C4PlayerList::RecheckPlayerSort(C4Player *pForPlayer)
 {
 	if (!pForPlayer || !First) return;
-	int iNumber = pForPlayer->Number;
+	int playerID = pForPlayer->ID;
 	// get entry that should be the previous
 	// (use '<=' to run past pForPlayer itself)
 	C4Player *pPrev = First;
-	while (pPrev->Next && pPrev->Next->Number <= iNumber)
+	while (pPrev->Next && pPrev->Next->ID <= playerID)
 		pPrev=pPrev->Next;
 	// if it's correctly sorted, pPrev should point to pForPlayer itself
 	if (pPrev == pForPlayer) return;
@@ -650,7 +633,7 @@ void C4PlayerList::RecheckPlayerSort(C4Player *pForPlayer)
 	while (*pOldLink && *pOldLink != pForPlayer) pOldLink = &((*pOldLink)->Next);
 	if (*pOldLink) *pOldLink = pForPlayer->Next;
 	// then link into new
-	if (pPrev == First && pPrev->Number > iNumber)
+	if (pPrev == First && pPrev->ID > playerID)
 	{
 		// at head
 		pForPlayer->Next = pPrev;

@@ -190,7 +190,7 @@ private func Seed()
 		}
 		if (!okay) return;
 		// Place the plant but check if it is not close to another one.	
-		var plant = CreateConstruction(GetID(), x, y, GetOwner(), 3, false, false);
+		var plant = CreateConstruction(GetID(), x, y, GetOwnerID(), 3, false, false);
 
 		if (plant)
 		{

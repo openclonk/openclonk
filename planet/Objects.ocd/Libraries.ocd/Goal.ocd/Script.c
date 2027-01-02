@@ -105,14 +105,15 @@ public func NotifyHUD()
 	// create hud objects for all players
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		NotifyPlayerHUD(GetPlayerByIndex(i));
+		NotifyPlayerHUD(GetPlayerIDByIndex(i));
 	}
 }
 
-protected func InitializePlayer(int plr, ...)
+protected func InitializePlayer(proplist player, ...)
 {
+	var plr = player.ID;
 	NotifyPlayerHUD(plr);
-	_inherited(plr, ...);
+	_inherited(player, ...);
 }
 
 private func NotifyPlayerHUD(int plr)
@@ -139,11 +140,11 @@ public func GetDescription(int plr)
 	return this.Description ?? "WARNING: GetDescription(int plr) not overloaded by goal";
 }
 
-protected func Activate(plr)
+protected func Activate(proplist player)
 {
 	if (IsFulfilled())
-		return MessageWindow("$MsgGoalFulfilled$", plr);
-	return MessageWindow(this->GetDescription(plr), plr);
+		return MessageWindow("$MsgGoalFulfilled$", player);
+	return MessageWindow(this->GetDescription(player.ID), player);
 }
 
 // Scenario saving.

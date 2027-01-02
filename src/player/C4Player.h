@@ -33,7 +33,6 @@ const int32_t C4PVM_Cursor    = 0,
               C4PVM_Target    = 1,
               C4PVM_Scrolling = 2;
 
-const int32_t C4P_Number_None = -5;
 
 const int32_t C4MaxPlayer = 5000; // ought to be enough for everybody (used to catch invalid player counts)
 const int32_t C4MaxClient = 5000; // ought to be enough for everybody (used to catch invalid client counts)
@@ -84,7 +83,6 @@ public:
 	int32_t Eliminated;
 	int32_t Surrendered;
 	bool Evaluated;
-	int32_t Number;
 	int32_t ID; // unique player ID
 	int32_t Team; // team ID - may be 0 for no teams
 	uint32_t ColorDw;
@@ -92,7 +90,6 @@ public:
 	std::string ControlSetName;
 	int32_t MouseControl;
 	int32_t Position;
-	int32_t PlrStartIndex;
 	int32_t RetireDelay;
 	int32_t GameJoinTime; // Local-NoSave - set in Init; reset in LocalSync
 	int32_t AtClient;
@@ -122,8 +119,6 @@ public:
 	// Crew
 	C4ObjectInfoList CrewInfoList; // No Save //
 	C4ObjectList Crew; // Save new in 4.95.2 (for sync reasons)
-	// Knowledge
-	C4IDList Knowledge;
 	// Control
 	C4PlayerControl Control;
 	C4ObjectPtr Cursor, ViewCursor;
@@ -169,9 +164,10 @@ public:
 	void AdjustCursorCommand();
 
 	bool DoScore(int32_t iChange);
-	bool Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
+	bool Init(int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
 	bool ScenarioAndTeamInit(int32_t idTeam);
 	bool ScenarioInit();
+	void PlaceCrewMember(class C4Def *def, int32_t x, int32_t y, C4Object *base);
 	bool FinalInit(bool fInitialScore, bool fResumed = false);
 	bool Save();
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny);
@@ -180,7 +176,6 @@ public:
 	static bool Strip(const char *szFilename, bool fAggressive);
 	bool Message(const char *szMsg);
 	bool ObjectInCrew(C4Object *tobj);
-	bool SetKnowledge(C4ID id, bool fRemove);
 	bool SetHostility(int32_t iOpponent, int32_t iHostility, bool fSilent=false);
 	bool IsHostileTowards(const C4Player *opponent) const;
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);
@@ -223,10 +218,6 @@ public:
 	float GetRenderViewY() const;
 protected:
 	void CheckElimination();
-	void PlaceReadyBase(int32_t &tx, int32_t &ty, C4Object **pFirstBase);
-	void PlaceReadyVehic(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
-	void PlaceReadyMaterial(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
-	void PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
 	void CheckCrewExPromotion();
 
 public:

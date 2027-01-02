@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -34,7 +34,7 @@ var spawn_weapon = weapon_list[<funclink>Random</funclink>(<funclink>GetLength</
     </examples>
     <related>
       <funclink>GetBaseMaterial</funclink>
-      <funclink>GetPlrKnowledge</funclink>
+      <funclink>GetKnowledge</funclink>
       <funclink>C4D_Goal</funclink>
       <funclink>C4D_Living</funclink>
       <funclink>C4D_Object</funclink>

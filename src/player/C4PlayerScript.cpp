@@ -25,6 +25,28 @@
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 #include "player/C4PlayerScript.h"
+#include "landscape/C4Landscape.h"
+#include "object/C4Def.h"
+
+static void FnPlaceCrewMember(C4Player *player, C4Def *def, int x, int y, C4Object *base)
+{
+	player->PlaceCrewMember(def, x, y, base);
+}
+
+static C4ValueArray *FnFindStartPosition(C4Player *, C4Def *def, int x, int y, bool building, bool vehicle, bool crew)
+{
+	if (!def) return nullptr;
+	if (building)
+	{
+		if (!FindConSiteSpot(x, y, def->Shape.Wdt, def->Shape.Hgt, 20)) return nullptr;
+	}
+	else if (vehicle) FindLevelGround(x, y, def->Shape.Wdt, 6);
+	else FindSolidGround(x, y, def->Shape.Wdt * (crew ? 3 : 1));
+	auto *coords = new C4ValueArray(2);
+	coords->SetItem(0, C4VInt(x));
+	coords->SetItem(1, C4VInt(y));
+	return coords;
+}
 
 
 static long FnEliminate(C4Player *player, bool remove_direct)
@@ -141,7 +163,7 @@ static C4Object *FnGetHiRank(C4Player *player)
 	return player->GetHiRankActiveCrew();
 }
 
-static long FnGetTeam(C4Player *player)
+static long FnGetTeamID(C4Player *player)
 {
 	// search team containing this player
 	C4Team *pTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
@@ -150,6 +172,16 @@ static long FnGetTeam(C4Player *player)
 	if (player->IsChosingTeam()) return -1;
 	// No team.
 	return 0;
+}
+
+static C4Value FnGetTeam(C4Player *player)
+{
+	return ScriptTeam(FnGetTeamID(player));
+}
+
+static bool FnIsChoosingTeam(C4Player *player)
+{
+	return player->IsChosingTeam();
 }
 
 static C4Object *FnGetViewCursor(C4Player *player)
@@ -242,8 +274,16 @@ static void FnSetFoW(C4Player *player, bool enabled)
 	player->SetFoW(!!enabled);
 }
 
-static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
+static bool FnSetTeam(C4Player *player, const C4Value &team, bool no_calls)
 {
+	C4Value identity = team;
+	if (auto *props = team.getPropList())
+	{
+		if (!props->GetProperty(P_ID, &identity) || ScriptTeam(identity.getInt()).getPropList() != props)
+			return false;
+	}
+	else if (team.GetType() != C4V_Int && team.GetType() != C4V_Nil) return false;
+	int32_t idNewTeam = identity.getInt();
 	// no team changing in league games
 	if (C4Game::Active().Parameters.isLeague()) return false;
 	C4PlayerInfo *playerinfo = player->GetInfo();
@@ -255,7 +295,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	// ask script if it's allowed
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->Number, idNewTeam), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(C4VPropList(player), ScriptTeam(idNewTeam)), true, true))
 			return false;
 	}
 	// exit previous team
@@ -286,7 +326,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	    // update hositlities if this is not a "silent" change
 		player->SetTeamHostility();
 	    // do callback to reflect change in scenario
-		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->Number, idNewTeam, idOldTeam), true);
+		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(C4VPropList(player), ScriptTeam(idNewTeam), ScriptTeam(idOldTeam)), true);
 	}
 	return true;
 }
@@ -324,6 +364,8 @@ void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
     C4PropListStatic* prototype = new C4PropListStatic(nullptr, nullptr, C4StringTable::Active().RegString(PROTOTYPE_NAME_ENGINE));
 	engine->RegisterGlobalConstant(PROTOTYPE_NAME_ENGINE, C4VPropList(prototype));
 #define F(f) ::AddFunc(prototype, #f, Fn##f)
+	F(PlaceCrewMember);
+	F(FindStartPosition);
 	F(Eliminate);
 	F(GetColor);
 	F(GetControlAssignment);
@@ -336,6 +378,8 @@ void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
 	F(GetExtraData);
 	F(GetHiRank);
 	F(GetTeam);
+	F(GetTeamID);
+	F(IsChoosingTeam);
 	F(GetViewCursor);
 	F(GetViewMode);
 	F(GetViewTarget);

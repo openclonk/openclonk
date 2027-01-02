@@ -109,7 +109,7 @@ func Execute()
 					{
 						// Blast away solid
 						var blast_size = 5 + Random(5);
-						BlastFree(x, y-3, blast_size, GetController());
+						BlastFree(x, y-3, blast_size, GetControllerID());
 						// gfx
 						var particle_speed = blast_size * 3;
 						CreateParticle("FireDense", PV_Random(x - 1, x + 1), PV_Random(y - 4, y - 2), PV_Random(-particle_speed, particle_speed), PV_Random(-particle_speed, particle_speed), PV_Random(30, 40), Particles_Fire(), 5);

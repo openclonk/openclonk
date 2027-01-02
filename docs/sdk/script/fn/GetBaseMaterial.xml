@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,15 +6,10 @@
   <func>
     <title>GetBaseMaterial</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>int</rtype>
       <params>
-        <param>
-          <type>int</type>
-          <name>player</name>
-          <desc>Number of the player whose buying options to determine.</desc>
-        </param>
         <param>
           <type>id</type>
           <name>id</name>
@@ -35,12 +30,14 @@
         </param>
       </params>
     </syntax>
-    <desc>With id specified, the function returns the number of objects of that type which the player can buy at his home base. In this case index and category are ignored. If id is not specified, the function returns the id of the indicated type of objects of the specified category buyable at the players home base. This will return object types which are generally buyable, even if currently no object of that type is available.</desc>
+    <desc>Call this method on a player. With id specified, the function returns the number of objects of that type which the player can buy at his home base. In this case index and category are ignored. If id is not specified, the function returns the id of the indicated type of objects of the specified category buyable at the players home base. This will return object types which are generally buyable, even if currently no object of that type is available.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
     <examples>
       <example>
-        <code><funclink>Log</funclink>(&quot;Player %s can buy %d firestones!&quot;,<funclink>GetPlayerName</funclink>(0), GetBaseMaterial(0,Firestone));</code>
+        <code>var player = <funclink>GetPlayerByIndex</funclink>(0);
+<funclink>Log</funclink>(&quot;Player %s can buy %d firestones!&quot;,player-&gt;<funclink>GetName</funclink>(), player-&gt;GetBaseMaterial(Firestone));</code>
         <text>Returns the number of fire stones the first player can buy.</text>
-        <code>var def = GetBaseMaterial(0,nil,3,<funclink>C4D_Vehicle</funclink>);
+        <code>var def = player-&gt;GetBaseMaterial(nil,2,<funclink>C4D_Vehicle</funclink>);
 <funclink>Log</funclink>(&quot;The third buyable vehicle of this player is a %i&quot;,def);</code>
         <text>Gives the notice "The third buyable vehicle of this player is a ..."</text>
       </example>

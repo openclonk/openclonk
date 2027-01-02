@@ -7,18 +7,19 @@
     <title>Sell</title>
     <category>Objects</category>
     <subcat>Existence</subcat>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>void</rtype>
       <params>
         <param>
           <type>int</type>
           <name>player</name>
-          <desc>Number of the player to which to sell to.</desc>
+          <desc>ID of the player to which to sell to.</desc>
         </param>
       </params>
     </syntax>
     <desc>Sells an object including all its contents.</desc>
+    <remark>Prior to 9.0 OC <code>player</code> was a player number. It is now a player ID. IDs start at 1, player numbers started at 0.</remark>
     <remark>CrewMember objects can not be sold.</remark>
     <related><funclink>Buy</funclink></related>
   </func>

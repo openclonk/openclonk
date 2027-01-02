@@ -10,7 +10,7 @@ public func ControlUse(object pClonk)
 {
 	Sound("Fire::Blast3*");
 	Exit(0,-GetY());
-	AddEffect("ThunderStrike",nil, 100, 1, nil, this->GetID(),pClonk->GetOwner(),this->GetX()-5);
+	AddEffect("ThunderStrike",nil, 100, 1, nil, this->GetID(),pClonk->GetOwnerID(),this->GetX()-5);
 	RemoveObject();
 	return 1;
 }
@@ -86,7 +86,7 @@ global func FxThunderStrikeTimer(pTarget, effect, iEffectTime)
 			}
 			else
 			{
-				if (t->GetOwner() != owner)
+				if (t->GetOwnerID() != owner)
 				{
 					t->DoEnergy(-15, 0, 0, owner);
 					t->Fling(BoundBy((t->GetX()-(move))/4,-3, 3),-6);

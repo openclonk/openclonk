@@ -207,7 +207,7 @@ public func TryPop()
 	if (ObjectCount(Find_AtPoint(0, y), Find_ID(Cotton)) > 1) return false;
 	
 	// Spot found! Place a plant and cast some "seed" like particles.
-	var plant = CreateObjectAbove(Cotton, 0, y, GetOwner());
+	var plant = CreateObjectAbove(Cotton, 0, y, GetOwnerID());
 	plant->SetCon(1);
 	
 	var particles = 

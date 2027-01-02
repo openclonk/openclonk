@@ -23,21 +23,22 @@ public func InitRound()
 
 /*-- Player --*/
 
-public func InitializePlayer(int plr)
+public func InitializePlayer(proplist player)
 {
+	var plr = player.ID;
 	InitPlayerSettings(plr);
-	GiveAllKnowledge(plr);
+	GiveAllKnowledge(player);
 	GiveSettlementTools(plr);
-	GiveBaseMaterials(plr);
+	GiveBaseMaterials(player);
 	MovePlayerCrew(plr);
 	return;
 }
 
-public func GiveAllKnowledge(int plr)
+public func GiveAllKnowledge(proplist player)
 {
 	var index, def;
 	while (def = GetDefinition(index++))
-		SetPlrKnowledge(plr, def);
+		player->GiveKnowledge(def);
 	return;
 }
 
@@ -53,13 +54,13 @@ public func GiveSettlementTools(int plr)
 	return;
 }
 
-public func GiveBaseMaterials(int plr)
+public func GiveBaseMaterials(proplist player)
 {
-	SetWealth(plr, 250);
-	SetBaseMaterial(plr, Clonk, 10);
-	SetBaseProduction(plr, Clonk, 2);
-	SetBaseMaterial(plr, Bread, 10);
-	SetBaseProduction(plr, Bread, 2);
+	player->SetWealth(250);
+	player->SetBaseMaterial(Clonk, 10);
+	player->SetBaseProduction(Clonk, 2);
+	player->SetBaseMaterial(Bread, 10);
+	player->SetBaseProduction(Bread, 2);
 	return;
 }
 

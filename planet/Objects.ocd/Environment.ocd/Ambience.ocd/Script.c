@@ -162,7 +162,7 @@ private func Execute()
 	exec_counter += !(i%3);
 	while (i--) if (!(++exec_counter % 3))
 	{
-		plr = GetPlayerByIndex(i, C4PT_User);
+		plr = GetPlayerIDByIndex(i, C4PT_User);
 		ExecutePlayer(plr, player_environments[plr]);
 	}
 	return true;
@@ -228,9 +228,10 @@ private func ExecutePlayer(int plr, array environments)
 	return true;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player_ref)
 {
-	var player = GetPlayer(plr);
+	var plr = player_ref.ID;
+	var player = player_ref;
 	if (player && player.Type == C4PT_User)
 	{
 		// Every player keeps a copy of the environment list to maintain delays
@@ -247,16 +248,17 @@ func InitializePlayer(int plr)
 	return true;
 }
 
-func RemovePlayer(int plr)
+func RemovePlayer(proplist player_ref)
 {
+	var plr = player_ref.ID;
 	// Ensure newly joining players don't check on another player's environment
 	player_environments[plr] = nil;
 	return true;
 }
 
-protected func Activate(int byplr)
+protected func Activate(proplist player)
 {
-	MessageWindow(this.Description, byplr);
+	MessageWindow(this.Description, player);
 	return true;
 }
 

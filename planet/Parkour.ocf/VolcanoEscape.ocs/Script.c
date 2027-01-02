@@ -67,21 +67,21 @@ protected func Initialize()
 	return;
 }
 
-func InitializePlayer(int plr)
+func InitializePlayer(proplist player)
 {
 	// Players only
-	if (GetPlayer(plr).Type!=C4PT_User) return;
+	if (player.Type!=C4PT_User) return;
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
-		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	GetPlayer(plr)->SetViewLocked(true);
+		player->SetZoomByViewRange(400, 250, flag);
+	player->SetViewLocked(true);
 	return true;
 }
 
 // Gamecall from parkour goal, on respawning.
-protected func OnPlayerRespawn(int plr, object cp)
+protected func OnPlayerRespawn(proplist plr, object cp)
 {
-	var clonk = GetPlayer(plr)->GetCrew(0);
+	var clonk = plr->GetCrew(0);
 	RecoverItem(clonk, Shovel);
 	RecoverItem(clonk, Pickaxe);
 	RecoverItem(clonk, Loam);
@@ -92,7 +92,7 @@ private func RecoverItem(object clonk, id item_id)
 {
 	// Try to recover the player's item. if it can't be found, recreate one
 	// Don't fetch item from allied Clonks though
-	var item = FindObject(Find_ID(item_id), Find_Owner(clonk->GetOwner()));
+	var item = FindObject(Find_ID(item_id), Find_Owner(clonk->GetOwnerID()));
 	if (!item || item->Contained() && item->Contained()->GetAlive())
 		item = clonk->CreateContents(item_id);
 	else
@@ -101,7 +101,7 @@ private func RecoverItem(object clonk, id item_id)
 }
 
 // Gamecall from parkour goal, on reaching a bonus cp.
-protected func GivePlrBonus(int plr, object cp)
+protected func GivePlrBonus(proplist plr, object cp)
 {
 	// No bonus.
 	return;

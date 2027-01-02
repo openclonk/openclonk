@@ -4,7 +4,7 @@
 
 	This container holds the clonk after relaunches.
 	* The time the clonk is held can be specified by calling GetRelaunchRule()->SetRespawnDelay(int time).
-	* After that time the clonk is released and OnClonkLeftRelaunch(object clonk) is called in the scenario script.
+	* After that time the clonk is released and OnClonkLeftRelaunch(object clonk, proplist player) is called in the scenario script.
 	* Optionally the clonk can choose a weapon if GetRelaunchWeaponList in the scenario script returns a valid id-array.
 --*/
 
@@ -54,7 +54,7 @@ private func OpenWeaponMenu(object clonk)
 		var weapons = WeaponList();
 		if (weapons)
 		{
-			menu = CreateObject(MenuStyle_Default, nil, nil, clonk->GetOwner());
+			menu = CreateObject(MenuStyle_Default, nil, nil, clonk->GetOwnerID());
 			menu->SetPermanent();
 			menu->SetTitle(Format("$MsgWeapon$", relaunch_time / 36));
 			clonk->SetMenu(menu, true);
@@ -63,7 +63,7 @@ private func OpenWeaponMenu(object clonk)
 				GetRelaunchRule().last_used_player_weapons = [];
 			for (var weapon in weapons)
 			{
-				if (GetRelaunchRule().last_used_player_weapons[clonk->GetOwner()] != weapon)
+				if (GetRelaunchRule().last_used_player_weapons[clonk->GetOwnerID()] != weapon)
 				{
 					menu->AddItem(weapon, weapon->GetName(), nil, this, "OnWeaponSelected", weapon);
 				}
@@ -92,7 +92,7 @@ public func FxIntTimeLimitTimer(object target, effect fx, int fxtime)
 	if (menu)
 		menu->SetTitle(Format("$MsgWeapon$", (relaunch_time - fxtime) / 36));
 	else
-		PlayerMessage(clonk->GetOwner(), Format("$MsgRelaunch$", (relaunch_time - fxtime) / 36));
+		PlayerMessage(clonk->GetOwnerID(), Format("$MsgRelaunch$", (relaunch_time - fxtime) / 36));
 	return FX_OK;
 }
 
@@ -102,7 +102,7 @@ public func OnWeaponSelected(id weapon)
 		return;
 	GiveWeapon(weapon);
 	if (GetRelaunchRule()->GetLastWeaponUse())
-		GetRelaunchRule().last_used_player_weapons[crew->GetOwner()] = weapon;
+		GetRelaunchRule().last_used_player_weapons[crew->GetOwnerID()] = weapon;
 	has_selected = true;
 	// Close menu manually, to prevent selecting more weapons.
 	if (menu)
@@ -120,7 +120,7 @@ private func RelaunchClonk()
 	if (!clonk->GetCrewEnabled())
 	{
 		clonk->SetCrewEnabled(true);
-		var control_player = GetPlayer(clonk->GetOwner());
+		var control_player = clonk->GetOwner();
 		if (control_player)
 		{
 			control_player->SetCursor(clonk);
@@ -131,7 +131,7 @@ private func RelaunchClonk()
 	GameCall("OnClonkLeftRelaunch", clonk, clonk->GetOwner());
 	if (menu)
 		menu->Close();
-	PlayerMessage(clonk->GetOwner(), "");
+	PlayerMessage(clonk->GetOwnerID(), "");
 	RemoveObject();
 	return;
 }

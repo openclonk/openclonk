@@ -338,7 +338,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		if (!pToPlr) return false;
 		// set
 		eMsgType = C4CMT_Private;
-		iToPlayer = pToPlr->Number;
+		iToPlayer = pToPlr->ID;
 		// the message follows the name after a space
 		const char *szAfterName = szText + 9 + sTargetPlr.size();
 		if (*szAfterName != ' ') return false;
@@ -410,7 +410,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		C4Player *pPlr = C4Game::Active().IsRunning ? C4Game::Active().Players.GetLocalByIndex(0) : nullptr;
 		// send
 		C4Application::Instance().Control.DoInput(CID_Message,
-		                  std::make_unique<C4ControlMessage>(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
+		                  std::make_unique<C4ControlMessage>(eMsgType, sMessage.c_str(), pPlr ? pPlr->ID : -1, iToPlayer),
 		                  CDT_Private);
 	}
 
@@ -804,7 +804,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			// share one computer, we can't distinguish between them anyway
 			int32_t player_num = NO_OWNER;
 			C4Player *player = C4Game::Active().Players.GetLocalByIndex(0);
-			if (player) player_num = player->Number;
+			if (player) player_num = player->ID;
 
 			// send command to network
 			C4Application::Instance().Control.DoInput(CID_MsgBoardCmd, std::make_unique<C4ControlMsgBoardCmd>(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);

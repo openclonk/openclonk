@@ -33,7 +33,7 @@ public func Launch(int angle, int str, object shooter, object weapon)
 	SetR(angle);
 	Sound("Objects::Arrow::Shoot?");
 	// Shooter controls the arrow for correct kill tracing.
-	SetController(shooter->GetController());
+	SetController(shooter->GetControllerID());
 	
 	AddEffect("HitCheck", this, 1, 1, nil, nil, shooter);
 	AddEffect("InFlight", this, 1, 1, this);

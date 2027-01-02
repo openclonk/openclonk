@@ -23,7 +23,7 @@ public func IsFulfilled()
 
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
-		var plr = GetPlayerByIndex(i), obj;
+		var plr = GetPlayerIDByIndex(i), obj;
 		for (var j = 0; obj = GetPlayer(plr)->GetCrew(j); ++j)
 			if (ObjectDistance(obj, cabin) > 80)
 				return false;
@@ -42,12 +42,12 @@ public func GetDescription(int plr)
 	return message;
 }
 
-public func Activate(int byplr)
+public func Activate(proplist player)
 {
 	if (IsFulfilled())
-		MessageWindow("$MsgGoalFulfilled$", byplr);
+		MessageWindow("$MsgGoalFulfilled$", player);
 	else
-		MessageWindow("$MsgGoalUnFulfilled$", byplr);
+		MessageWindow("$MsgGoalUnFulfilled$", player);
 	return;
 }
 

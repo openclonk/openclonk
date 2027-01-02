@@ -7,16 +7,19 @@
     <title>GetOwner</title>
     <category>Objects</category>
     <subcat>Status</subcat>
-    <version>1.0 OC</version>
-    <syntax><rtype>int</rtype></syntax>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
+    <syntax><rtype>proplist</rtype></syntax>
     <desc>Determines the owner of the calling object.</desc>
+    <remark>Prior to 9.0 OC this function returned the player number, or NO_OWNER if there was none.</remark>
+    <remark>Returns nil if the player is absent. Use <code>GetOwnerID()</code> for the numeric ID or NO_OWNER.</remark>
     <examples>
       <example>
-        <code><funclink>Message</funclink>(&quot;Ich am owned by %s!&quot;, <funclink>GetPlayerName</funclink>(GetOwner()))</code>
+        <code><funclink>Message</funclink>(&quot;I am owned by %s!&quot;, <funclink>GetOwner</funclink>()-&gt;<funclink>GetName</funclink>())</code>
         <text>Displays the owner of the calling object above the object.</text>
       </example>
     </examples>
     <related><funclink>SetOwner</funclink></related>
   </func>
   <author>Sven2</author><date>2001-11</date>
+  <author>Marky</author><date>2020-10</date>
 </funcs>

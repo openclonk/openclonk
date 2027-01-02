@@ -33,9 +33,11 @@ import sys
 import tempfile
 import time
 
+from migrate_players import main as migrate_players
 from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
+PLAYER_API = os.path.join(SRC, 'planet', 'Tests.ocf', 'PlayerAPI.ocs')
 TIMEOUT = 300 * TIMEOUT_SCALE
 # The server keeps running after the game is over, so every run is ended
 # with --quit-after-frames. That shuts the engine down properly, which
@@ -108,15 +110,15 @@ def sync_values(text):
 	return re.sub(r' Ctrl \d+', '', match.group(1)) if match else None
 
 
-def run(server, seed, length, frame, end=None):
+def run(server, seed, length, frame, end=None, scenario=SCENARIO):
 	"""Save at the given frame and resume, return (ok, message, logs)."""
 	userdata = make_userdata()
 	player = make_player(userdata)
 	try:
 		# Exercise a moved user folder in the short case. Keep two ordinary
 		# directories above the .ocf so a basename-only search cannot find it.
-		scenario = SCENARIO
-		if end:
+		collection = None
+		if end and scenario == SCENARIO:
 			collection = os.path.join(userdata, 'Downloads', 'Local Scenarios', 'Collection')
 			scenario = os.path.join(collection, 'Tests', 'Benchmark.ocf', 'ProfileSlice.ocs')
 			shutil.copytree(SCENARIO, scenario)
@@ -129,14 +131,21 @@ def run(server, seed, length, frame, end=None):
 		if 'Saved game at frame %d' % frame not in saving:
 			problems.append('no savegame written')
 		else:
-			if end:
+			if collection:
 				os.rename(collection, os.path.join(userdata, 'Collection'))
 			# Same seed: loading reseeds the random number generator with it.
 			# The player file is saved when the player is removed. After that
 			# the player would join the resumed game as a new one.
-			removed = 'Saving player file' in saving[:saving.index('Saved game at frame')]
+			# Saving the game itself also synchronizes live player files. Only
+			# ProfileSlice deliberately eliminates the local participant.
+			before_save = saving[:saving.index('Saved game at frame')].split('Synchronizing local player files')[0]
+			removed = scenario == SCENARIO and 'Saving player file' in before_save
 			resumed = run_server(server, userdata, ['--seed=%d' % seed, quit, save] + ([] if removed else [player]), 'resumed')
 			logs.append(('resumed run', resumed))
+			if scenario == PLAYER_API and 'PlayerAPI: early team access' not in resumed:
+				problems.append('team was not accessed before restoring script state')
+			if scenario == PLAYER_API and any('PlayerAPI: verified' not in log for _, log in logs):
+				problems.append('player and team reference check did not finish')
 			if 'Game resumed' not in resumed or 'ProfileSlice: start' in resumed:
 				problems.append('savegame did not resume')
 			# A run that ends early ends before ProfileSlice logs its checksum.
@@ -161,6 +170,19 @@ def run(server, seed, length, frame, end=None):
 		shutil.rmtree(userdata, ignore_errors=True)
 
 
+def check_migration(server):
+	"""Run the public CLI on a copy and check both sides of the save boundary."""
+	with tempfile.TemporaryDirectory(prefix='oc-migration-') as tmp:
+		scenario = os.path.join(tmp, 'Legacy.ocs')
+		shutil.copytree(os.path.join(SRC, 'tools', 'fixtures', 'player_migration', 'Legacy.ocs'), scenario)
+		if migrate_players([scenario, '--write']) or migrate_players([scenario, '--check']):
+			return False, 'conversion failed or left pending edits', []
+		ok, message, logs = run(server, 42, 1, 15, 55, scenario)
+		if ok and any('Migration verified' not in text for _, text in logs):
+			return False, 'converted scenario did not finish verification', logs
+		return ok, message, logs
+
+
 def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
@@ -173,6 +195,19 @@ def main():
 	with concurrent.futures.ThreadPoolExecutor(jobs[-1] if jobs else len(cases)) as pool:
 		results = list(pool.map(lambda case: run(server, *case), cases))
 	failed = False
+	if cases is CASES:
+		ok, message, logs = check_migration(server)
+		print('Migration: %s - %s' % (message, 'ok' if ok else 'FAILED'))
+		if not ok:
+			failed = True
+			for label, text in logs:
+				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
+		ok, message, logs = run(server, 42, 1, 15, 55, PLAYER_API)
+		print('PlayerAPI: %s - %s' % (message, 'ok' if ok else 'FAILED'))
+		if not ok:
+			failed = True
+			for label, text in logs:
+				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
 	for case, (ok, message, logs) in zip(cases, results):
 		seed, length, frame = case[:3]
 		ending = ', ended at frame %d' % case[3] if len(case) > 3 else ''

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE funcs
   SYSTEM '../../../clonk.dtd'>
 <?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
@@ -6,15 +6,10 @@
   <func>
     <title>SetWealth</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
-        <param>
-          <type>int</type>
-          <name>player</name>
-          <desc>Player number of the player whose wealth you want to change.</desc>
-        </param>
         <param>
           <type>int</type>
           <name>value</name>
@@ -23,10 +18,12 @@
       </params>
     </syntax>
     <desc>Sets the wealth value of a player.</desc>
+    <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
+    <remark>Call this method on a player proplist.</remark>
     <examples>
       <example>
-        <code>SetWealth(5, 0);</code>
-        <text>Brankrupts player number six.</text>
+        <code><funclink>GetPlayerByIndex</funclink>(0)-&gt;SetWealth(0);</code>
+        <text>Bankrupts the first player.</text>
       </example>
     </examples>
     <related>

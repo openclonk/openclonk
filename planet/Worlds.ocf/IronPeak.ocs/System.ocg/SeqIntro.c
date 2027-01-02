@@ -27,17 +27,17 @@ public func Intro_Start()
 	return ScheduleNext(4);
 }
 
-public func Intro_JoinPlayer(int plr)
+public func Intro_JoinPlayer(proplist plr)
 {
 	var j = 0, crew;
-	while (crew = GetPlayer(plr)->GetCrew(j++))
+	while (crew = plr->GetCrew(j++))
 	{
 		crew->Enter(this.airplane);
 		crew->SetAction("Walk");	
 	}
 	
 	// Reduce zoom 
-	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
+	plr->SetZoomByViewRange(300, nil, PLRZOOM_Set | PLRZOOM_LimitMax);
 	SetViewTarget(this.pilot);
 	return;
 }
@@ -69,7 +69,7 @@ public func Intro_3()
 	// Drop players.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var j = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(j++))
 		{
@@ -128,7 +128,7 @@ public func Intro_6()
 	// Remove balloon from crew's contents.
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
-		var plr = GetPlayerByIndex(i, C4PT_User);
+		var plr = GetPlayerIDByIndex(i, C4PT_User);
 		var j = 0, crew;
 		while (crew = GetPlayer(plr)->GetCrew(j++))
 			RemoveAll(Find_ID(Balloon), Find_Container(crew));		

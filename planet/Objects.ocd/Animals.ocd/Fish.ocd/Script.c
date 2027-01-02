@@ -354,7 +354,7 @@ func FxPlaceRoeTimer(target, effect, timer)
 	if (!effect.placed)
 	{
 		if (Random(4)) return FX_OK;
-		CreateObjectAbove(FishRoe, 0, 0, GetOwner());
+		CreateObjectAbove(FishRoe, 0, 0, GetOwnerID());
 		effect.placed = true;
 		return FX_OK;
 	}

@@ -19,6 +19,7 @@
 #define INC_C4Teams
 
 #include "lib/C4InputValidation.h"
+#include "script/C4PropList.h"
 
 // constant used by lobby to indicate invisible, random team
 const int32_t TEAMID_Unknown = -1;
@@ -30,6 +31,7 @@ const int32_t TEAMID_New = -1;
 class C4Team
 {
 private:
+	std::unique_ptr<C4PropList> script_properties;
 	// std::vector...
 	// containing player info IDs
 	std::unique_ptr<int32_t[]> piPlayers;
@@ -54,6 +56,7 @@ protected:
 
 public:
 	C4Team() = default;
+	C4PropList *GetScriptProperties();
 	~C4Team() { Clear(); }
 
 	void Clear();

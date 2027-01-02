@@ -189,7 +189,7 @@ func StartScenarioOptionsTest(parameter, int ID, int player)
 			var vis = [VIS_Select];
 			for (var p = 0; p <= GetPlayerCount(); ++p)
 			{
-				var plr = GetPlayerByIndex(p);
+				var plr = GetPlayerIDByIndex(p);
 				if (plr == player) continue;
 				vis[plr + 1] = 1;
 			}
@@ -225,7 +225,7 @@ func StartScenarioOptionsTest(parameter, int ID, int player)
 				
 				ID = 1,
 				Target = scenoptions_dummies[1],
-				Text = Format("%s can set the options now! Please wait!", GetTaggedPlayerName(player))
+				Text = Format("%s can set the options now! Please wait!", GetPlayer(player)->GetTaggedName())
 			}
 		}
 	};
@@ -323,10 +323,10 @@ func StartPlayerListTest(parameter, int ID, int player)
 	var player_names = [];
 	for (var i = 0; i < 15; ++i)
 	{
-		var p = GetPlayerByIndex(i);
+		var p = GetPlayerIDByIndex(i);
 		var name;
 		if (p == NO_OWNER) name = Format("Player %d", i + 1);
-		else name = GetTaggedPlayerName(p);
+		else name = GetPlayer(p)->GetTaggedName();
 		var subm =
 		{
 			Priority = i,
