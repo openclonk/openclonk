@@ -89,6 +89,12 @@ protected:
 	int32_t TextDisplayProgress; // dialog menus only: Amount of text which is to be displayed already (-1 for everything)
 
 private:
+	// text with line breaks for the current width and font, so it is not broken again in every frame
+	std::string BrokenText;
+	int32_t BrokenTextWdt{-1};
+	uint32_t BrokenTextFontRevision{0};
+
+	const std::string &GetBrokenText(const std::string &sText, int32_t iWdt); // sText must always be the same text for an item
 	bool IsDragElement();
 	int32_t GetSymbolWidth(int32_t iForHeight);
 

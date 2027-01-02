@@ -729,6 +729,7 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 void CStdFont::Clear()
 {
 #ifndef USE_CONSOLE
+	++iRevision;
 	delete pShapedCache;
 	pShapedCache = nullptr;
 	if (hbBuffer)

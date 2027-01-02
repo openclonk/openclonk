@@ -53,7 +53,8 @@ const float C4MN_DlgViewportWdt = 0.4f,  // width within the frame, relative to 
 const int32_t C4MN_InfoCaption_Delay = 90;
 
 // Cut a text broken by CStdFont::BreakMessage after the first iSourceLen bytes of its unbroken source.
-// BreakMessage either replaces a whitespace by a line break or inserts an additional one.
+// BreakMessage either turns one whitespace into a line break, or inserts a line break where there is
+// no whitespace (after a hyphen or within an overlong word). All other characters are kept.
 static void TruncateBrokenText(std::string &sBroken, const std::string &sSource, size_t iSourceLen)
 {
 	size_t iOut = 0, iSrc = 0;
@@ -123,6 +124,18 @@ void C4MenuItem::DoTextProgress(int32_t &riByVal)
 		TextDisplayProgress = szPos - Caption.c_str();
 }
 
+const std::string &C4MenuItem::GetBrokenText(const std::string &sText, int32_t iWdt)
+{
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.FontRegular;
+	if (BrokenTextWdt != iWdt || BrokenTextFontRevision != rFont.GetRevision())
+	{
+		BrokenText = std::get<0>(rFont.BreakMessage(sText.c_str(), iWdt, true));
+		BrokenTextWdt = iWdt;
+		BrokenTextFontRevision = rFont.GetRevision();
+	}
+	return BrokenText;
+}
+
 bool C4MenuItem::IsDragElement()
 {
 	// any constructibles can be dragged
@@ -186,7 +199,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 		break;
 	case C4MN_Style_Info:
 	{
-		std::string sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(InfoCaption.c_str(), cgoItemText.Wdt, true));
+		const std::string &sText = GetBrokenText(InfoCaption, cgoItemText.Wdt);
 		C4Application::Instance().pDraw->TextOut(sText.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
@@ -194,7 +207,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	{
 		// break the complete text and cut it at text display pos afterwards,
 		// so words do not jump to the next line while they are being revealed
-		std::string sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(Caption.c_str(), cgoItemText.Wdt, true));
+		std::string sText = GetBrokenText(Caption, cgoItemText.Wdt);
 		if (TextDisplayProgress>-1)
 			TruncateBrokenText(sText, Caption, TextDisplayProgress);
 		C4Application::Instance().pDraw->TextOut(sText.c_str(),C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
