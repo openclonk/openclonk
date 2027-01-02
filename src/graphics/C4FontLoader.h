@@ -136,6 +136,8 @@ protected:
 
 	int iLineHgt;        // height of one line of font including line spacing (in UI pixels)
 	int iFontHgt;        // height of the font glyphs without extra line spacing (in UI pixels)
+	uint32_t iRevision{0}; // changes whenever the font is initialized or cleared
+	int iDescentOverhang{0}; // how far descenders (g, j, ...) and their shadow reach below iFontHgt (in UI pixels)
 
 public:
 	// draw ine line of text
@@ -147,6 +149,10 @@ public:
 	inline int GetLineHeight() const { return iLineHgt; }
 	// get height of the font in pixels (without line spacing)
 	inline int GetFontHeight() const { return iFontHgt; }
+	// get extra space needed below the last text line so that descenders are not clipped
+	inline int GetDescentOverhang() const { return iDescentOverhang; }
+	// changes whenever text measurements may have changed - used to invalidate cached text layouts
+	uint32_t GetRevision() const { return iRevision; }
 	// texture pixels per UI pixel
 	float GetTextureZoom() const { return fFontZoom; }
 	// Sometimes, only the width of a text is needed

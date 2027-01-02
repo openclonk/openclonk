@@ -3,4 +3,4 @@ Name=Lernrundenführer
 MsgCurrent=Aktuelle Nachricht
 MsgNext=Nächste Nachricht
 MsgPrevious=Letzte Nachricht
-MsgClose=Lernrundenführer schließen
+MsgClose=Schließen
