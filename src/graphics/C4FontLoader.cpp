@@ -714,6 +714,15 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 		if (opticalBaseline > iBaseline)
 			iBaseline = std::min<int32_t>(opticalBaseline, iTexFontHgt - 1);
 	}
+	// The lowered baseline may push descenders out of [0, iFontHgt]
+	int32_t iTextBottom = 0;
+	for (const char c : {'g', 'j', 'p', 'q', 'y'})
+	{
+		const GlyphData &glyph = GetGlyphByIndex(FT_Get_Char_Index(*pVectorFont, static_cast<FT_ULong>(c)));
+		if (glyph.facet.Surface)
+			iTextBottom = std::max<int32_t>(iTextBottom, iBaseline - glyph.bearingY + static_cast<int32_t>(glyph.facet.Hgt) + iShadowOffset);
+	}
+	iDescentOverhang = std::max<int>(0, static_cast<int>(std::ceil(iTextBottom / fFontZoom)) - iFontHgt);
 #endif
 }
 
@@ -747,6 +756,7 @@ void CStdFont::Clear()
 	iCurrentSfcX = iCurrentSfcY = iCurrentRowHgt = 0;
 	dwDefFontHeight = iLineHgt = iFontHgt = iRasterHgt = 10;
 	iBaseline = 8;
+	iDescentOverhang = 0;
 	iShadowOffset = 0;
 	fFontZoom = 1.0f;
 	iHSpace = 0;

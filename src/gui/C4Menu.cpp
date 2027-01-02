@@ -40,10 +40,32 @@ const int32_t     C4MN_DefInfoWdt     = 270, // default width of info windows
                   C4MN_DlgLines       = 5,  // default number of text lines visible in a dialog window
                   C4MN_DlgLineMargin  = 5,  // px distance between text items
                   C4MN_DlgOptionLineMargin = 3,  // px distance between dialog option items
-                  C4MN_DlgPortraitWdt = 64, // size of portrait
+                  C4MN_DlgPortraitWdt = 64, // minimum size of portrait
                   C4MN_DlgPortraitIndent = 5; // space between portrait and text
 
+// Dialog windows have the same size and position as the tutorial guide, so the window does not jump
+// if one replaces the other. Keep in sync with InitializeMenu in TutorialGuide.ocd/Script.c.
+const float C4MN_DlgViewportWdt = 0.4f,  // width within the frame, relative to the viewport
+            C4MN_DlgTopEm       = 4.0f,  // distance from viewport top to the area within the frame
+            C4MN_DlgHgtEm       = 6.0f,  // minimum height within the frame
+            C4MN_DlgHUDScale    = 0.75f; // size of an em relative to the HUD
+
 const int32_t C4MN_InfoCaption_Delay = 90;
+
+// Cut a text broken by CStdFont::BreakMessage after the first iSourceLen bytes of its unbroken source.
+// BreakMessage either replaces a whitespace by a line break or inserts an additional one.
+static void TruncateBrokenText(std::string &sBroken, const std::string &sSource, size_t iSourceLen)
+{
+	size_t iOut = 0, iSrc = 0;
+	while (iOut < sBroken.size() && iSrc < iSourceLen && iSrc < sSource.size())
+	{
+		const bool fReplacedSpace = sBroken[iOut] == '\n' && isspace(static_cast<unsigned char>(sSource[iSrc]))
+			&& (iOut + 1 < sBroken.size() ? sBroken[iOut + 1] : '\0') == (iSrc + 1 < sSource.size() ? sSource[iSrc + 1] : '\0');
+		if (sBroken[iOut] == sSource[iSrc] || fReplacedSpace) ++iSrc;
+		++iOut;
+	}
+	sBroken.resize(iOut);
+}
 
 // -----------------------------------------------------------
 // C4MenuItem
@@ -170,12 +192,11 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	}
 	case C4MN_Style_Dialog:
 	{
-		// cut text at text display pos
-		std::string sShown = Caption;
+		// break the complete text and cut it at text display pos afterwards,
+		// so words do not jump to the next line while they are being revealed
+		std::string sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(Caption.c_str(), cgoItemText.Wdt, true));
 		if (TextDisplayProgress>-1)
-			sShown.resize(std::min<size_t>(TextDisplayProgress, sShown.size()));
-		// display broken text
-		std::string sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(sShown.c_str(), cgoItemText.Wdt, true));
+			TruncateBrokenText(sText, Caption, TextDisplayProgress);
 		C4Application::Instance().pDraw->TextOut(sText.c_str(),C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
@@ -261,6 +282,8 @@ void C4Menu::Default()
 	Columns=Lines=0;
 	Alignment= C4MN_Align_Right | C4MN_Align_Bottom;
 	VisibleCount=0;
+	DlgPortraitWdt=C4MN_DlgPortraitWdt;
+	DlgMinHgt=0;
 	fHasPortrait = false;
 	fTextProgressing = false;
 	fEqualIconItemHeight = false;
@@ -622,6 +645,7 @@ void C4Menu::SetSize(int32_t iToWdt, int32_t iToHgt)
 
 void C4Menu::InitLocation(C4Facet &cgoArea)
 {
+	int32_t iDlgTop = C4SymbolSize;
 
 	// Item size by style
 	switch (Style)
@@ -658,6 +682,7 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		{
 			std::string sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption.c_str(), ItemWidth, true));
 			C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,iHgt, true);
+			iHgt += C4Application::Instance().GraphicsResource.FontRegular.GetDescentOverhang();
 			assert(iWdt <= ItemWidth);
 			ItemWidth=std::max(ItemWidth,iWdt); ItemHeight=std::max(ItemHeight,iHgt);
 			iLargestTextWdt = std::max(iLargestTextWdt, iWdt);
@@ -676,6 +701,13 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 
 	case C4MN_Style_Dialog:
 	{
+		// The HUD may be zoomed differently than the GUI
+		C4Viewport *pViewport = GetViewport();
+		const float fEm = C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight() * C4MN_DlgHUDScale
+			* (pViewport ? pViewport->GetGUIZoom() / C4GUI::GetZoom() : 1.0f);
+		DlgMinHgt = std::lround(C4MN_DlgHgtEm * fEm);
+		iDlgTop = std::max<int32_t>(0, std::lround(C4MN_DlgTopEm * fEm) - BaseClass::GetMarginTop());
+		DlgPortraitWdt = std::max<int32_t>(C4MN_DlgPortraitWdt, DlgMinHgt - C4MN_FrameWidth);
 		// dialog window: Item width is whole dialog, portrait subtracted if any
 		// Item height varies
 		int32_t iWdt,iHgt;
@@ -685,9 +717,12 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		if (HasPortrait())
 		{
 			// subtract portrait only if this would not make the dialog too small
-			if (ItemWidth > C4MN_DlgPortraitWdt*2 && cgoArea.Hgt > cgoArea.Wdt)
-				ItemWidth = std::max<int>(ItemWidth - C4MN_DlgPortraitWdt - C4MN_DlgPortraitIndent, 40);
+			if (ItemWidth > DlgPortraitWdt*2 && cgoArea.Hgt > cgoArea.Wdt)
+				ItemWidth = std::max<int>(ItemWidth - DlgPortraitWdt - C4MN_DlgPortraitIndent, 40);
 		}
+		// fill the default dialog width
+		ItemWidth = std::max<int32_t>(ItemWidth, std::lround(C4MN_DlgViewportWdt * cgoArea.Wdt) - 2*C4MN_FrameWidth
+			- (HasPortrait() ? DlgPortraitWdt + C4MN_DlgPortraitIndent : 0));
 	}
 	}
 
@@ -714,7 +749,7 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 	// Alignment
 	if (Alignment & C4MN_Align_Left) X=C4SymbolSize;
 	if (Alignment & C4MN_Align_Right) X=cgoArea.Wdt-2*C4SymbolSize-rcBounds.Wdt;
-	if (Alignment & C4MN_Align_Top) Y=C4SymbolSize;
+	if (Alignment & C4MN_Align_Top) Y=iDlgTop;
 	if (Alignment & C4MN_Align_Bottom) Y=cgoArea.Hgt-C4SymbolSize-rcBounds.Hgt;
 	if (Alignment & C4MN_Align_Free) { X=Clamp<int32_t>(X,0,cgoArea.Wdt-rcBounds.Wdt); Y=Clamp<int32_t>(Y,0,cgoArea.Hgt-rcBounds.Hgt); }
 	// Centered (due to small viewport size)
@@ -743,11 +778,11 @@ void C4Menu::InitSize()
 	Height=Lines*ItemHeight;
 	VisibleCount = Columns*Lines;
 	bool fBarNeeded;
-	if (HasPortrait()) Width += C4MN_DlgPortraitWdt + C4MN_DlgPortraitIndent;
+	if (HasPortrait()) Width += DlgPortraitWdt + C4MN_DlgPortraitIndent;
 	// dialogs have auto-enlarge vertically
 	if (pLast && Style == C4MN_Style_Dialog)
 	{
-		Height = std::max<int>(Height, pLast->GetBounds().y + pLast->GetBounds().Hgt + C4MN_DlgLineMargin);
+		Height = std::max<int>(DlgMinHgt - C4MN_FrameWidth, pLast->GetBounds().y + pLast->GetBounds().Hgt + C4MN_DlgLineMargin);
 		fBarNeeded = false;
 	}
 	else
@@ -1011,9 +1046,9 @@ void C4Menu::UpdateElementPositions()
 	if (HasPortrait() && pCurr)
 	{
 		// recheck portrait
-		xOff = C4MN_DlgPortraitWdt + C4MN_DlgPortraitIndent;
+		xOff = DlgPortraitWdt + C4MN_DlgPortraitIndent;
 		C4Facet &fctPortrait = pCurr->Symbol;
-		C4Rect rcPortraitBounds(0,0, C4MN_DlgPortraitWdt + C4MN_DlgPortraitIndent, fctPortrait.Hgt * C4MN_DlgPortraitWdt / std::max<int>(fctPortrait.Wdt, 1));
+		C4Rect rcPortraitBounds(0,0, DlgPortraitWdt + C4MN_DlgPortraitIndent, fctPortrait.Hgt * DlgPortraitWdt / std::max<int>(fctPortrait.Wdt, 1));
 		if (pCurr->GetBounds() != rcPortraitBounds)
 		{
 			pCurr->GetBounds() = rcPortraitBounds;
@@ -1035,7 +1070,8 @@ void C4Menu::UpdateElementPositions()
 			if (!pPrev || (!pPrev->IsSelectable || !pCurr->IsSelectable)) yOff += C4MN_DlgLineMargin; else yOff += C4MN_DlgOptionLineMargin;
 			// determine item height.
 			std::string sText;
-			int32_t iAssumedItemHeight = C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight();
+			const int32_t iDescentOverhang = C4Application::Instance().GraphicsResource.FontRegular.GetDescentOverhang();
+			int32_t iAssumedItemHeight = C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight() + iDescentOverhang;
 			int32_t iWdt, iAvailWdt = ItemWidth, iSymWdt;
 			for (;;)
 			{
@@ -1043,6 +1079,7 @@ void C4Menu::UpdateElementPositions()
 				iAvailWdt = ItemWidth - iSymWdt;
 				sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(pCurr->Caption.c_str(), iAvailWdt, true));
 				C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,rcNewBounds.Hgt, true);
+				rcNewBounds.Hgt += iDescentOverhang; // items clip their text
 				if (!iSymWdt || rcNewBounds.Hgt <= iAssumedItemHeight) break;
 				// If there is a symbol, the symbol grows as more lines become available
 				// Thus, less space is available for the text, and it might become larger

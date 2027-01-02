@@ -117,10 +117,11 @@ local prop_prev;
 
 private func InitializeMenu()
 {
+	// Size and position should match the dialogue window, see C4MN_Dlg* in C4Menu.cpp
 	var menu_width = 20; // in percentage of whole screen
 	var meny_offset = 4; // in em
 	var menu_height = 6; // in em, should correspond to six lines of text
-	var menu_scale = 80; // size of the text and decoration relative to the HUD, in percent
+	var menu_scale = 75; // size of the text and decoration relative to the HUD, in percent
 	
 	// Menu proplist.
 	prop_menu =
@@ -158,7 +159,7 @@ private func InitializeMenu()
 	{
 		Target = this,
 		ID = 3,
-		Left = "100%-4.2em",
+		Left = "100%-5.2em",
 		Top = Format("100%%-%dem", menu_height / 2),
 		Symbol = Icon_Arrow,
 		GraphicsName = "Down",
@@ -173,7 +174,7 @@ private func InitializeMenu()
 	{
 		Target = this,
 		ID = 4,
-		Left = "100%-4.2em",
+		Left = "100%-5.2em",
 		Bottom = Format("0%%+%dem", menu_height / 2),
 		Symbol = Icon_Arrow,
 		GraphicsName = "Up",
@@ -230,7 +231,7 @@ private func UpdateGuideMenu(string guide_message, bool has_next, bool has_prev,
 	var text_right_side = "100%-0.4em";
 	if (is_showing_buttons)
 	{
-		text_right_side = "100%-4.4em";
+		text_right_side = "100%-5.4em";
 	}
 	prop_menu.text.Right = text_right_side;
 	// The text window keeps its scroll position on updates, so recreate it to show a different message from the top.

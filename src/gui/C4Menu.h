@@ -142,6 +142,8 @@ protected:
 	int32_t Columns; // sync
 	int32_t Lines; // async
 	int32_t Alignment;
+	int32_t DlgPortraitWdt; // dialog menus only: size of portrait
+	int32_t DlgMinHgt;      // dialog menus only: minimum height within the frame
 	int32_t VisibleCount;
 	std::string CloseCommand; // script command that will be executed on menu close
 
